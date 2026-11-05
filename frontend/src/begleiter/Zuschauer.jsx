@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import './begleiter.css'
 import { normalisiereCode, oeffneZuschauer, wegAusAdresse } from './kanal.js'
-import { beobachteZeiger, erzeugeLaser, pruefeZeiger } from './zeiger.js'
+import { beobachteZeiger, erzeugeLaser, pruefeMaus, pruefeZeiger } from './zeiger.js'
 
 // Seite der mitschauenden Person (Adresse /?mitschauen=CODE).
 // Technischer Beweis „nur zusehen“:
@@ -47,6 +47,7 @@ export default function Zuschauer({ code: codeVorgabe }) {
   const fangRef = useRef(null)
   const kanalRef = useRef(null)
   const laserRef = useRef(null)
+  const mausRef = useRef(null)
 
   // Platz für das Abbild messen
   useEffect(() => {
@@ -115,6 +116,14 @@ export default function Zuschauer({ code: codeVorgabe }) {
           if (body.type === 'zeiger') {
             const z = pruefeZeiger(body)
             if (z) laser.punkt(z.x, z.y)
+          } else if (body.type === 'maus') {
+            const m = pruefeMaus(body)
+            const el = mausRef.current
+            if (m && el) {
+              el.style.left = `${m.x * 100}%`
+              el.style.top = `${m.y * 100}%`
+              el.style.opacity = '1'
+            }
           } else if (body.type === 'ereignisse' && Array.isArray(body.e)) {
             for (const ereignis of body.e.slice(0, MAX_EREIGNISSE_PRO_PAKET)) {
               if (!istObjekt(ereignis) || typeof ereignis.type !== 'number') continue
@@ -203,6 +212,9 @@ export default function Zuschauer({ code: codeVorgabe }) {
             style={{ width: mass?.b, height: mass?.h, transform: `scale(${faktor})` }}
             aria-hidden="true"
           />
+          <svg className="zuschauer__maus" ref={mausRef} width="20" height="26" viewBox="0 0 20 26" aria-hidden="true">
+            <path d="M2 2 L2 21 L7 16.5 L10.5 24 L13.5 22.6 L10 15.4 L17 15 Z" fill="#fff" stroke="#111" strokeWidth="1.6" strokeLinejoin="round" />
+          </svg>
           <canvas className="zuschauer__laser" ref={leinwandRef} aria-hidden="true" />
           <div className="zuschauer__fang" ref={fangRef} aria-label="Hier können Sie zeigen" />
         </div>

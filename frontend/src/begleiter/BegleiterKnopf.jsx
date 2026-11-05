@@ -41,6 +41,13 @@ export default function BegleiterKnopf({ klein = false }) {
   const link = code ? `${window.location.origin}/?mitschauen=${code}${zusatz}` : ''
   const [verbindungsart, setVerbindungsart] = useState('auto')
   const [rueckfall, setRueckfall] = useState(null)
+  const [hinweisText, setHinweisText] = useState(null)
+  const hinweisUhr = useRef(0)
+  const zeigeHinweis = useCallback((text) => {
+    setHinweisText(text)
+    clearTimeout(hinweisUhr.current)
+    hinweisUhr.current = setTimeout(() => setHinweisText(null), 6000)
+  }, [])
 
   const aufraeumen = useCallback(() => {
     const s = sitzung.current
@@ -93,6 +100,7 @@ export default function BegleiterKnopf({ klein = false }) {
       kanal.onStatus((status, grund) => {
         if (sitzung.current !== s) return
         if (status === 'verbunden') {
+          zeigeHinweis('Eine Person schaut jetzt mit.')
           s.stoppSpiegel?.stopp()
           setMeldung(null)
           setPhase('aktiv')
@@ -101,6 +109,7 @@ export default function BegleiterKnopf({ klein = false }) {
             else spiegel.stopp()
           })
         } else if (status === 'wartet') {
+          if (grund) zeigeHinweis('Die Person schaut nicht mehr mit.')
           s.stoppSpiegel?.stopp()
           s.stoppSpiegel = null
           if (Date.now() > s.gueltigBis) {
@@ -153,10 +162,8 @@ export default function BegleiterKnopf({ klein = false }) {
     document.documentElement.classList.add(AKTIV_KLASSE)
     const laser = erzeugeLaser(leinwand)
     s.laser = laser
-    const stoppen = beobachteZeiger(window, (x, y) => {
-      laser.punkt(x, y)
-      s.kanal.senden({ type: 'zeiger', x, y, t: Date.now() })
-    })
+    // Der eigene Mauszeiger bleibt ein normaler Zeiger. Er wird nur gemeldet, die Begleitperson sieht ihn als Pfeil.
+    const stoppen = beobachteZeiger(window, (x, y) => s.kanal.senden({ type: 'maus', x, y }), { nurMaus: true })
     return () => {
       stoppen()
       laser.stopp()
@@ -322,8 +329,15 @@ export default function BegleiterKnopf({ klein = false }) {
             </dialog>
           )}
 
+          {hinweisText && (
+            <div className="begleiter-hinweis rr-block" role="status">
+              {hinweisText}
+            </div>
+          )}
+
           {phase === 'aktiv' && (
             <>
+              <div className="begleiter-rahmen rr-block" aria-hidden="true" />
               <div className="begleiter-leiste rr-block" role="status">
                 <span className="begleiter-leiste__text">
                   <strong>Mitschauen aktiv.</strong>

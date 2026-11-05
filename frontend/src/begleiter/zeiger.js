@@ -1,10 +1,14 @@
 // Begleiter-Modus: der rote „Laserpunkt“ (Zeiger).
-// Teil 1 ist rein (kein Browser nötig, deshalb in Node testbar): die Prüfung der Zeiger-Nachricht.
-// Teil 2 zeichnet den Punkt samt Schweif auf eine Leinwand (canvas) und liest Maus/Finger aus.
+// Teil 1 ist rein (kein Browser nötig, deshalb in Node testbar): die Prüfung der Nachrichten.
+// Teil 2 zeichnet den Laserpunkt samt weichem Schweif auf eine Leinwand (canvas) und liest Maus/Finger aus.
+//
+// Wer zeigt? Nur die mitschauende Person zeigt mit dem roten Laserpunkt (auf beiden Bildschirmen).
+// Der Mauszeiger des Gastgebers bleibt ein normaler Zeiger; die Begleitperson sieht ihn als Pfeil.
 
 export const ZEIGER_DAUER_MS = 1800
 
 const istZahl = (wert) => typeof wert === 'number' && Number.isFinite(wert)
+const anteil = (wert) => Math.min(1, Math.max(0, wert))
 
 /**
  * Die EINZIGE Nachricht, die der Gastgeber von der mitschauenden Person annimmt.
@@ -17,7 +21,18 @@ export function pruefeZeiger(roh) {
   if (roh.type !== 'zeiger') return null
   const { x, y, t } = roh
   if (!istZahl(x) || !istZahl(y) || !istZahl(t)) return null
-  return { type: 'zeiger', x: Math.min(1, Math.max(0, x)), y: Math.min(1, Math.max(0, y)), t }
+  return { type: 'zeiger', x: anteil(x), y: anteil(y), t }
+}
+
+/**
+ * Nachricht des Gastgebers an die Begleitperson: Lage des normalen Mauszeigers { type: "maus", x, y }.
+ * (Nur diese Richtung. Der Gastgeber nimmt davon nichts an.)
+ */
+export function pruefeMaus(roh) {
+  if (roh === null || typeof roh !== 'object' || Array.isArray(roh) || roh.type !== 'maus') return null
+  const { x, y } = roh
+  if (!istZahl(x) || !istZahl(y)) return null
+  return { type: 'maus', x: anteil(x), y: anteil(y) }
 }
 
 export function bewegungReduziert() {
@@ -31,8 +46,9 @@ export function bewegungReduziert() {
 const ROT = '229, 22, 45'
 
 /**
- * Zeichnet Punkt und Schweif auf eine Leinwand, die ihre Größe vom Elternelement bekommt.
- * Der Punkt verblasst nach ZEIGER_DAUER_MS. Bei „weniger Bewegung“ (Systemeinstellung) gibt es nur den Punkt.
+ * Zeichnet einen leuchtenden Laserpunkt mit weichem Schweif (wie ein Laserpointer auf einer Projektion).
+ * Die Leinwand bekommt ihre Größe vom Elternelement. Alles verblasst nach ZEIGER_DAUER_MS.
+ * Bei „weniger Bewegung“ (Systemeinstellung) gibt es nur den Punkt, ohne Schweif.
  * punkt(x, y): x und y sind Anteile 0..1. Gibt { punkt, stopp } zurück.
  */
 export function erzeugeLaser(canvas) {
@@ -56,6 +72,17 @@ export function erzeugeLaser(canvas) {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
   }
 
+  function leuchten(x, y, radius, kern, aussen) {
+    const verlauf = ctx.createRadialGradient(x, y, 0, x, y, radius)
+    verlauf.addColorStop(0, kern)
+    verlauf.addColorStop(0.4, aussen)
+    verlauf.addColorStop(1, `rgba(${ROT}, 0)`)
+    ctx.fillStyle = verlauf
+    ctx.beginPath()
+    ctx.arc(x, y, radius, 0, Math.PI * 2)
+    ctx.fill()
+  }
+
   function zeichne() {
     bild = 0
     groesse()
@@ -64,36 +91,38 @@ export function erzeugeLaser(canvas) {
     punkte = punkte.filter((p) => jetzt - p.zeit < ZEIGER_DAUER_MS)
     if (punkte.length === 0) return
     const ruhig = bewegungReduziert()
+    ctx.globalCompositeOperation = 'lighter' // Lichter addieren sich: wirkt wie Licht, nicht wie Farbe
 
     if (!ruhig) {
-      ctx.lineCap = 'round'
-      ctx.lineJoin = 'round'
+      // Weicher Schweif: entlang des Weges viele kleine Lichtflecken, die mit dem Alter schwächer werden
       for (let i = 1; i < punkte.length; i += 1) {
         const a = punkte[i - 1]
         const b = punkte[i]
-        const alter = jetzt - b.zeit
-        const deckkraft = Math.max(0, 1 - alter / ZEIGER_DAUER_MS)
-        ctx.strokeStyle = `rgba(${ROT}, ${(deckkraft * 0.75).toFixed(3)})`
-        ctx.lineWidth = 3 + 7 * deckkraft
-        ctx.beginPath()
-        ctx.moveTo(a.x * breite, a.y * hoehe)
-        ctx.lineTo(b.x * breite, b.y * hoehe)
-        ctx.stroke()
+        const deckkraft = Math.max(0, 1 - (jetzt - b.zeit) / ZEIGER_DAUER_MS)
+        const dx = (b.x - a.x) * breite
+        const dy = (b.y - a.y) * hoehe
+        const schritte = Math.min(12, Math.max(1, Math.ceil(Math.hypot(dx, dy) / 4)))
+        for (let k = 1; k <= schritte; k += 1) {
+          const t = k / schritte
+          leuchten(
+            (a.x + (b.x - a.x) * t) * breite,
+            (a.y + (b.y - a.y) * t) * hoehe,
+            6 + 8 * deckkraft,
+            `rgba(255, 90, 100, ${(deckkraft * 0.28).toFixed(3)})`,
+            `rgba(${ROT}, ${(deckkraft * 0.18).toFixed(3)})`,
+          )
+        }
       }
     }
 
     const letzter = punkte[punkte.length - 1]
-    const alter = jetzt - letzter.zeit
-    const deckkraft = ruhig ? 1 : Math.max(0, 1 - alter / ZEIGER_DAUER_MS)
+    const deckkraft = ruhig ? 1 : Math.max(0, 1 - (jetzt - letzter.zeit) / ZEIGER_DAUER_MS)
     const mx = letzter.x * breite
     const my = letzter.y * hoehe
-    ctx.fillStyle = `rgba(${ROT}, ${deckkraft.toFixed(3)})`
-    ctx.strokeStyle = `rgba(255, 255, 255, ${deckkraft.toFixed(3)})`
-    ctx.lineWidth = 2.5
-    ctx.beginPath()
-    ctx.arc(mx, my, 10, 0, Math.PI * 2)
-    ctx.fill()
-    ctx.stroke()
+    // Kopf wie ein Laserpunkt: heller Kern, rotes Leuchten darum
+    leuchten(mx, my, 26, `rgba(255, 70, 80, ${(deckkraft * 0.55).toFixed(3)})`, `rgba(${ROT}, ${(deckkraft * 0.35).toFixed(3)})`)
+    leuchten(mx, my, 11, `rgba(255, 235, 235, ${deckkraft.toFixed(3)})`, `rgba(255, 60, 70, ${(deckkraft * 0.95).toFixed(3)})`)
+    ctx.globalCompositeOperation = 'source-over'
 
     bild = requestAnimationFrame(zeichne)
   }
@@ -118,9 +147,10 @@ export function erzeugeLaser(canvas) {
 /**
  * Liest Maus, Finger und Stift (Pointer Events) auf `ziel` und meldet Anteile 0..1 bezogen auf `bereich()`
  * (ein Element oder – ohne Angabe – das ganze Fenster). Höchstens etwa 30 Meldungen pro Sekunde.
+ * nurMaus: Finger und Stift werden übergangen (der Gastgeber zeigt nur seinen Mauszeiger).
  * Gibt eine Funktion zum Beenden zurück.
  */
-export function beobachteZeiger(ziel, beiZeiger, { bereich, drosselMs = 33 } = {}) {
+export function beobachteZeiger(ziel, beiZeiger, { bereich, drosselMs = 33, nurMaus = false } = {}) {
   let zuletzt = 0
 
   function messe(event) {
@@ -135,6 +165,7 @@ export function beobachteZeiger(ziel, beiZeiger, { bereich, drosselMs = 33 } = {
   }
 
   function bewegt(event) {
+    if (nurMaus && event.pointerType !== 'mouse') return
     const jetzt = performance.now()
     if (event.type === 'pointermove' && jetzt - zuletzt < drosselMs) return
     const p = messe(event)
