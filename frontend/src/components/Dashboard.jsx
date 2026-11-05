@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { FallProvider, useFall } from '../FallKontext.jsx'
 import { istPraesentation } from '../praesentation.js'
 import { leseSpeicher, schreibeSpeicher } from '../storage.js'
+import AkteAusSatz from './AkteAusSatz.jsx'
 import AskPanel from './AskPanel.jsx'
 import BackendStatus from './BackendStatus.jsx'
 import BriefZuAntrag from './BriefZuAntrag.jsx'
@@ -23,7 +24,7 @@ export default function Dashboard({ person }) {
 function DashboardInhalt({ person }) {
   const praesentation = istPraesentation()
   const { fall } = useFall()
-  const [modus, setModus] = useState('frage') // 'frage' | 'suche' | 'fall' | 'brief'
+  const [modus, setModus] = useState('frage') // 'frage' | 'suche' | 'fall' | 'brief' | 'akte'
   const [demo, setDemo] = useState(() => leseSpeicher('sv.demo') === '1')
   const [suchStart, setSuchStart] = useState(null)
   const eintraege = fall.gemerkt.length + fall.schritte.length
@@ -55,6 +56,9 @@ function DashboardInhalt({ person }) {
         <button type="button" aria-pressed={modus === 'suche'} onClick={() => setModus('suche')}>
           Quellen durchsuchen
         </button>
+        <button type="button" aria-pressed={modus === 'akte'} onClick={() => setModus('akte')}>
+          Akte aus einem Satz
+        </button>
         {praesentation && (
           <button type="button" aria-pressed={modus === 'brief'} onClick={() => setModus('brief')}>
             Vom Brief zum Antrag
@@ -81,6 +85,9 @@ function DashboardInhalt({ person }) {
       </div>
       <div hidden={modus !== 'suche'}>
         <SearchPanel beispiele={person.beispiele} startAnfrage={suchStart} />
+      </div>
+      <div hidden={modus !== 'akte'}>
+        <AkteAusSatz />
       </div>
       {praesentation && (
         <div hidden={modus !== 'brief'}>

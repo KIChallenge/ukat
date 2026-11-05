@@ -549,6 +549,42 @@ button:disabled {
   margin: 0.25rem 0;
 }
 
+.akte {
+  display: grid;
+  gap: 1rem;
+}
+
+.akte__karte {
+  padding: 1rem;
+  background: var(--farbe-flaeche);
+  border: 1px solid var(--farbe-rand);
+  border-radius: var(--radius);
+  box-shadow: var(--schatten);
+}
+
+.akte__karte--offen {
+  background: var(--farbe-warn-grund);
+  border-color: var(--farbe-warn);
+}
+
+.akte__karte h3 {
+  margin-top: 0;
+}
+
+.akte__karte h4 {
+  margin: 0.75rem 0 0.25rem;
+}
+
+.akte__quelle {
+  color: var(--farbe-text-leise);
+  font-size: 0.85rem;
+}
+
+.akte__wahl {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
 .brief__schritte {
   display: flex;
   flex-wrap: wrap;

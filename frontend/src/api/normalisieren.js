@@ -251,3 +251,91 @@ export function fehlerAusAntwort(status, antwort, retryAfter) {
 
 // „Erneut versuchen“ nur, wenn das Backend es nicht ausdrücklich ausschließt.
 export const darfWiederholen = (fehler) => fehler?.retryable !== false
+
+// ---- „Akte aus einem Satz“: Leistung (get_benefit) und Antrag (get_form) in eine anzeigbare Form bringen ----
+
+// Stellen laut Vertrag (authority). Unbekannte Codes zeigen wir als Großbuchstaben statt etwas zu erfinden.
+const STELLEN = {
+  oegk: 'Österreichische Gesundheitskasse (ÖGK)',
+  svs: 'Sozialversicherungsanstalt der Selbständigen (SVS)',
+  bvaeb: 'Versicherungsanstalt öffentlich Bediensteter, Eisenbahnen und Bergbau (BVAEB)',
+  pva: 'Pensionsversicherungsanstalt (PVA)',
+  auva: 'Allgemeine Unfallversicherungsanstalt (AUVA)',
+  fsw: 'Fonds Soziales Wien (FSW)',
+  ams: 'Arbeitsmarktservice (AMS)',
+  sozialministeriumservice: 'Sozialministeriumservice',
+  finanzamt: 'Finanzamt',
+  land: 'Land',
+  gemeinde: 'Gemeinde',
+  krankenanstalt: 'Krankenanstalt',
+  aerztin_arzt: 'Ärztin oder Arzt',
+}
+export const stellenName = (code) => STELLEN[code] ?? String(code ?? '').toUpperCase()
+
+const KANAELE = {
+  post: 'per Post',
+  email: 'per E-Mail',
+  fax: 'per Fax',
+  online: 'online',
+  in_person: 'persönlich',
+  via_physician: 'über die Ärztin oder den Arzt',
+  via_hospital: 'über das Krankenhaus',
+}
+
+const alsTexte = (liste) => alsListe(liste).filter((text) => typeof text === 'string' && text !== '')
+
+export function normalisiereLeistung(antwort) {
+  return {
+    id: antwort?.benefit_id ?? '',
+    name: antwort?.name ?? '',
+    zusammenfassung: antwort?.summary ?? '',
+    bedingungen: alsListe(antwort?.key_conditions).map((bedingung) => ({
+      text: bedingung?.text ?? '',
+      zitat: bedingung?.basis?.citation ?? null,
+    })),
+    zustaendig: alsListe(antwort?.responsible).map((regel) => ({
+      stelle: stellenName(regel?.authority),
+      wann: regel?.applies_when ?? '',
+    })),
+    schritte: alsTexte(antwort?.how_to_apply),
+    unterlagen: alsTexte(antwort?.required_documents),
+    formulare: alsTexte(antwort?.forms),
+    rechtsgrundlage: alsListe(antwort?.legal_basis)
+      .map((ref) => ({ zitat: ref?.citation ?? '', lesen: pruefeLesen(ref?.read) }))
+      .filter((ref) => ref.zitat !== ''),
+    unbekannt: alsTexte(antwort?.unknowns),
+    verwandt: alsTexte(antwort?.related_benefits),
+    stand: antwort?.as_of ?? null,
+  }
+}
+
+export function normalisiereFormular(antwort) {
+  return {
+    id: antwort?.form_id ?? '',
+    titel: antwort?.title ?? '',
+    stelle: antwort?.authority ? stellenName(antwort.authority) : null,
+    zweck: antwort?.purpose ?? '',
+    kanaele: alsTexte(antwort?.submission?.channels).map((kanal) => KANAELE[kanal] ?? kanal),
+    adresse: antwort?.submission?.address ?? null,
+    anlagen: alsTexte(antwort?.attachments),
+    abschnitte: alsListe(antwort?.sections).map((abschnitt) => ({
+      titel: abschnitt?.title ?? '',
+      anzahl: alsZahl(abschnitt?.field_count),
+    })),
+  }
+}
+
+// Eine Leistung als Fundstelle (für „Zu Mein Fall merken“): gleiche Kennung wie in der Suche.
+export function leistungAlsFundstelle(leistung) {
+  const lesen = { tool: 'get_benefit', args: { benefit_id: leistung.id } }
+  return {
+    id: speicherId({ lesen }),
+    titel: leistung.name,
+    auszug: leistung.zusammenfassung,
+    zitat: `SV-Lotse Leistungskatalog: ${leistung.name}`,
+    quelleTyp: 'benefit',
+    lesen,
+    vollstaendig: true,
+    naechsterOffset: null,
+  }
+}

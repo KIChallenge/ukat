@@ -4,7 +4,7 @@ import daten from '../mock/briefZuAntrag.json'
 // PROTOTYP „Brief wird Antrag“ in drei Schritten:
 //  1 Brief lesen, 2 Medizin ausblenden (nur ausdrücklich Geschriebenes bleibt hell), 3 Antrag füllen mit Beleg je Feld.
 // Die Daten sind erfunden (mock/briefZuAntrag.json). Alles wird als Text gerendert. Das Formular ist nur ein Entwurf.
-const HERKUNFT = { document: 'aus dem Brief', user_stated: 'von Ihnen angegeben', profile: 'aus Ihrem Profil', derived: 'abgeleitet' }
+const HERKUNFT = { document: 'aus dem Brief', user_stated: 'von Ihnen angegeben', profile: 'aus Ihrem Profil', derived: 'abgeleitet, bitte bestätigen' }
 
 export default function BriefZuAntrag() {
   const [schritt, setSchritt] = useState(1) // 1 | 2 | 3
@@ -23,8 +23,8 @@ export default function BriefZuAntrag() {
     <section aria-labelledby="brief-titel">
       <h2 id="brief-titel">Vom Brief zum Antrag</h2>
       <p className="meldung brief__prototyp">
-        <strong>Prototyp mit erfundenen Beispieldaten.</strong> Keine Aufzeichnung der echten Auswertung, kein eingereichter
-        Antrag.
+        <strong>Beispielablauf mit erfundenem Brief.</strong> Die Feldnamen stammen aus dem echten Antrag der Pensionsversicherung;
+        die Werte sind erfunden und keine Aufzeichnung der echten Auswertung. Kein eingereichter Antrag.
       </p>
 
       <div className="brief__schritte" role="group" aria-label="Schritt wählen">

@@ -13,6 +13,8 @@ import {
   normalisiereLesen,
   normalisiereStatistik,
   normalisiereSuche,
+  normalisiereFormular,
+  normalisiereLeistung,
   frageKoerper,
 } from './api/normalisieren.js'
 import { mockFrage } from './mock/frage.js'
@@ -78,6 +80,34 @@ export async function leseMehr(lesen, args, bekannterText = '') {
     timeoutMs: WERKZEUG_TIMEOUT_MS,
   })
   return normalisiereLesen(antwort, bekannterText)
+}
+
+// Öffentliche Werkzeuge für die „Akte aus einem Satz“: feste Abfolge, kein KI-Modell, kein Modell-Budget.
+const werkzeug = (name, args) =>
+  anfrage(`/api/v1/tools/${name}`, { method: 'POST', body: args, timeoutMs: WERKZEUG_TIMEOUT_MS })
+
+// Leistungen aus der Suche (nur Quellenart „benefit"), je mit Kennung und Titel
+export async function sucheLeistungen(satz) {
+  const antwort = await werkzeug('search_knowledge', { query: satz, limit: 10 })
+  const ergebnis = normalisiereSuche(antwort)
+  const gesehen = new Set()
+  const leistungen = []
+  for (const fundstelle of ergebnis.fundstellen) {
+    const id = fundstelle.lesen?.tool === 'get_benefit' ? fundstelle.lesen.args.benefit_id : null
+    if (id && !gesehen.has(id)) {
+      gesehen.add(id)
+      leistungen.push({ id, titel: fundstelle.titel })
+    }
+  }
+  return { leistungen, nichtDurchsuchbar: ergebnis.nichtDurchsuchbar, nurStichwoerter: ergebnis.nurStichwoerter }
+}
+
+export async function ladeLeistung(id) {
+  return normalisiereLeistung(await werkzeug('get_benefit', { benefit_id: id, view: 'details' }))
+}
+
+export async function ladeFormular(id) {
+  return normalisiereFormular(await werkzeug('get_form', { form_id: id }))
 }
 
 // Frage an den KI-Assistenten (Azure läuft nur auf dem Server), Form siehe normalisiereFrage.

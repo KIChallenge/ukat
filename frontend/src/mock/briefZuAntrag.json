@@ -1,29 +1,95 @@
 {
-  "_hinweis": "PROTOTYP mit frei erfundenen Platzhalterdaten (Person und Brief sind fiktiv). Keine Aufzeichnung der Server-Ausgabe. Vor der Vorführung durch Samuels echte Aufzeichnung (extract_document_facts, prefill_form) ersetzen; Form der Felder folgt dem Vertrag (filled, origin, missing_required).",
+  "_hinweis": "PROTOTYP: Brief und Werte sind frei erfunden (Platzhalter, keine Aufzeichnung). Die Feldnamen stammen aus dem öffentlichen Werkzeug get_form (pva_pflegegeld, Stand 5.11.2026). Vor der Vorführung durch eine echte Aufzeichnung (extract_document_facts, prefill_form) ersetzen oder klar als Beispielablauf kennzeichnen.",
   "brief": {
     "titel": "Entlassungsbrief (erfundenes Beispiel)",
     "absaetze": [
-      { "id": "p1", "seite": 1, "art": "verwendet", "text": "Frau Anna Berger, geboren am 12.03.1941, wurde am 28.10.2026 aus unserem Haus entlassen." },
-      { "id": "p2", "seite": 1, "art": "medizin", "text": "Diagnosen und Verlauf: Der Abschnitt enthält ärztliche Angaben zu Erkrankung, Befunden und Therapie. Er wird von SV-Lotse nicht ausgewertet." },
-      { "id": "p3", "seite": 1, "art": "medizin", "text": "Medikation bei Entlassung: Der Abschnitt enthält die verordneten Medikamente. Er wird von SV-Lotse nicht ausgewertet." },
-      { "id": "p4", "seite": 2, "art": "verwendet", "text": "Pflegebedarf: Nach der Entlassung besteht Unterstützungsbedarf bei Körperpflege und Mobilität." },
-      { "id": "p5", "seite": 2, "art": "verwendet", "text": "Empfehlung: Antrag auf Pflegegeld prüfen. Kontaktperson für Rückfragen: Tochter Lena Berger." }
+      {
+        "id": "p1",
+        "seite": 1,
+        "art": "verwendet",
+        "text": "Frau Anna Berger, geboren am 12.03.1941, wurde am 28.10.2026 aus unserem Haus entlassen."
+      },
+      {
+        "id": "p2",
+        "seite": 1,
+        "art": "medizin",
+        "text": "Diagnosen und Verlauf: Der Abschnitt enthält ärztliche Angaben zu Erkrankung, Befunden und Therapie. Er wird von SV-Lotse nicht ausgewertet."
+      },
+      {
+        "id": "p3",
+        "seite": 1,
+        "art": "medizin",
+        "text": "Medikation bei Entlassung: Der Abschnitt enthält die verordneten Medikamente. Er wird von SV-Lotse nicht ausgewertet."
+      },
+      {
+        "id": "p4",
+        "seite": 2,
+        "art": "verwendet",
+        "text": "Pflegebedarf: Nach der Entlassung besteht Unterstützungsbedarf bei Körperpflege und Mobilität."
+      },
+      {
+        "id": "p5",
+        "seite": 2,
+        "art": "verwendet",
+        "text": "Empfehlung: Antrag auf Pflegegeld prüfen. Kontaktperson für Rückfragen: Tochter Lena Berger."
+      }
     ]
   },
   "formular": {
-    "titel": "Antrag auf Pflegegeld (Entwurf)",
+    "titel": "Antrag auf Pflegegeld nach dem BPGG (Entwurf)",
     "felder": [
-      { "id": "f1", "label": "Name der Person, für die Pflegegeld beantragt wird", "wert": "Anna Berger", "herkunft": "document", "beleg": "p1", "zitat": "Frau Anna Berger" },
-      { "id": "f2", "label": "Geburtsdatum", "wert": "12.03.1941", "herkunft": "document", "beleg": "p1", "zitat": "geboren am 12.03.1941" },
-      { "id": "f3", "label": "Kontaktperson für Rückfragen", "wert": "Lena Berger (Tochter)", "herkunft": "document", "beleg": "p5", "zitat": "Kontaktperson für Rückfragen: Tochter Lena Berger" },
-      { "id": "f4", "label": "Grund der Antragstellung", "wert": "Unterstützungsbedarf bei Körperpflege und Mobilität", "herkunft": "document", "beleg": "p4", "zitat": "Unterstützungsbedarf bei Körperpflege und Mobilität" }
+      {
+        "id": "f1",
+        "label": "Familienname",
+        "wert": "Berger",
+        "herkunft": "document",
+        "beleg": "p1",
+        "zitat": "Frau Anna Berger"
+      },
+      {
+        "id": "f2",
+        "label": "Vorname",
+        "wert": "Anna",
+        "herkunft": "document",
+        "beleg": "p1",
+        "zitat": "Frau Anna Berger"
+      },
+      {
+        "id": "f3",
+        "label": "Geburtsdatum",
+        "wert": "12.03.1941",
+        "herkunft": "document",
+        "beleg": "p1",
+        "zitat": "geboren am 12.03.1941"
+      },
+      {
+        "id": "f4",
+        "label": "Die ausfüllende Person ist (andere Person)",
+        "wert": "Lena Berger (Tochter)",
+        "herkunft": "derived",
+        "beleg": "p5",
+        "zitat": "Kontaktperson für Rückfragen: Tochter Lena Berger"
+      }
     ],
     "abgelehnt": [
-      { "label": "Angaben zu Erkrankungen (Gesundheitsfelder)", "grund": "Wird nicht aus dem Brief übernommen. Gesundheitsangaben trägt die antragstellende Person oder die Ärztin bzw. der Arzt selbst ein." }
+      {
+        "label": "Wegen welcher Leiden ist Betreuung und Hilfe erforderlich",
+        "grund": "Wird nicht aus dem Brief übernommen. Gesundheitsangaben trägt die antragstellende Person oder die Ärztin bzw. der Arzt selbst ein."
+      },
+      {
+        "label": "Regelmäßige Medikamente",
+        "grund": "Wird nicht aus dem Brief übernommen (Gesundheitsangabe)."
+      }
     ],
     "offen": [
-      { "label": "Sozialversicherungsnummer", "frage": "Wie lautet die Sozialversicherungsnummer? (Steht nicht im Brief; bitte nur erfundene Beispielwerte eingeben.)" },
-      { "label": "Unterschrift", "frage": "Die Unterschrift setzen Sie selbst. SV-Lotse unterschreibt und reicht nie ein." }
+      {
+        "label": "Versicherungsnummer",
+        "frage": "Steht nicht im Brief. Bitte nur einen erfundenen Beispielwert eingeben."
+      },
+      {
+        "label": "Unterschrift (Abschnitt 5, Erklärung)",
+        "frage": "Die Unterschrift setzen Sie selbst. SV-Lotse unterschreibt und reicht nie ein."
+      }
     ]
   }
 }
