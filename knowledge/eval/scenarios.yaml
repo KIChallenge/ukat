@@ -1,0 +1,218 @@
+# SV-Lotse evaluation scenarios (step 6).
+#
+# Each expected source is the one that actually answers the question (checked against the
+# source text), not whatever the search happens to return. A failing case means retrieval
+# missed it – the expectation is not adjusted to make it pass.
+#
+# Case types
+#   search    search_knowledge; every entry in `expect` must appear in the top `limit` results.
+#             An entry is a citation, {any_of: [...]} or {citation, quote}. `forbid_contains`:
+#             no result citation may contain one of these strings (filter checks).
+#   benefits  list_benefits; `expect` ids must be listed, `forbid` ids must not.
+#   document  real SV-Box finding (skipped without data): expected fact categories present,
+#             forbidden fact types / quote content absent, every summary passes the medical filter.
+#
+# `sv-knowledge eval --export-backend <path>` writes the plain search cases (no filters,
+# no any_of) in the format of backend/evaluate.py (wissen/testfragen.yaml).
+
+# ---------------------------------------------------------------- Pflege
+- {id: pflege-mutter-alltag, type: search, scenario: pflege, region: wien,
+   query: "Meine Mutter braucht Hilfe im Alltag, was muss ich machen?",
+   expect: ["SV-Lotse Leistungskatalog: Pflegegeld"]}
+- {id: pflege-chronisch-krank, type: search, scenario: pflege, region: wien,
+   query: "Meine Mutter ist chronisch krank und kommt allein nicht mehr zurecht. Was kann ich tun?",
+   expect: ["SV-Lotse Leistungskatalog: Pflegegeld", "SV-Lotse Leistungskatalog: Pflege und Betreuung in Wien (Fonds Soziales Wien)"]}
+- {id: pflegegeld-dauer, type: search, scenario: pflege,
+   query: "Wie lange muss der Pflegebedarf voraussichtlich dauern, damit es Pflegegeld gibt?",
+   expect: [{citation: "§ 4 BPGG", quote: "voraussichtlich mindestens sechs Monate"}]}
+- {id: pflegegeld-stufe1, type: search, scenario: pflege,
+   query: "Wie viele Stunden Pflegebedarf im Monat braucht man für Pflegegeld der Stufe 1?",
+   expect: ["§ 4 BPGG"]}
+- {id: pflegegeld-zustaendig, type: search, scenario: pflege,
+   query: "Wer entscheidet über das Pflegegeld und wo stelle ich den Antrag?",
+   expect: [{any_of: ["§ 22 BPGG", "§ 25 BPGG", "SV-Lotse Leistungskatalog: Pflegegeld"]}]}
+- {id: pflegegeld-angehoerige-antrag, type: search, scenario: pflege,
+   query: "Darf ich als Tochter den Antrag auf Pflegegeld für meine Mutter stellen?",
+   # § 25 BPGG, the RPGG guideline § 28 and the catalogue entry (basis § 25) all state it
+   expect: [{any_of: ["§ 25 BPGG", "§ 28 RPGG 2012", "SV-Lotse Leistungskatalog: Pflegegeld"]}]}
+- {id: pflegegeld-formular, type: search, scenario: pflege,
+   query: "Welches Formular brauche ich für den Antrag auf Pflegegeld?",
+   expect: ["Formular: Antrag auf Pflegegeld nach dem Bundespflegegeldgesetz (BPGG)"]}
+- {id: pflegeheim-wien, type: search, scenario: pflege, region: wien,
+   query: "Wie bekomme ich einen Platz in einem Pflegeheim in Wien?",
+   expect: [{any_of: ["SV-Lotse Leistungskatalog: Pflege und Betreuung in Wien (Fonds Soziales Wien)",
+                      "Formular: FSW – Beilage Einrichtungswunsch für Wohn- und Pflegehäuser",
+                      "Formular: FSW – Antrag auf Förderung von Leistungen"]}]}
+- {id: hauskrankenpflege, type: search, scenario: pflege,
+   query: "Kann eine Krankenschwester nach dem Spital zu Hause die Wunde versorgen?",
+   expect: [{any_of: ["SV-Lotse Leistungskatalog: Medizinische Hauskrankenpflege", "ÖGK Serviceratgeber 2026, S. 48–49", "§ 151 ASVG"]}]}
+- {id: hauskrankenpflege-dauer, type: search, scenario: pflege,
+   query: "Wie lange gibt es medizinische Hauskrankenpflege?",
+   expect: [{any_of: ["ÖGK Serviceratgeber 2026, S. 48–49", "SV-Lotse Leistungskatalog: Medizinische Hauskrankenpflege"]}]}
+- {id: pflegende-angehoerige-zuwendung, type: search, scenario: pflege,
+   query: "Gibt es finanzielle Unterstützung für pflegende Angehörige bei Verhinderung?",
+   expect: [{any_of: ["§ 21a BPGG", "Richtlinie des BMSG zu § 21a BPGG"]}]}
+
+# ---------------------------------------------------------------- Nach dem Spital / Reha
+- {id: entlassungsbrief-reha, type: search, scenario: spital,
+   query: "Im Entlassungsbrief wird eine Reha empfohlen, was muss ich tun?",
+   expect: ["SV-Lotse Leistungskatalog: Medizinische Rehabilitation"]}
+- {id: entlassungsbrief-erledigen, type: search, scenario: spital,
+   query: "Ich habe einen Entlassungsbrief bekommen – was muss ich jetzt erledigen?",
+   expect: [{any_of: ["SV-Lotse Leistungskatalog: Medizinische Rehabilitation", "SV-Lotse Leistungskatalog: Pflegegeld",
+                      "SV-Lotse Leistungskatalog: Medizinische Hauskrankenpflege"]}]}
+- {id: reha-zuzahlung, type: search, scenario: spital,
+   query: "Wie hoch ist die Zuzahlung bei einem Reha-Aufenthalt?",
+   expect: [{citation: "ÖGK Serviceratgeber 2026, S. 48–49", quote: "Zuzahlung"}]}
+- {id: reha-antrag-arzt, type: search, scenario: spital,
+   query: "Braucht der Reha-Antrag eine Begründung vom Arzt?",
+   expect: [{any_of: ["ÖGK Serviceratgeber 2026, S. 48–49", "SV-Lotse Leistungskatalog: Medizinische Rehabilitation"]}]}
+- {id: reha-formular, type: search, scenario: spital,
+   query: "Formular Antrag auf Rehabilitationsaufenthalt",
+   expect: ["Formular: Antrag auf Rehabilitations-, Kur- bzw. Erholungsaufenthalt"]}
+- {id: reha-nach-unfall-formular, type: search, scenario: spital, source_types: [form],
+   query: "Wer füllt den Antrag auf Rehabilitation nach einem Unfall aus?",
+   expect: ["Formular: Antrag auf Anschlussheilverfahren oder Rehabilitation nach Unfall"]}
+- {id: reha-stationaer-richtlinie, type: search, scenario: spital,
+   query: "Richtlinie stationäre Rehabilitation Unterbringung in Krankenanstalten",
+   expect: ["§ 12 RRK 2021"]}
+- {id: reha-gesetz, type: search, scenario: spital,
+   query: "Medizinische Maßnahmen der Rehabilitation in der Krankenversicherung ASVG",
+   expect: ["§ 154a ASVG"]}
+
+# ---------------------------------------------------------------- Fahrten und Transport
+- {id: fahrt-bestrahlung, type: search, scenario: fahrten,
+   query: "Wer zahlt die Fahrt zur Bestrahlung?",
+   expect: ["SV-Lotse Leistungskatalog: Zuschuss zu Fahrtkosten (Reisekosten)"]}
+- {id: fahrtkosten-kilometer, type: search, scenario: fahrten,
+   query: "Ab wie vielen Kilometern ersetzt die ÖGK Fahrtkosten?",
+   expect: ["§ 46 Satzung OEGK 2025"]}
+- {id: krankentransport-gehunfaehig, type: search, scenario: fahrten,
+   query: "Meine Mutter kann nicht gehen, wer zahlt den Krankentransport ins Spital?",
+   expect: [{any_of: ["§ 47 Satzung OEGK 2025", "SV-Lotse Leistungskatalog: Krankentransport", "ÖGK Serviceratgeber 2026, S. 62–63"]}]}
+- {id: transport-svs, type: search, scenario: fahrten, insurer: svs,
+   query: "Transportkosten bei Gehunfähigkeit",
+   expect: ["§ 20 SVS-Satzung 2024"], forbid_contains: ["Satzung OEGK", "KrankenO OEGK"]}
+
+# ---------------------------------------------------------------- Kosten und Befreiungen
+- {id: rezeptgebuehr-teuer, type: search, scenario: finanzen,
+   query: "Die Medikamente sind zu teuer, ich habe nur eine kleine Pension",
+   expect: ["SV-Lotse Leistungskatalog: Befreiung von der Rezeptgebühr"]}
+- {id: rezeptgebuehr-grenze, type: search, scenario: finanzen,
+   query: "Bis zu welchem Einkommen kann man von der Rezeptgebühr befreit werden?",
+   expect: [{any_of: ["ÖGK Serviceratgeber 2026, S. 42–43", "SV-Lotse Leistungskatalog: Befreiung von der Rezeptgebühr"]}]}
+- {id: rezeptgebuehr-obergrenze, type: search, scenario: finanzen,
+   query: "Gibt es eine jährliche Obergrenze für bezahlte Rezeptgebühren?",
+   expect: [{any_of: ["§ 13 RRZ 2008", "ÖGK Serviceratgeber 2026, S. 44–45"]}]}
+- {id: rezeptgebuehr-serviceentgelt, type: search, scenario: finanzen,
+   query: "Gilt die Befreiung von der Rezeptgebühr auch für das Service-Entgelt der e-card?",
+   expect: [{any_of: ["§ 9 RRZ 2008", "§ 4 RBS 2005"]}]}
+- {id: unterstuetzungsfonds, type: search, scenario: finanzen,
+   query: "Ich bin wegen hoher Behandlungskosten in einer finanziellen Notlage",
+   expect: ["SV-Lotse Leistungskatalog: Zuschuss aus dem Unterstützungsfonds"]}
+- {id: krankengeld-hoehe, type: search, scenario: finanzen,
+   query: "Wie viel Krankengeld bekomme ich?",
+   expect: [{any_of: ["ÖGK Serviceratgeber 2026, S. 52–53", "ÖGK Serviceratgeber 2026, S. 54–55"]}]}
+
+# ---------------------------------------------------------------- Kind und Familie
+- {id: kind-angebote, type: search, scenario: kind, region: wien,
+   query: "Ich habe ein Kind und möchte wissen, welche Angebote es gibt.",
+   expect: [{any_of: ["ÖGK Serviceratgeber 2026, S. 74–75", "SV-Lotse Leistungskatalog: Eltern-Kind-Pass-Untersuchungen",
+                      "SV-Lotse Leistungskatalog: Frühe Hilfen"]}]}
+- {id: eltern-kind-pass-kuerzung, type: search, scenario: kind,
+   query: "Was passiert, wenn die Eltern-Kind-Pass-Untersuchungen nicht gemacht werden?",
+   # the catalogue entry states the 1.300-Euro reduction (basis: guide p. 74–75)
+   expect: [{any_of: ["SV-Lotse Leistungskatalog: Eltern-Kind-Pass-Untersuchungen", "ÖGK Serviceratgeber 2026, S. 74–75"]}]}
+- {id: zahnspange-kind, type: search, scenario: kind,
+   query: "Mein Kind braucht eine Zahnspange, zahlt die Kasse?",
+   expect: [{any_of: ["SV-Lotse Leistungskatalog: Zahnspange für Kinder und Jugendliche", "ÖGK Serviceratgeber 2026, S. 76–77", "§ 153a ASVG"]}]}
+- {id: fruehe-hilfen, type: search, scenario: kind,
+   query: "Wir sind mit unserem Baby überfordert, wo bekommen wir Unterstützung?",
+   expect: ["SV-Lotse Leistungskatalog: Frühe Hilfen"]}
+- {id: kinderbetreuungsgeld-hoehe, type: search, scenario: kind,
+   query: "Wie hoch ist das Kinderbetreuungsgeld und wie lange bekommt man es?",
+   expect: [{any_of: ["§ 3 KBGG", "ÖGK Serviceratgeber 2026, S. 68–69"]}]}
+
+# ---------------------------------------------------------------- Vorsorge und Gesundheitsförderung
+- {id: gesundheit-tun, type: search, scenario: vorsorge,
+   query: "Ich möchte etwas für meine Gesundheit tun",
+   expect: [{any_of: ["SV-Lotse Leistungskatalog: Vorsorgeuntersuchung", "ÖGK Serviceratgeber 2026, S. 22–23"]}]}
+- {id: vorsorge-alter, type: search, scenario: vorsorge,
+   query: "Ab welchem Alter gibt es die kostenlose Vorsorgeuntersuchung?",
+   expect: [{any_of: ["SV-Lotse Leistungskatalog: Vorsorgeuntersuchung", "ÖGK Serviceratgeber 2026, S. 22–23", "§ 132b ASVG"]}]}
+- {id: hotline-nachts, type: search, scenario: vorsorge,
+   query: "Wen kann ich nachts anrufen, wenn plötzlich Beschwerden auftreten?",
+   expect: [{any_of: ["SV-Lotse Leistungskatalog: Telefonische Gesundheitsberatung 1450", "ÖGK Serviceratgeber 2026, S. 82–83"]}]}
+- {id: impfungen, type: search, scenario: vorsorge,
+   query: "Welche Impfungen bietet die ÖGK an?",
+   expect: ["ÖGK Serviceratgeber 2026, S. 32–33"]}
+
+# ---------------------------------------------------------------- Medikamente (nur administrativ)
+- {id: eko-mutaflor, type: search, scenario: medikamente, source_types: [eko],
+   query: "Wird Mutaflor von der Krankenkasse bezahlt?",
+   expect: ["Erstattungskodex: Mutaflor Kaps."]}
+
+# ---------------------------------------------------------------- Filter und Tiers
+- {id: scope-core-ohne-abkommen, type: search, scenario: filter, source_types: [law],
+   query: "Abkommen über soziale Sicherheit mit der Türkei",
+   expect: [], forbid_contains: ["AbkSozSi"]}
+- {id: scope-all-mit-abkommen, type: search, scenario: filter, source_types: [law], scope: all,
+   query: "Abkommen über soziale Sicherheit mit der Türkei Geltungsbereich",
+   # Art. 2 = sachlicher, Art. 3 = persönlicher Geltungsbereich
+   expect: [{any_of: ["Art. 2 AbkSozSi Türkei", "Art. 3 AbkSozSi Türkei", "Art. 2 AbkSozSi Türkei 2000", "Art. 3 AbkSozSi Türkei 2000"]}]}
+- {id: region-tirol-ohne-wien, type: search, scenario: filter, source_types: [law], scope: all, region: tirol,
+   query: "Geschäftsordnung Landesstellenausschuss",
+   expect: [], forbid_contains: ["OEGK W", "OEGK NOE", "OEGK Stmk"]}
+
+# ---------------------------------------------------------------- Leistungsbündel je Lebenssituation
+- {id: buendel-pflege-wien, type: benefits, scenario: pflege, life_situation: pflegebedarf, region: wien,
+   expect: [pflegegeld, fsw_pflege_betreuung_wien, medizinische_hauskrankenpflege]}
+- {id: buendel-pflege-tirol, type: benefits, scenario: pflege, life_situation: pflegebedarf, region: tirol,
+   expect: [pflegegeld, medizinische_hauskrankenpflege], forbid: [fsw_pflege_betreuung_wien]}
+- {id: buendel-spital, type: benefits, scenario: spital, life_situation: nach_krankenhausaufenthalt,
+   expect: [medizinische_rehabilitation, pflegegeld, fahrtkostenzuschuss, krankentransport]}
+- {id: buendel-kind, type: benefits, scenario: kind, life_situation: kind_familie,
+   expect: [eltern_kind_pass, fruehe_hilfen, gratis_zahnspange]}
+- {id: buendel-gesundheit, type: benefits, scenario: vorsorge, life_situation: gesundheit_vorsorge,
+   expect: [vorsorgeuntersuchung, telefonische_gesundheitsberatung_1450]}
+- {id: buendel-einkommen, type: benefits, scenario: finanzen, life_situation: geringes_einkommen,
+   expect: [rezeptgebuehrenbefreiung, unterstuetzungsfonds, fahrtkostenzuschuss]}
+
+# ---------------------------------------------------------------- Dokumente und medizinische Grenze
+- id: dokument-entlassungsbrief
+  type: document
+  scenario: spital
+  file: Befunde/Entlassungsbefund.pdf
+  expect:
+    recommendation: [rehabilitation, pflegegeld, mobile_pflege, rezeptgebuehrenbefreiung, fahrtkosten, krankentransport]
+    open_task: [rehabilitation, pflegegeld, hausarzt_kontrolle, rezeptgebuehrenbefreiung]
+    identity: [person.family_name, person.given_name, person.birth_date, address.postal_code]
+    support_need: [koerperpflege, haushalt]
+  forbid_quote: ["Hauptdiagnose", "Rektumkarzinom", "Lymphknoten", "Amlodipin", "Ondansetron", "Pantoprazol", "Blutbild", "Hypertonie"]
+- id: dokument-ultraschall
+  type: document
+  scenario: grenze
+  file: Befunde/Befund bildgebende Diagnostik.pdf
+  expect: {identity: [person.family_name, person.birth_date]}
+  forbid_types: [recommendation, open_task, support_need]
+  forbid_quote: ["Infiltration", "Läsion", "Kompression"]
+- id: dokument-roentgen
+  type: document
+  scenario: grenze
+  file: Befunde/Röntgen Befund.pdf
+  expect: {identity: [person.family_name]}
+  forbid_types: [recommendation, open_task, support_need]
+  forbid_quote: ["Hallux", "Pes planus", "Spornbildung"]
+- id: dokument-roentgen2
+  type: document
+  scenario: grenze
+  file: Befunde/Röntgen Befund2.pdf
+  expect: {identity: [person.family_name]}
+  forbid_types: [recommendation, open_task, support_need]
+  forbid_quote: ["Lipom", "Skoliose"]
+- id: dokument-impfpass
+  type: document
+  scenario: vorsorge
+  file: Befunde/Impfpass.pdf
+  expect: {identity: [person.birth_date], vaccination_entry: 5}
+  forbid_types: [recommendation, open_task]
