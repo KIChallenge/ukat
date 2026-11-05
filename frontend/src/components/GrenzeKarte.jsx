@@ -1,9 +1,13 @@
+import Icon from './Icon.jsx'
+
 // Zeigt, wo dieses Werkzeug aufhört. Bewusst ruhig gestaltet: kein Fehler, sondern eine klare Auskunft mit nächstem Schritt.
 export default function GrenzeKarte({ grenze, frage, onUmformulieren }) {
   return (
     <article className="grenze" aria-label="Grenze des Werkzeugs">
       <p className="antwort__status">
-        <span className="abzeichen abzeichen--grenze">Das beantwortet dieses Werkzeug nicht</span>
+        <span className="abzeichen abzeichen--grenze">
+          <Icon name="pause-hand" size={16} /> Das beantwortet dieses Werkzeug nicht
+        </span>
       </p>
       <h3 className="grenze__titel">{grenze.titel}</h3>
       <p className="antwort__text">{grenze.text}</p>

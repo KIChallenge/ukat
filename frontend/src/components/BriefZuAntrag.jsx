@@ -62,7 +62,7 @@ export default function BriefZuAntrag() {
                 <li key={f.id}>
                   <button
                     type="button"
-                    className="formular__feld"
+                    className={`formular__feld formular__feld--${f.herkunft === 'derived' ? 'pruefen' : 'belegt'}`}
                     aria-pressed={gewaehlt === f.id}
                     onClick={() => setGewaehlt(gewaehlt === f.id ? null : f.id)}
                   >

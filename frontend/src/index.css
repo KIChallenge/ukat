@@ -2,29 +2,47 @@
    Wer das Aussehen ändern will, ändert nur diese Zeilen. Kontraste sind auf WCAG AA (mind. 4,5:1) ausgelegt. */
 :root {
   color-scheme: light;
-  --farbe-text: #1c2430;
-  --farbe-text-leise: #4a5361;
-  --farbe-grund: #f4f6f9;
+  /* Marke: tiefes Blaugrün. Alle Paare sind auf WCAG AA (mind. 4,5:1) geprüft. */
+  --farbe-text: #1b2a2f;
+  --farbe-text-leise: #4c5a5f;
+  --farbe-grund: #f7f6f2;
   --farbe-flaeche: #ffffff;
-  --farbe-rand: #c9ced6;
-  --farbe-marke: #0b5cad;
-  --farbe-marke-dunkel: #084482;
-  --farbe-marke-hell: #e6f0fa;
-  --farbe-ok: #1a7f4b;
-  --farbe-ok-grund: #eaf6ef;
-  --farbe-warn: #8a5300;
-  --farbe-warn-grund: #fff4e0;
+  --farbe-rand: #d5d8d4;
+  --farbe-marke: #0f6b5c;
+  --farbe-marke-dunkel: #0a4f44;
+  --farbe-marke-hell: #e3f1ee;
+  --farbe-neutral: #5f6b70;
+  --farbe-treffer: #fff3a3;
   --farbe-fehler: #b00020;
   --farbe-fehler-grund: #fdecee;
-  --farbe-neutral: #6b7585;
-  --farbe-treffer: #fff3a3;
+  /* Vertrauenssprache: genau vier Zustände, überall gleich verwendet */
+  --belegt: #17724a; /* Beleg vorhanden */
+  --belegt-grund: #e7f4ec;
+  --pruefen: #8a5300; /* laut Brief zu prüfen, bitte bestätigen */
+  --pruefen-grund: #fff3dd;
+  --offen: #566066; /* weiß ich nicht (gestrichelter Rand) */
+  --offen-grund: #eef0ef;
+  --grenze: #5d3a8c; /* medizinische Grenze: violett, kein Fehler */
+  --grenze-grund: #f0eaf8;
+  /* frühere Namen bleiben als Alias, damit nichts doppelt gepflegt wird */
+  --farbe-ok: var(--belegt);
+  --farbe-ok-grund: var(--belegt-grund);
+  --farbe-warn: var(--pruefen);
+  --farbe-warn-grund: var(--pruefen-grund);
   --radius: 10px;
   --schatten: 0 1px 2px rgba(16, 24, 40, 0.06);
+  /* Zwei Stimmen: Der Lotse spricht sans, Originalquellen sprechen serif. Keine Webschriften (funktioniert offline). */
+  --schrift-lotse: 'Segoe UI Variable', 'Segoe UI', system-ui, Roboto, sans-serif;
+  --schrift-quelle: Georgia, 'Times New Roman', serif;
 }
 
 /* Größere Schrift: alle Maße sind in rem, deshalb wächst die ganze Seite mit. */
+html {
+  font-size: 112.5%; /* 18 px Grundschrift */
+}
+
 html.gross {
-  font-size: 125%;
+  font-size: 137.5%;
 }
 
 *,
@@ -37,7 +55,7 @@ body {
   margin: 0;
   background: var(--farbe-grund);
   color: var(--farbe-text);
-  font-family: system-ui, 'Segoe UI', Roboto, sans-serif;
+  font-family: var(--schrift-lotse);
   line-height: 1.55;
 }
 
@@ -49,7 +67,7 @@ h3 {
 
 h1 {
   margin: 0 0 0.5rem;
-  font-size: 1.75rem;
+  font-size: 2rem;
 }
 
 h2 {
@@ -133,9 +151,36 @@ button:disabled {
   gap: 0.5rem 1rem;
   align-items: center;
   justify-content: space-between;
-  max-width: 880px;
+  max-width: 1320px;
   margin: 0 auto;
   padding: 0.6rem 1rem;
+}
+
+.kopf__titel {
+  display: grid;
+}
+
+.kopf__unter {
+  font-size: 0.8rem;
+  color: var(--farbe-text-leise);
+}
+
+.schrift {
+  display: inline-flex;
+  gap: 0.25rem;
+}
+
+.initialen {
+  display: inline-grid;
+  place-items: center;
+  width: 1.9rem;
+  height: 1.9rem;
+  margin-right: 0.5rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #fff;
+  background: var(--farbe-marke);
+  border-radius: 50%;
 }
 
 .kopf__marke {
@@ -157,7 +202,7 @@ button:disabled {
 
 /* Hauptbereich */
 .seite {
-  max-width: 880px;
+  max-width: 1320px;
   margin: 0 auto;
   padding: 1.5rem 1rem 3rem;
 }
@@ -173,57 +218,6 @@ button:disabled {
   background: var(--farbe-marke-hell);
   border-radius: var(--radius);
   color: var(--farbe-text);
-}
-
-/* Demo-Anmeldung */
-.personen {
-  list-style: none;
-  margin: 1.25rem 0;
-  padding: 0;
-  display: grid;
-  gap: 0.75rem;
-}
-
-@media (min-width: 640px) {
-  .personen {
-    grid-template-columns: 1fr 1fr;
-  }
-}
-
-.person {
-  display: flex;
-  gap: 0.9rem;
-  align-items: flex-start;
-  width: 100%;
-  height: 100%;
-  padding: 0.9rem 1rem;
-  text-align: left;
-  border-radius: var(--radius);
-  border-color: var(--farbe-rand);
-  box-shadow: var(--schatten);
-}
-
-.person:hover:not(:disabled) {
-  border-color: var(--farbe-marke);
-}
-
-.person__avatar {
-  flex: none;
-  width: 2.5rem; /* feste Breite, damit Emojis unterschiedlicher Breite den Text nicht verschieben */
-  font-size: 2rem;
-  line-height: 1;
-  text-align: center;
-}
-
-.person__text {
-  display: grid;
-  gap: 0.15rem;
-}
-
-.person__kurz,
-.person__situation {
-  font-size: 0.9rem;
-  color: var(--farbe-text-leise);
 }
 
 /* Suchformular */
@@ -492,16 +486,19 @@ button:disabled {
 }
 
 .abzeichen--grenze {
-  background: var(--farbe-warn-grund);
-  color: var(--farbe-warn);
-  border: 1px solid var(--farbe-warn);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  background: var(--grenze-grund);
+  color: var(--grenze);
+  border: 1px solid var(--grenze);
 }
 
 .grenze {
   padding: 1rem;
   background: var(--farbe-flaeche);
   border: 1px solid var(--farbe-rand);
-  border-left: 6px solid var(--farbe-warn);
+  border-left: 6px solid var(--grenze);
   border-radius: var(--radius);
   box-shadow: var(--schatten);
 }
@@ -563,8 +560,8 @@ button:disabled {
 }
 
 .akte__karte--offen {
-  background: var(--farbe-warn-grund);
-  border-color: var(--farbe-warn);
+  background: var(--offen-grund);
+  border: 1px dashed var(--offen);
 }
 
 .akte__karte h3 {
@@ -627,8 +624,8 @@ button:disabled {
 }
 
 .brief__absatz--grau {
-  opacity: 0.55;
-  background: #eceff3;
+  opacity: 0.7;
+  background: var(--offen-grund);
   border-left-color: var(--farbe-neutral);
 }
 
@@ -677,12 +674,22 @@ button:disabled {
 
 .formular__abgelehnt {
   border-style: dashed;
-  background: #eceff3;
+  background: var(--offen-grund);
 }
 
 .formular__offen {
-  border-color: var(--farbe-warn);
-  background: var(--farbe-warn-grund);
+  border-style: dashed;
+  border-color: var(--offen);
+  background: var(--offen-grund);
+}
+
+.formular__feld--belegt {
+  border-left: 4px solid var(--belegt);
+}
+
+.formular__feld--pruefen {
+  border-left: 4px solid var(--pruefen);
+  background: var(--pruefen-grund);
 }
 
 .formular__label {
@@ -776,7 +783,7 @@ mark {
 
 .meldung {
   padding: 0.75rem 1rem;
-  background: #eef0f3;
+  background: var(--offen-grund);
   border: 1px solid var(--farbe-rand);
   border-left: 6px solid var(--farbe-neutral);
   border-radius: var(--radius);
@@ -817,7 +824,7 @@ mark {
 
 .status--laden {
   border-color: var(--farbe-neutral);
-  background: #eef0f3;
+  background: var(--offen-grund);
 }
 
 .status--ok {
@@ -833,4 +840,312 @@ mark {
 .status--fehler {
   border-color: var(--farbe-fehler);
   background: var(--farbe-fehler-grund);
+}
+
+/* Originalquellen sprechen serif, mit blaugrünem Rand: Serif heißt „das steht wörtlich in der Quelle“. */
+.treffer__auszug,
+.brief__absatz,
+.formular__beleg {
+  font-family: var(--schrift-quelle);
+}
+
+.treffer__auszug {
+  padding-left: 0.75rem;
+  border-left: 3px solid var(--farbe-marke);
+}
+
+.verweis-knopf {
+  padding: 0.25rem 0;
+  color: var(--farbe-marke);
+  background: none;
+  border: 0;
+  text-decoration: underline;
+}
+
+.verweis-knopf:hover:not(:disabled) {
+  background: none;
+  color: var(--farbe-marke-dunkel);
+}
+
+.icon {
+  flex: none;
+  vertical-align: -0.2em;
+}
+
+/* Rahmen: Gespräch 42 % links, Akte 58 % rechts */
+.rahmen {
+  display: grid;
+  gap: 1.5rem;
+  grid-template-columns: minmax(0, 1fr);
+  padding-bottom: 3.5rem; /* Platz für den festen Streifen */
+}
+
+.pane h2:first-child {
+  margin-top: 0;
+}
+
+.pane--gespraech {
+  max-width: 68ch;
+}
+
+.akte-innen {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.akte-inhalt {
+  min-width: 0;
+}
+
+.akte-fuss {
+  margin: 1.5rem 0 0;
+}
+
+.akte-kopf {
+  display: none;
+}
+
+/* Routenlinie: waagerecht und kompakt (klein), senkrecht am Rand (Desktop) */
+.routenlinie ol {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.route__eintrag {
+  display: flex;
+  flex: 1;
+  justify-content: center;
+}
+
+.route__knoten {
+  display: grid;
+  justify-items: center;
+  gap: 0.25rem;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0.25rem;
+  font-size: 0.8rem;
+  background: none;
+  border: 0;
+}
+
+.route__knoten:hover:not(:disabled) {
+  background: none;
+}
+
+.route__punkt {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  color: var(--farbe-marke);
+  background: var(--farbe-flaeche);
+  border: 2px solid var(--farbe-marke);
+  border-radius: 50%;
+}
+
+.route__knoten--erledigt .route__punkt {
+  color: #fff;
+  background: var(--farbe-marke);
+}
+
+.route__knoten--aktuell .route__punkt {
+  box-shadow: 0 0 0 3px var(--farbe-marke-hell), 0 0 0 5px var(--farbe-marke);
+}
+
+.route__knoten--aktuell {
+  font-weight: 700;
+}
+
+.route__knoten--folgt {
+  color: var(--farbe-text-leise);
+  cursor: default;
+}
+
+.route__knoten--folgt .route__punkt {
+  color: var(--offen);
+  border-style: dashed;
+  border-color: var(--offen);
+  background: var(--offen-grund);
+}
+
+.route__text {
+  display: none; /* klein: nur die aktuelle Station nennt ihren Namen */
+}
+
+.route__knoten--aktuell .route__text {
+  display: block;
+}
+
+.route__folgt {
+  font-weight: 400;
+}
+
+/* Fester Streifen für kleine Bildschirme */
+.streifen {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  height: 44px;
+  padding: 0 1rem;
+  font-weight: 600;
+  color: #fff;
+  background: var(--farbe-marke);
+  border: 0;
+  border-radius: 0;
+}
+
+.streifen:hover:not(:disabled) {
+  background: var(--farbe-marke-dunkel);
+}
+
+.streifen__hinweis {
+  margin-left: auto;
+  font-weight: 400;
+  font-size: 0.85rem;
+}
+
+/* Klein: Akte nur als Vollbild auf Abruf */
+@media (max-width: 899px) {
+  .pane--akte {
+    display: none;
+  }
+
+  .pane--akte-offen {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 30;
+    padding: 0.75rem 1rem 4rem;
+    overflow-y: auto;
+    background: var(--farbe-grund);
+  }
+
+  .pane--akte-offen .akte-kopf {
+    display: block;
+    margin-bottom: 0.5rem;
+  }
+}
+
+@media (min-width: 900px) {
+  .rahmen {
+    grid-template-columns: 42fr 58fr;
+    align-items: start;
+    padding-bottom: 0;
+  }
+
+  .streifen {
+    display: none;
+  }
+
+  .pane--akte {
+    position: sticky;
+    top: 0.75rem;
+    max-height: calc(100vh - 1.5rem);
+    overflow-y: auto;
+    padding: 1rem;
+    background: var(--farbe-flaeche);
+    border: 1px solid var(--farbe-rand);
+    border-radius: var(--radius);
+    box-shadow: var(--schatten);
+  }
+
+  .akte-innen {
+    grid-template-columns: 9.5rem minmax(0, 1fr);
+    gap: 1.25rem;
+  }
+
+  /* senkrechte Linie mit Stationen */
+  .routenlinie ol {
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: 0;
+  }
+
+  .route__eintrag {
+    position: relative;
+    justify-content: flex-start;
+  }
+
+  .route__eintrag:not(:last-child) {
+    margin-bottom: 0.7rem;
+  }
+
+  .route__eintrag:not(:last-child)::after {
+    content: '';
+    position: absolute;
+    left: calc(1.375rem - 1px);
+    top: 2.5rem;
+    bottom: -0.95rem;
+    width: 2px;
+    background: var(--farbe-marke);
+    opacity: 0.45;
+  }
+
+  .route__knoten {
+    grid-auto-flow: column;
+    justify-items: start;
+    align-items: center;
+    gap: 0.6rem;
+    width: 100%;
+    font-size: 0.95rem;
+    text-align: left;
+  }
+
+  .route__text,
+  .route__knoten--aktuell .route__text {
+    display: block;
+  }
+}
+
+/* Bewegung nur, wo sie etwas bedeutet; wer reduzierte Bewegung wünscht, sieht keine */
+@media (prefers-reduced-motion: no-preference) {
+  .ansicht:not([hidden]) {
+    animation: einblenden 200ms ease-out;
+  }
+
+  @keyframes einblenden {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}
+
+/* Druck: nur die Akte (z. B. „Mein Fall“), ohne Gespräch, Routenlinie und Streifen */
+@media print {
+  .pane--gespraech,
+  .routenlinie,
+  .streifen,
+  .akte-fuss {
+    display: none !important;
+  }
+
+  .rahmen,
+  .akte-innen {
+    display: block;
+  }
+
+  .pane--akte {
+    display: block !important;
+    position: static;
+    max-height: none;
+    overflow: visible;
+    border: 0;
+    box-shadow: none;
+  }
 }

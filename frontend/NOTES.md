@@ -41,14 +41,15 @@ Private tool calls need a server-side Bearer token: only through a local proxy h
 ## 3. Structure (`src/`)
 | File | Purpose |
 | --- | --- |
-| `main.jsx`, `App.jsx` | Entry; owns "who is logged in" and the font-size switch |
+| `main.jsx`, `App.jsx` | Entry; page frame and the font-size switch (A / A+). No login: the example person is fixed (Lena Berger) |
 | `api.js` | The only place that talks to the backend (also: search fallback decision, error texts) |
 | `api/normalisieren.js` | Pure adapter: `normalisiereSuche/Frage/Lesen/Health/Statistik`, `fehlerAusAntwort`, `speicherId`, `utf8Bytes` |
 | `text.js` | Pure helpers: `lesbar`, `teileNachTreffern`, `markiereBelege` |
 | `storage.js`, `praesentation.js` | localStorage with try/catch; `?praesentation=1` flag |
 | `fall.js`, `FallKontext.jsx` | "Mein Fall": helpers + React context (merken, schritte), storage `sv.fall.v2.<person>` (v1 is converted once on load and then left untouched) |
-| `personas.js` | Demo personas (fictional; hero = Lena Berger) + guest |
-| `components/` | `Header`, `LoginScreen`, `Dashboard`, `AskPanel` + `AntwortAnzeige`, `SearchPanel`, `HitCard`, `MehrLesen`, `FallPanel`, `MerkenKnopf`, `BackendStatus` |
+| `personas.js` | `LENA`, the one fictional example person (id stays `lena` so saved "Mein Fall" data survives) |
+| `route.js`, `components/Routenlinie.jsx`, `components/Icon.jsx` | Route line (Verstehen, Nachfragen, Brief, Wege, Antrag, Erledigen), 10 inline SVG icons |
+| `components/` | `Header`, `Dashboard` (two-pane shell: thread 42 % left, Akte 58 % right; at 375 px thread only plus a sticky 44 px strip that opens the Akte full screen), `AskPanel` + `AntwortAnzeige`, `SearchPanel`, `HitCard`, `MehrLesen`, `FallPanel`, `MerkenKnopf`, `BackendStatus` |
 | `mock/` | Demo mode: `frageDaten.json` = recorded real search excerpts (new `/frage` shape, `read: null`, not AI answers; the UI labels them) |
 
 ## 4. Backend contract (NEW; the UI is migrated, see status row 6c)
@@ -88,7 +89,7 @@ Private tool calls need a server-side Bearer token: only through a local proxy h
 | rank 2 | Grenze + Nicht-belegt states (client pattern, referral) | done: `src/grenze.js` (diagnosis, therapy, entitlement questions stop in the browser, no request is sent), `GrenzeKarte`, "Nicht belegt" note. Rules are coarse regexes: rehearse the exact jury questions. |
 | language | Language switch in the ask panel (`sprache`, `leichte_sprache`): separate labelled "KI-Erklärung, kein Zitat" block, quotes stay German; note if the server returns no explanation; agent trace (`ablauf`) only with ?praesentation=1. Tested with the real backend (uk + easy language, one answer had no explanation, another had one) | done |
 | scene | "Akte aus einem Satz" (`AkteAusSatz`, visible for everyone): one sentence -> `search_knowledge` -> choose benefit -> `get_benefit` details -> `get_form` -> card file (benefit, authority, steps, form + address, legal basis with "Mehr lesen", "Das wissen wir nicht"). Fixed sequence of public tools, NO model call, so no 429 risk. Search ranking is weak for vague sentences (e.g. "Meine Mutter braucht jetzt Hilfe" ranks Frühe Hilfen first, Pflegegeld fifth), so all found benefits are shown as buttons. Good sentences: "Meine Mutter braucht Hilfe im Alltag" (Pflegegeld), "Meine Mutter wurde aus dem Spital entlassen" (Hauskrankenpflege). Tested live, desktop and 375 px | done |
-| UI direction | Messenger + live Fall-Akte vs guided path: decided by Opus checkpoint A2 into `frontend/UI-DIRECTION.md` | pending (do before rank 4/5) |
+| UI direction | Decided: guided conversation (`UI-DIRECTION.md`, committed, internal only). Build order rows there. Row 1 (tokens, icons, two-pane shell, strip, route line, no login) | done. Route stations Wege and Antrag are shown as "(folgt)" (no screen yet), Brief only with ?praesentation=1. SearchPanel is a link at the foot of the Akte, BackendStatus presenter only. Print CSS adapted but not test-printed |
 | WOW (decided) | "Brief wird Antrag": fictional letter -> medical text dims -> form fills, every field links to its quote and page; recorded, labelled. Prototype `BriefZuAntrag` + `mock/briefZuAntrag.json` (invented letter and values, REAL field names from `get_form`, only with ?praesentation=1). Show it as "Beispielablauf" unless a real recording of `extract_document_facts`/`prefill_form` (run on the server with the synthetic account, ask Markus) replaces the values. Samuel has backend problems, do not wait for him. Companions: "one sentence -> whole file" (live: list_benefits/get_benefit/list_forms/search) and "jury asks" (live, uses Grenze). Add-on: language switch via `sprache`/`leichte_sprache` (API ready, UI not) | prototype done, real data waiting |
 | rank 3 | Replay layer with Samuel's recorded fixtures in the NEW contract shape | waiting for Samuel |
 | rank 4-9 | Visual foundation, Lotse path, document step, Antrag preview, Mein Fall auto-filled, presenter mode | planned (see DEMO-PLAN) |

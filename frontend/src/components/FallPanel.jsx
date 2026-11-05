@@ -24,7 +24,7 @@ export default function FallPanel({ person }) {
 
       {/* Nur im Ausdruck sichtbar: wem gehört die Liste, von wann */}
       <p className="nur-druck">
-        SV-Lotse · {person.id === 'gast' ? 'Gast' : person.name} · {new Date().toLocaleDateString('de-AT')} · Beispieldaten
+        SV-Lotse · {person.name} · {new Date().toLocaleDateString('de-AT')} · Beispieldaten
         (Demo)
       </p>
 

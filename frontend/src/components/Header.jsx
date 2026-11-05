@@ -1,29 +1,39 @@
-// Kopfzeile: Name der App, Schalter „Größere Schrift“ und (wenn angemeldet) die aktuelle Person.
-export default function Header({ person, onAbmelden, grosseSchrift, onSchriftUmschalten }) {
+// Kopfzeile: Name, Kennzeichnung als Prototyp (kein offizielles Angebot), Schriftgröße „A / A+“ und die Beispielperson.
+// Es gibt keine Anmeldung: Der Prototyp zeigt eine fiktive Person (laut Schnittstellenvertrag kein Login).
+export default function Header({ person, grosseSchrift, onSchriftUmschalten }) {
+  const initialen = person.name
+    .split(' ')
+    .map((teil) => teil[0])
+    .join('')
   return (
     <header className="kopf">
       <div className="kopf__inhalt">
-        <span className="kopf__marke">SV-Lotse</span>
+        <div className="kopf__titel">
+          <span className="kopf__marke">SV-Lotse</span>
+          <span className="kopf__unter">Prototyp der KI Challenge 2026. Kein offizielles Angebot.</span>
+        </div>
         <div className="kopf__aktionen">
-          {/* aria-pressed sagt Screenreadern, ob der Schalter gerade an ist */}
-          <button
-            type="button"
-            className="knopf--leise"
-            aria-pressed={grosseSchrift}
-            onClick={onSchriftUmschalten}
-          >
-            Größere Schrift
-          </button>
-          {person && (
-            <>
-              <span className="kopf__person">
-                <span aria-hidden="true">{person.avatar}</span> {person.name}
-              </span>
-              <button type="button" className="knopf--leise" onClick={onAbmelden}>
-                Person wechseln
-              </button>
-            </>
-          )}
+          {/* aria-pressed sagt Screenreadern, welche Größe gerade gilt */}
+          <div className="schrift" role="group" aria-label="Schriftgröße">
+            <button type="button" className="knopf--leise" aria-pressed={!grosseSchrift} onClick={() => grosseSchrift && onSchriftUmschalten()}>
+              A
+            </button>
+            <button
+              type="button"
+              className="knopf--leise"
+              aria-pressed={grosseSchrift}
+              aria-label="Größere Schrift"
+              onClick={() => !grosseSchrift && onSchriftUmschalten()}
+            >
+              A+
+            </button>
+          </div>
+          <span className="kopf__person">
+            <span className="initialen" aria-hidden="true">
+              {initialen}
+            </span>
+            {person.name} <span className="klein">(fiktiv)</span>
+          </span>
         </div>
       </div>
     </header>
