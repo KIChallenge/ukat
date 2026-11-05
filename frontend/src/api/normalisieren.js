@@ -69,9 +69,8 @@ export function normalisiereSuche(antwort) {
     return {
       fundstellen: antwort.results.map(ausPassage),
       altbestand: false,
-      nurStichwoerter:
-        zustaende.some((quelle) => quelle?.degraded === true) ||
-        antwort.results.some((passage) => passage.match !== 'hybrid'),
+      // Nur source_status zählt. match gilt je Fundstelle und ist auch bei intakter Suche oft nicht „hybrid“.
+      nurStichwoerter: zustaende.some((quelle) => quelle?.degraded === true),
       nichtDurchsuchbar: zustaende.some((quelle) => quelle?.state === 'unavailable' || quelle?.state === 'not_indexed'),
       hinweis: null,
     }

@@ -67,7 +67,7 @@ Private tool calls need a server-side Bearer token: only through a local proxy h
 - Transition: `POST /api/v1/leistungen/suche` keeps the old `{query, hits, notice}` shape (old PDF-only index). Use as fallback while new endpoints return 404.
 - Search can run degraded (keyword only, `degraded: true`): show a neutral notice, keep results.
 - Contract vs backend code (seen on `private/codex/backend-ausbau`, 5 Nov): the examples file shows `read.args.offset` = `next_offset`, `tools/search.py` sets it to the START of the shown passage. `MehrLesen` handles both (known start of the text is not appended twice). `content_complete` is false for every window with offset > 0, so "done" means `next_offset === null`. `/frage` runs `search_knowledge` with the question, so a question over 512 bytes is rejected too (checked in the UI).
-- Known open point: `match` is per passage, so a healthy hybrid search can return `keyword`-only or `semantic`-only hits. The notice rule "match is not hybrid" (row 6c) can then show "nur Stichwörter" without any outage; one line in `normalisiereSuche` if the team wants `degraded` only.
+- `match` is per passage, so a healthy hybrid search can return `keyword`-only or `semantic`-only hits. Decision: the "nur Stichwörter" notice depends only on `source_status.<type>.degraded`, not on `match`.
 - Embeddings: Voyage (public sources only). LLM: Azure `gpt-5-4-mini`. Uploaded documents are processed only by Azure. Embedded Qdrant = one server worker, so expect limited concurrency.
 
 ## 5. Conventions
