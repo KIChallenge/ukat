@@ -37,11 +37,11 @@ Ergebnisse ausgeben.
 | 2 | Knowledge-Bibliothek und englische Tools | Codex + Samuel | Adapter, Vertragsprüfung und Registrierung aller 14 Namen umgesetzt; echter SQLite-/Qdrant-Test erfolgreich. Samuels Profile-/Dokument-Branch integriert; Paket enthält Funktionen für alle 14 Namen |
 | 3 | Anonymes Protokoll und Statistik | Codex | Nur Toolname, festes Thema, Trefferzahl, UTC-Zeit. Keine Originalfragen, Formularargumente/-werte, Konten oder Tokens. Fehler werden nicht als Wissenslücken gezählt |
 | 4 | Retrieval-Auswertung | Codex + Samuel | Runner gegen `search_knowledge`, YAML mit erwarteten Zitaten und optionalem Textbeleg. Leerer/fehlender Index ist ein Fehler. Starterfragen noch fachlich von Samuel zu bestätigen; keine echte Trefferquote behauptet |
-| 5 | Azure `/api/v1/frage` | Codex | An `search_knowledge` angebunden, nur geprüfte Originalzitate. Zugang vorher direkt und mit altem PDF-Bestand erfolgreich geprüft; neuer Gesamtbestand noch nicht live geprüft |
+| 5 | Azure `/api/v1/frage` | Codex | Vollbestand in interner Vorschau echt geprüft; zusätzliche getrennte KI-Erklärung und öffentlicher Tool-Loop ebenfalls echt erfolgreich. Öffentlicher Wechsel in Abnahme |
 | 6 | Embedding-Anbieter | Samuel | Abgestimmt: Voyage voyage-4-large/1024, Stichwort-Rückfall. Azure nur LLM/Dokumentverarbeitung; kein zweiter Embedding-Anbieter |
 | 7 | Formulare anbinden | Codex | Lokal geprüft: private Tool-Aufrufe, Upload, Auswertung, PDF-Download und Sitzungs-Löschung. Kontokontext serverseitig; keine allgemeine Benutzeranmeldung |
-| 8 | Installation / API-Dokumentation | Codex | In Arbeit: Lockdatei, Docker, vollständige `.env.example`, OpenAPI und Frontend-Vertrag aktualisieren |
-| 9 | Privates Deployment übernehmen | Codex + Samuel | Privater Read-only Remote auf Server aktiv, Push gesperrt, Sicherung erstellt, Live-Bestand weiter gesund. Markus bestätigt direkten Daten-Download/Indexierung auf Server; in Vorbereitung |
+| 8 | Installation / API-Dokumentation | Codex | Lockdatei, Docker, `.env.example`, OpenAPI und Frontend-Vertrag ergänzt; isolierter Release-Updater mit Fehler-/Rollbacktests und Review bereit |
+| 9 | Privates Deployment übernehmen | Codex + Samuel | Privater Read-only Remote, Sicherungen, vollständiger Download und Index abgeschlossen. Neue interne Vorschau grün; öffentliche Abnahme gemeinsam mit Frontend läuft |
 
 ## Schnittstellen und Grenzen
 
@@ -84,7 +84,7 @@ geprüft. Das Backend bleibt Version 0.1.0 mit 61 PDF-Seiten. Neue
 Tool-/Azure-Quellenformate und Health-Felder müssen von Yahir anhand
 `docs/frontend-api.md` angepasst werden.
 
-## Freigegebener nächster Ausbau nach dem Live-Deploy
+## Freigegebener Ausbau und parallele Abnahme
 
 Markus hat am 5. November zusätzlich freigegeben:
 
@@ -101,11 +101,48 @@ Kein zweiter Embedding-Anbieter. Die frühere Azure-Embedding-Priorität wird
 hierdurch ersetzt.
 
 Download auf Server vollständig: 14.261 Dateien aus Formularen,
-Leistungskatalogen, EKO und Rechtstexten. Build/Indexierung gestartet,
-noch kein Live-Wechsel. Samuels `fix/exact-evidence-checks` ist integriert;
-120 Tests unter Python 3.12/3.14 bestanden, ein datenabhängiger Test lokal
-übersprungen. Private Funktionen bleiben bis zu eigener Abnahme gesperrt.
+Leistungskatalogen, EKO und Rechtstexten. Build/Indexierung beendet,
+noch kein Live-Wechsel. Samuels `fix/exact-evidence-checks` ist integriert.
+Private Funktionen bleiben bis zu eigener Abnahme gesperrt.
 
 API-Dokumentation ergänzt: konkrete Modell-/Backend-Endpunkte für Samuel,
 serverseitige Variablennamen, klarer Live-Status und freigegebene nächste
 Erweiterungen. Keine Zugangsschlüssel im Dokument.
+
+## Deployment-Abnahme in Arbeit
+
+Index vollständig: Build `ed60482da47112c4`, 27.584 Abschnitte, 14.899
+Voyage-Vektoren. Neues Backend auf internem Vorschau-Port 18791; der
+öffentliche Dienst bleibt bis zum geprüften Wechsel unverändert. Der
+Release-Updater wird vor Aktivierung mit Installations-, Health- und
+Signalabbruchfällen geprüft; isolierte venv pro Revision und atomarer
+Code-Verweis statt Änderungen an der laufenden Installation.
+
+Markus hat parallele Arbeit während des Wartens auf den Frontend-Adapter
+bestätigt. Sprache/leichte Sprache und technische Tokenmessung sind umgesetzt,
+die KI-Paraphrase ist von Originalzitaten getrennt und gekennzeichnet.
+Der begrenzte öffentliche Agenten-Loop ist umgesetzt: maximal sechs
+Tool-Versuche, vier Planungsrunden und 50 Sekunden Gesamtbudget; Default
+`SV_AGENT_ENABLED=false`, in interner Vorschau eingeschaltet.
+Echter Azure-Lauf: selbst gewählte `search_knowledge` und `read_law_section`,
+belegte Antwort plus englische Erklärung, 7,91 Sekunden, vier Modellaufrufe,
+10.906 gemessene Tokens. JSON-Beleg außerhalb von Git auf Server
+`/var/lib/svagent/agent-run-20261105.json`. Keine Kosten ohne tatsächliche Preise.
+Azure lehnt Root-`oneOf` in Funktionsschemata ab; Backend erzeugt deshalb eine
+kompatible Schemaansicht. Der vollständige Knowledge-Vertrag validiert weiter
+jeden Aufruf. Samuels `openai_tools()` hat dieselbe Root-Schema-Einschränkung;
+der Backend-Adapter umgeht sie, ohne `knowledge/` zu ändern.
+
+Yehors Adapter ist jetzt gepusht: `frontend/start` `b307bf8`, Umsetzung
+`aa193d9`. Isolierter Build und Normalisierung echter Vorschauergebnisse
+erfolgreich. Browserabnahme gegen interne Vorschau: echte Frage mit belegter
+Antwort und §4-BPGG-Quellenkarte; „Mehr lesen“ lädt weiteren Gesetzestext.
+`sprache`, `erklaerung`, Tokenzahlen und
+`ablauf` werden von dieser UI noch nicht angezeigt. Frontend-Timeout 45s
+und Ladehinweis 30s sind an das neue Gesamtbudget anzupassen (Yehor).
+
+Bestehendes Plugin SV-Agent in aktiver Sitzung tatsächlich aufgerufen:
+ÖGK-Rehabilitationstreffer mit Seiten 31 und 47. Noch alter öffentlicher
+Toolname `leistungen_suchen`. Nach gemeinsamem Deploy Toolliste refreshen
+und englische Tools im unabhängigen ChatGPT-Webchat prüfen. Details in
+`docs/chatgpt-connector-readiness.md`.

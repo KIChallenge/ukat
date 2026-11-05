@@ -28,9 +28,10 @@ Kundenprojekte. Keine globalen Upgrades, fremden Dienste oder Container.
 | Bestandteil | Pfad |
 | --- | --- |
 | App / bisherige venv | `/opt/svagent/app`, `/opt/svagent/venv` |
-| Geheimnisse | `/etc/svagent/svagent.env`, root:svagent, 640 |
-| Daten / Index | `/var/lib/svagent/svbox`, `/var/lib/svagent/index` |
-| Private Daten / Statistik | `/var/lib/svagent/private.sqlite`, `/var/lib/svagent/queries.sqlite` |
+| Geheimnisse | Neue Version: `/etc/svagent/prototype.env`, root:svagent, 640; bisherige `svagent.env` als Rückweg erhalten |
+| Daten / Index | `/var/lib/svagent/svbox-staging-20261105`, `/var/lib/svagent/index-20261105-voyage4` |
+| Private Daten / Statistik | `/var/lib/svagent/private/private.sqlite`, `/var/lib/svagent/queries.sqlite` |
+| Isolierte Releases | `/opt/svagent/releases/<commit>/{app,venv}`, aktiver Verweis `/opt/svagent/current` |
 | Alter PDF-Bestand | `/var/lib/svagent/knowledge.sqlite`, `/var/lib/svagent/sources` |
 | Update-Skript | `/usr/local/bin/svagent-update.sh` |
 | nginx-Site | `/etc/nginx/sites-available/svagent.markusstoeger.com` |
@@ -45,9 +46,13 @@ landen. Für Embedded Qdrant einen Prozess verwenden.
 1. Änderungen im privaten Feature-Branch prüfen; vollständige Tests vor Push.
 2. Vollständige UC1-Daten direkt von SV-Box herunterladen, außerhalb von Git.
    Markus hat den Download und die Indexierung auf dem Server bestätigt.
-3. Beide Pakete installieren: Lockdatei, dann `pip install --no-deps -e
-   ./knowledge -e .`. Das bisherige Update-Skript installiert nur das Backend
-   und muss vor Wechsel auf den neuen Backend-Commit angepasst werden.
+3. Beide Pakete pro Revision isoliert installieren. Geprüfter Updater:
+   `ops/svagent-update.sh`; vor dem Wechsel serverseitig installieren.
+   Lockdatei installieren, `uv-build==0.11.17` in die Release-venv aufnehmen,
+   dann mit deren `bin` im PATH `pip install --no-deps -e ./knowledge -e .`.
+   Kein globales Python-/uv-Upgrade. Neue Revision wird erst nach erfolgreicher
+   Installation aktiviert; fehlgeschlagene Health-Prüfung oder Signalabbruch
+   stellt den vorigen Code-Verweis wieder her. Tests decken diese Fälle ab.
 4. Samuels `sv-knowledge build` und `index` in einem neuen Verzeichnis
    ausführen. SQLite, Qdrant und Formularvorlagen bilden eine zusammengehörige
    Revision. Den Live-Pfad während des Builds nicht verändern.
@@ -69,9 +74,26 @@ verfügbar. Azure-Quellenkarten und Health-Felder brauchen die im
 [Frontend-Vertrag](frontend-api.md) beschriebene Umstellung.
 
 nginx begrenzt aktuell auf 64 KiB und 10 Requests/s je IP. Vor größeren
-Dokumentuploads nur für `/api/v1/documents` eine Grenze von 16 MiB setzen,
-`nginx -t` prüfen, dann reload. Keine allgemeinen Body-Limits anderer Sites
+Dokumentuploads wurde nur für `/api/v1/documents` eine Grenze von 16 MiB gesetzt,
+`nginx -t` und reload erfolgreich. Keine allgemeinen Body-Limits anderer Sites
 ändern. Der bestehende TLS-/Certbot-Betrieb bleibt erhalten.
 
 Vor der Jury kann Markus die Automatik einfrieren lassen. Das Abschalten
 und Löschen nach der Challenge ist ein separater späterer Auftrag.
+
+## Prüfstand vor öffentlichem Wechsel
+
+Download und vollständige Indexierung sind beendet: 14.261 Dateien,
+27.584 Abschnitte, 14.899 dichte Vektoren, Build `ed60482da47112c4`.
+Interne Vorschau als separater svagent-Dienst auf **18791**. Port 8791 ist
+von einem anderen Dienst belegt und gehört nicht zu diesem Auftrag.
+Vor öffentlicher Aktivierung oder CLI-Auswertung die Vorschau stoppen,
+damit nur ein Prozess den eingebetteten Qdrant-Index geöffnet hält.
+
+Der systemd-Drop-in verwendet `/opt/svagent/current/app`, die zugehörige
+venv und `prototype.env`. Der Legacy-Release-Verweis ermöglicht den Rückweg.
+Frontend bleibt ein separat gebautes Artefakt; Backend-Updater ersetzt es
+nicht. Erst den kompatiblen Adapter veröffentlichen, dann Backend wechseln;
+der Adapter kann bis dahin per 404 auf die bisherige PDF-Suche zurückfallen.
+Nach Wechsel beide tatsächlichen Revisionen, öffentlichen Nutzerablauf und
+MCP neu prüfen; Tools im ChatGPT-Plugin refreshen. Kein globaler Serverneustart.

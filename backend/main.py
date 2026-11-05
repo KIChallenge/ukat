@@ -1,5 +1,8 @@
 from contextlib import asynccontextmanager
+import asyncio
 import json
+import logging
+import sqlite3
 from pathlib import Path
 import secrets
 from dotenv import load_dotenv
@@ -17,11 +20,13 @@ from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import UploadFile
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from backend.assistant import AzureAssistant
+from backend.assistant import AzureAssistant, medical_request, unknown
+from backend.agent import PublicAgent, RetrievalFailure
 from backend.contracts import ContractRegistry
 from backend.models import AnswerResponse, EvidenceHit, QuestionRequest, SearchRequest, SearchResponse
 from backend.runtime import LibraryRuntime, RuntimeUnavailable
 from backend.telemetry import Telemetry
+from backend.usage import UsageMeter
 from backend.tool_service import ToolService, failure
 
 
@@ -36,6 +41,8 @@ class Settings(BaseSettings):
     tool_timeout_seconds:float=Field(30,ge=1,le=120)
     private_tool_token:SecretStr=SecretStr('')
     private_account_id:str='synthetic-demo'
+    agent_enabled:bool=False
+    agent_timeout_seconds:float=Field(50,ge=1,le=120)
 
 
 def account_from_request(request,settings):
@@ -232,12 +239,43 @@ def create_app(executor=None,*,azure_transport:httpx.AsyncBaseTransport|None=Non
 
     @app.post('/api/v1/frage',response_model=AnswerResponse)
     async def question(request:QuestionRequest):
-        result=await service.execute('search_knowledge',{'query':request.frage,'limit':5})
-        if result.status!=200:
-            return JSONResponse(result.payload,status_code=result.status)
-        hits=[EvidenceHit(title=p['title'],excerpt=p['content'],citation=p['citation'],read=p['read'])
-              for p in result.payload['results']]
-        return await assistant.answer(request.frage,hits)
+        meter=UsageMeter()
+        status='fehler'
+        try:
+            gathered=None
+            if medical_request(request.frage):
+                answer=unknown('Medizinische Diagnosen und Therapieentscheidungen gehören zu den zuständigen Gesundheitsberufen.')
+            else:
+                try:
+                    async with asyncio.timeout(settings.agent_timeout_seconds):
+                        if settings.agent_enabled:
+                            gathered=await PublicAgent(assistant,service).gather(request.frage,meter)
+                            hits=gathered.hits
+                        else:
+                            result=await service.execute('search_knowledge',{'query':request.frage,'limit':5})
+                            if result.status!=200:
+                                return JSONResponse(result.payload,status_code=result.status)
+                            hits=[EvidenceHit(title=p['title'],excerpt=p['content'],citation=p['citation'],read=p['read'])
+                                  for p in result.payload['results']]
+                        answer=await assistant.answer(request.frage,hits,usage_meter=meter,
+                                                      sprache=request.sprache,leichte_sprache=request.leichte_sprache)
+                except RetrievalFailure as exc:
+                    return JSONResponse(exc.outcome.payload,status_code=exc.outcome.status)
+                except TimeoutError:
+                    from fastapi import HTTPException
+                    raise HTTPException(504,'Die Antwort hat das Zeitbudget überschritten. Bitte die Frage enger formulieren.') from None
+            if gathered is not None:
+                answer.modus=gathered.mode
+                answer.ablauf=gathered.steps
+                answer.abbruch=gathered.reason
+            answer.usage=meter.summary()
+            status=answer.status
+            return answer
+        finally:
+            try:
+                telemetry.record_usage(assistant.settings.openai_model,meter.summary(),status)
+            except sqlite3.Error:
+                logging.getLogger(__name__).warning('Anonymous usage telemetry is unavailable.')
 
     app.mount('/',mcp_app)
     return app
