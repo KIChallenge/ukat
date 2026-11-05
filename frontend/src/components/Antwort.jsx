@@ -1,4 +1,4 @@
-import { Check, Copy, CornerDownRight, Info, RotateCcw } from 'lucide-react'
+import { Check, Copy, CornerDownRight, FilePenLine, Info, RotateCcw } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import Markdown from './Markdown.jsx'
 import Quellen from './Quellen.jsx'
@@ -8,8 +8,16 @@ import QuellenSuche from './QuellenSuche.jsx'
 // Belegstellen, Aktionen. Ein Abzeichen gibt es nur, wenn die Antwort nicht belegt oder aufgezeichnet ist.
 // Mit Erklärung zeigen wir den Gesprächstext. Originalbelege bleiben in den aufklappbaren Quellen,
 // statt den gleichen Inhalt als zweiten Textblock in der Unterhaltung zu wiederholen.
-export default function Antwort({ nachricht, gesperrt = false, onSchnellantwort, onWiederholen }) {
+export default function Antwort({ nachricht, gesperrt = false, onSchnellantwort, onFormularVorbereiten, onWiederholen }) {
   const { daten } = nachricht
+  if (daten.status === 'formular') {
+    return <article className="antwort" aria-label="Formularvorbereitung">
+      <p>{daten.antwort}</p>
+      <div className="aktionen"><button type="button" className="knopf knopf--rahmen" disabled={gesperrt || !onFormularVorbereiten}
+        onClick={onFormularVorbereiten}><FilePenLine aria-hidden="true" /> Formular vorbereiten</button></div>
+      {!onFormularVorbereiten && <p>Formulare sind im Live-Modus verfügbar.</p>}
+    </article>
+  }
   if (daten.status === 'rueckfrage' && daten.rueckfrage) {
     return <Rueckfrage rueckfrage={daten.rueckfrage} gesperrt={gesperrt} onSchnellantwort={onSchnellantwort} />
   }

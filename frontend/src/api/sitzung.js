@@ -9,7 +9,7 @@ import { leseSpeicher, schreibeSpeicher } from '../storage.js'
 import { leseEreignisse } from './sse.js'
 import { fehlerAusAntwort, normalisiereHealth } from './normalisieren.js'
 
-const API_BASE = import.meta.env.VITE_API_BASE ?? ''
+const API_BASE = import.meta.env?.VITE_API_BASE ?? ''
 const BESITZER = 'sv.sitzung.besitzer'
 
 let csrf = null
@@ -82,8 +82,9 @@ async function beendeSitzung() {
 }
 
 // Sorgt dafür, dass die Sitzung dem Chat `besitzer` gehört (siehe oben).
-export async function sitzungFuer(besitzer) {
-  const aktiv = csrf !== null || (await ladeSitzung())
+// Private Arbeitsbereiche prüfen beim Öffnen auch ein noch im Speicher liegendes Token.
+export async function sitzungFuer(besitzer, { pruefen = false } = {}) {
+  const aktiv = pruefen ? await ladeSitzung() : csrf !== null || (await ladeSitzung())
   if (aktiv && leseSpeicher(BESITZER) === besitzer) return
   if (aktiv) await beendeSitzung()
   await starteSitzung()
@@ -104,13 +105,15 @@ export async function sitzungVerwerfen() {
 // 403 = Token fehlt oder ist veraltet (z. B. nach Neuladen) -> einmal neu holen und wiederholen. Gibt es gar keine
 // Sitzung, bleibt die ursprüngliche Antwort: Ohne Cookie wird hier nie eine Sitzung angelegt.
 // 401 = Sitzung lief während dieser Seite ab -> neue Sitzung (ohne Gedächtnis), einmal wiederholen.
-export async function mitSitzungsToken(senden) {
+// Private Upload-/Formularaktionen setzen erneuernBei401=false: keine alten Werte
+// stillschweigend in eine neue Sitzung übertragen; die Oberfläche fordert erneutes Öffnen.
+export async function mitSitzungsToken(senden, { erneuernBei401 = true } = {}) {
   const kopf = () => (csrf ? { 'X-CSRF-Token': csrf } : {})
   const hatteToken = csrf !== null
   let response = await senden(kopf())
   if (response.status === 403) {
     if (await ladeSitzung()) response = await senden(kopf())
-  } else if (response.status === 401 && hatteToken) {
+  } else if (response.status === 401 && hatteToken && erneuernBei401) {
     csrf = null
     await starteSitzung()
     response = await senden(kopf())

@@ -13,7 +13,7 @@ const PHASEN = {
 
 // Der Verlauf eines Chats. Neue Nachrichten scrollen nach unten. Während eine Antwort hereinströmt, folgt die Ansicht
 // nur, solange man unten ist; wer hochscrollt, um zu lesen, wird nicht zurückgerissen.
-export default function ChatVerlauf({ chat, lauf, laeuft, onFrage, onWiederholen, onDemoEinschalten }) {
+export default function ChatVerlauf({ chat, lauf, laeuft, onFrage, onFormularVorbereiten, onWiederholen, onDemoEinschalten }) {
   const bereichRef = useRef(null)
   const endeRef = useRef(null)
   const untenRef = useRef(true)
@@ -50,6 +50,7 @@ export default function ChatVerlauf({ chat, lauf, laeuft, onFrage, onWiederholen
                 lauf={lauf?.nachrichtId === nachricht.id ? lauf : null}
                 gesperrt={laeuft}
                 onSchnellantwort={nachricht.id === letzteId ? onFrage : undefined}
+                onFormularVorbereiten={onFormularVorbereiten}
                 onWiederholen={(optionen) => onWiederholen(nachricht.id, optionen)}
                 onDemoEinschalten={() => onDemoEinschalten(nachricht.id)}
               />
@@ -62,7 +63,7 @@ export default function ChatVerlauf({ chat, lauf, laeuft, onFrage, onWiederholen
   )
 }
 
-function LotseNachricht({ nachricht, lauf, gesperrt, onSchnellantwort, onWiederholen, onDemoEinschalten }) {
+function LotseNachricht({ nachricht, lauf, gesperrt, onSchnellantwort, onFormularVorbereiten, onWiederholen, onDemoEinschalten }) {
   if (nachricht.status === 'laedt') {
     return lauf ? <Zwischenstand lauf={lauf} /> : <Denkt text="Der Lotse durchsucht die Unterlagen …" />
   }
@@ -77,7 +78,8 @@ function LotseNachricht({ nachricht, lauf, gesperrt, onSchnellantwort, onWiederh
     )
   }
   return (
-    <Antwort nachricht={nachricht} gesperrt={gesperrt} onSchnellantwort={onSchnellantwort} onWiederholen={onWiederholen} />
+    <Antwort nachricht={nachricht} gesperrt={gesperrt} onSchnellantwort={onSchnellantwort}
+      onFormularVorbereiten={onFormularVorbereiten} onWiederholen={onWiederholen} />
   )
 }
 
