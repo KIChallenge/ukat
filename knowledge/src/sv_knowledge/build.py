@@ -14,7 +14,7 @@ from .model import Reference, Unit
 from .sources import eko, laws, pdfs
 from .sparse import build_vocabulary
 
-PARSER_VERSION = "3"
+PARSER_VERSION = "4"
 
 LAW_DIR = "Rechtstexte"
 EKO_DIR = "Medikamenten Erstattungskodex"

@@ -147,3 +147,12 @@ def test_openai_tool_definitions_are_self_contained(service_factory):
     defs = service_factory().openai_tools()
     assert {d["function"]["name"] for d in defs} >= {"search_knowledge", "get_benefit", "list_sources"}
     assert "$ref" not in json.dumps(defs)
+
+
+def test_channel_weight_does_not_penalise_sparse_only_points():
+    from sv_knowledge.tools.search import CHANNEL_WEIGHT, channel_weight
+
+    assert channel_weight("keyword", 2, has_dense=False) == 1.0  # specialist law: keywords are its only channel
+    assert channel_weight("keyword", 2, has_dense=True) == CHANNEL_WEIGHT["keyword"]
+    assert channel_weight("semantic", 2, has_dense=True) == CHANNEL_WEIGHT["semantic"]
+    assert channel_weight("keyword", 1, has_dense=True) == 1.0  # single channel: unweighted

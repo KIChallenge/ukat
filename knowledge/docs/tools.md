@@ -69,7 +69,9 @@ Qdrant collection belong together.
    ("Mutterschaft"); documents are not affected.
 3. **Weighted reciprocal-rank fusion** in code (so each hit reports
    `match: keyword | semantic | hybrid`): semantic 1.0, keyword 0.6; source
-   priors benefit 1.5, guide 1.15, law 1.0, fee schedule/EKO 0.8.
+   priors benefit 1.5, guide 1.15, law 1.0, fee schedule/EKO 0.8. A hit
+   without a dense vector (specialist tier) counts its keyword rank fully,
+   since keywords are its only channel.
 4. **One hit per native unit** (best chunk wins); catalogue entries always
    open with their summary.
 5. **Byte budget** (default 8 192 B): passages 700 → 450 → 250 → 120 chars,
@@ -90,8 +92,8 @@ If Voyage fails, search continues with keywords (`mode: keyword`,
 | „Ich habe ein Kind …“ (Wien) | guide S. 74–75 (**Eltern-Kind-Pass**), Frühe Hilfen, Vereinscoaching |
 | „Pflegegeld Anspruchsvoraussetzungen“ | Pflegegeld, guide, **§ 4 BPGG**, § 9 BPGG, RPGG § 28 |
 
-This is a spot check, not a benchmark; the evaluation question set follows in
-step 6 (shared with `wissen/testfragen.yaml`).
+This is a spot check; the full evaluation (53 cases, all passing) is in
+[evaluation.md](evaluation.md).
 
 ## Benefit catalogue
 

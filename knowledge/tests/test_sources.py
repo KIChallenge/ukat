@@ -43,6 +43,7 @@ def test_natural_sort_and_citations():
     assert laws.natural_key("2") < laws.natural_key("2a") < laws.natural_key("10")
     assert laws.citation_for("ART", "II", "Nov") == "Art. II Nov"
     assert laws.citation_for("OTHER", "INH-1", "ASVG") == "ASVG INH-1"
+    assert laws.citation_for("OTHER", "KEIN-0", "Richtlinie des BMSG zu § 21a BPGG") == "Richtlinie des BMSG zu § 21a BPGG"
 
 
 def test_chunks_are_exact_substrings_within_bounds():

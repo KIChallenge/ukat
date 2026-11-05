@@ -82,6 +82,8 @@ def citation_for(unit: str, number: str, abbreviation: str) -> str:
     prefix = {"PARA": "§", "ART": "Art.", "ANL": "Anlage", "ANH": "Anhang", "ZIFF": "Z"}.get(unit)
     if prefix:
         return f"{prefix} {number} {abbreviation}"
+    if number.startswith("KEIN-"):  # documents without a section number are cited by their name
+        return abbreviation
     return f"{abbreviation} {number}"
 
 

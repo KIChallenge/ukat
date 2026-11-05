@@ -82,6 +82,37 @@ def _cmd_call(args, settings) -> int:
     return 1 if "error" in result else 0
 
 
+def _cmd_eval(args, settings) -> int:
+    from .config import PACKAGE_ROOT
+    from .evaluation import evaluate, export_backend, load_cases
+    from .tools import KnowledgeService
+
+    path = Path(args.file) if args.file else PACKAGE_ROOT / "eval" / "scenarios.yaml"
+    cases = load_cases(path)
+    if args.export_backend:
+        n = export_backend(cases, Path(args.export_backend))
+        print(f"wrote {n} search cases to {args.export_backend}")
+        return 0
+    report = evaluate(KnowledgeService(settings), cases, limit=args.limit, only=args.only)
+    if args.json:
+        Path(args.json).write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
+    for r in report["cases"]:
+        mark = {True: "PASS", False: "FAIL", None: "SKIP"}[r["passed"]]
+        detail = ""
+        if r["type"] == "search":
+            detail = " ".join(f"#{x['rank']}" if x["rank"] else "miss" for x in r.get("ranks", [])) or "-"
+            if not r["passed"]:
+                detail += f"  forbidden={r.get('forbidden_hits')}" if r.get("forbidden_hits") else f"  got={r.get('results', [])[:4]}"
+        elif r["type"] == "benefits" and not r["passed"]:
+            detail = f"missing={r['missing']} forbidden={r['forbidden_hits']}"
+        elif r["type"] == "document":
+            detail = str(r.get("fact_counts", r.get("skipped", ""))) + ("" if r["passed"] else f"  {r['problems']}")
+        print(f"{mark}  {r['type']:9} {r['id']:34} {detail}")
+    print(json.dumps({k: report[k] for k in ("overall", "by_type", "by_scenario", "search")}, indent=2, ensure_ascii=False))
+    rate = report["overall"]["pass_rate"] or 0.0
+    return 0 if rate >= args.min_pass else 1
+
+
 def _cmd_serve(args, settings) -> int:
     import uvicorn
 
@@ -109,13 +140,20 @@ def main(argv: list[str] | None = None) -> int:
     c = sub.add_parser("call", help="call a tool with JSON arguments")
     c.add_argument("tool")
     c.add_argument("args", nargs="?", default="{}")
+    e = sub.add_parser("eval", help="run the evaluation scenarios (knowledge/eval/scenarios.yaml)")
+    e.add_argument("--file", help="scenario file")
+    e.add_argument("--limit", type=int, default=6, help="top-k for search cases")
+    e.add_argument("--only", choices=["search", "benefits", "document"])
+    e.add_argument("--min-pass", type=float, default=0.0, help="exit 1 below this overall pass rate")
+    e.add_argument("--json", help="write the full report to this file")
+    e.add_argument("--export-backend", help="write plain search cases in backend/evaluate.py format and exit")
     sv = sub.add_parser("serve", help="serve the tools over HTTP (development)")
     sv.add_argument("--host", default="127.0.0.1")
     sv.add_argument("--port", type=int, default=8770)
     args = parser.parse_args(argv)
     settings = load_settings()
     handlers = {"build": _cmd_build, "index": _cmd_index, "stats": _cmd_stats, "probe": _cmd_probe,
-                "call": _cmd_call, "serve": _cmd_serve}
+                "call": _cmd_call, "serve": _cmd_serve, "eval": _cmd_eval}
     return handlers[args.cmd](args, settings)
 
 

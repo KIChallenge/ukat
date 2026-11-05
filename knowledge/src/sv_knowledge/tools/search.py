@@ -21,6 +21,16 @@ RRF_K = 60
 # keywords still decide exact legal terms. Source priors favour the curated
 # catalogue and plain-language guide over provider-facing fee schedules/EKO.
 CHANNEL_WEIGHT = {"semantic": 1.0, "keyword": 0.6}
+
+
+def channel_weight(channel: str, n_channels: int, has_dense: bool) -> float:
+    """Weighted RRF, but a point that has no dense vector (e.g. specialist-tier law, sparse-only
+    by design) can only ever be found by keywords – its keyword rank then counts fully."""
+    if n_channels < 2 or (channel == "keyword" and not has_dense):
+        return 1.0
+    return CHANNEL_WEIGHT[channel]
+
+
 SOURCE_WEIGHT = {"benefit": 1.5, "guide": 1.15, "law": 1.0, "form": 1.0, "fee_schedule": 0.8, "eko": 0.8}
 PASSAGE_CHARS = (700, 450, 250, 120)  # normal projection, then budget fallbacks
 SCOPE_TIERS = {"core": ["core"], "extended": ["core", "context"], "all": ["core", "context", "specialist"]}
@@ -148,7 +158,7 @@ def search_knowledge(svc, req: dict) -> dict:
     for channel, points in rankings.items():
         for rank, p in enumerate(points):
             pid = str(p.id)
-            weight = CHANNEL_WEIGHT[channel] if len(rankings) > 1 else 1.0
+            weight = channel_weight(channel, len(rankings), p.payload.get("has_dense", True))
             scores[pid] = scores.get(pid, 0.0) + weight * SOURCE_WEIGHT[p.payload["source_type"]] / (RRF_K + rank + 1)
             channels.setdefault(pid, set()).add(channel)
             payloads[pid] = p.payload
