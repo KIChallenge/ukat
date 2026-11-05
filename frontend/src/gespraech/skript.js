@@ -130,8 +130,9 @@ export const BRIEF_CHIPS = [
 ]
 
 // Stand der Routenlinie aus dem Stand der Akte und des Briefes. „Antrag“ ist erledigt, wenn keine Frage mehr offen ist.
-export function routeZustand(akte, { briefErledigt = false, antragErledigt = false } = {}) {
+export function routeZustand(akte, { briefErledigt = false, antragErledigt = false, erinnerungErledigt = false } = {}) {
   const erledigt = new Set()
+  if (erinnerungErledigt) erledigt.add('erledigen')
   if (briefErledigt) erledigt.add('brief')
   if (antragErledigt) erledigt.add('antrag')
   if (akte) {

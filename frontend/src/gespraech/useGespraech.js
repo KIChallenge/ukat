@@ -350,6 +350,7 @@ export function useGespraech() {
       z.offen > 0
         ? `Der Entwurf ist so weit. Offen bleibt ${z.offen === 1 ? 'eine Angabe' : `${z.offen} Angaben`}: Sie können sie später ergänzen. Prüfen, unterschreiben und einreichen müssen Sie den Antrag selbst.`
         : 'Der Entwurf ist so weit. Prüfen, unterschreiben und einreichen müssen Sie den Antrag selbst.',
+      { karten: [{ art: 'erinnerung' }] },
     )
   }
 

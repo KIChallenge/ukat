@@ -108,7 +108,7 @@ export function bereinigeKarte(k) {
     }
   }
   // Karten zum Brief tragen keine Daten: Sie werden beim Anzeigen aus dem gespeicherten Stand des Briefes gebaut
-  if (k.art === 'brief' || k.art === 'antrag') return { art: k.art }
+  if (k.art === 'brief' || k.art === 'antrag' || k.art === 'erinnerung') return { art: k.art }
   if (k.art === 'hinweis' && istText(k.text, 1000)) return { art: 'hinweis', text: k.text }
   return null
 }

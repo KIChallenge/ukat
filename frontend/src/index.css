@@ -2299,3 +2299,96 @@ select {
   align-content: start;
   padding-top: 2rem;
 }
+
+/* ---- Erinnerung (Kalender) ---- */
+.erinnerung {
+  margin: 0.5rem 0 1rem;
+  padding: 0.8rem 1rem;
+  background: var(--farbe-flaeche);
+  border: 1px solid var(--farbe-rand);
+  border-left: 5px solid var(--farbe-marke);
+  border-radius: var(--radius);
+}
+
+.erinnerung__titel {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+}
+
+.erinnerung__label {
+  margin: 0.2rem 0 0.6rem;
+  font-weight: 600;
+  color: var(--farbe-text-leise);
+}
+
+.erinnerung__gruppe {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0 0 0.8rem;
+  padding: 0;
+  border: 0;
+}
+
+.erinnerung__gruppe label:not(.stufe),
+.erinnerung__gruppe legend {
+  padding: 0;
+  font-weight: 700;
+}
+
+.erinnerung input[type='date'] {
+  font: inherit;
+  min-height: 48px;
+  padding: 0.4rem 0.6rem;
+  color: var(--farbe-text);
+  background: var(--farbe-flaeche);
+  border: 2px solid var(--farbe-neutral);
+  border-radius: 8px;
+}
+
+.erinnerung__aktionen {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0 0 0.5rem;
+}
+
+.knopf-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 0.5rem 1rem;
+  color: var(--farbe-text);
+  background: var(--farbe-flaeche);
+  border: 1px solid var(--farbe-neutral);
+  border-radius: 8px;
+  text-align: center;
+  text-decoration: none;
+}
+
+.knopf-link:hover {
+  background: var(--farbe-marke-hell);
+}
+
+.knopf-link--aus {
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+.erinnerung__fertig {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0.4rem 0 0;
+  font-weight: 700;
+  color: var(--belegt);
+}
+
+/* Klein: die Routenpunkte stehen allein; der Name des aktuellen Schritts steht im Streifen unten */
+@media (max-width: 899px) {
+  .route__text,
+  .route__knoten--aktuell .route__text {
+    display: none;
+  }
+}

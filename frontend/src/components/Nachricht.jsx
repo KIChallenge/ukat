@@ -1,6 +1,7 @@
 import { formatZeit } from '../gespraech/verlauf.js'
 import AntwortAnzeige from './AntwortAnzeige.jsx'
 import { AntragKarte, BriefKarte } from './BriefKarten.jsx'
+import ErinnerungKarte from './ErinnerungKarte.jsx'
 import GrenzeKarte from './GrenzeKarte.jsx'
 import Icon from './Icon.jsx'
 import WegKarte from './WegKarte.jsx'
@@ -66,6 +67,7 @@ function Karte({ karte, brief, onQuellenSuche, onBeleg, onAkteOeffnen }) {
   if (karte.art === 'weg') return <WegKarte karte={karte} onBeleg={onBeleg} />
   if (karte.art === 'grenze') return <GrenzeKarte grenze={karte.grenze} frage={karte.frage} />
   if (karte.art === 'brief') return <BriefKarte />
+  if (karte.art === 'erinnerung') return <ErinnerungKarte />
   if (karte.art === 'antrag') return brief ? <AntragKarte brief={brief} onAkteOeffnen={onAkteOeffnen} /> : null
   if (karte.art === 'hinweis') return <p className="hinweis">{karte.text}</p>
   return null

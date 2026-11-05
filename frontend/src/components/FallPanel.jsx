@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useFall } from '../FallKontext.jsx'
 import { maxSchrittLaenge } from '../fall.js'
 import { lesbar } from '../text.js'
+import ErinnerungKarte from './ErinnerungKarte.jsx'
 import MehrLesen from './MehrLesen.jsx'
 
 // „Mein Fall“: eigene nächste Schritte (Checkliste), gemerkte Quellen und Druckansicht.
@@ -27,6 +28,8 @@ export default function FallPanel({ person }) {
         SV-Lotse · {person.name} · {new Date().toLocaleDateString('de-AT')} · Beispieldaten
         (Demo)
       </p>
+
+      <ErinnerungKarte />
 
       <h3>
         Nächste Schritte{' '}

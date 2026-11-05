@@ -41,6 +41,14 @@ export function FallProvider({ personId, children }) {
       })
       return true
     },
+    // Schritt als erledigt eintragen (legt ihn an, falls er fehlt), z. B. nach dem Speichern der Erinnerung
+    schrittErledigt(text) {
+      setFall((alt) =>
+        alt.schritte.some((s) => s.text === text)
+          ? { ...alt, schritte: alt.schritte.map((s) => (s.text === text ? { ...s, erledigt: true } : s)) }
+          : { ...alt, schritte: [...alt.schritte, { id: neueId(), text, erledigt: true }] },
+      )
+    },
     schrittUmschalten(id) {
       setFall((alt) => ({
         ...alt,

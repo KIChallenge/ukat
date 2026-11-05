@@ -3,6 +3,7 @@ import { FallProvider, useFall } from '../FallKontext.jsx'
 import { useGespraech } from '../gespraech/useGespraech.js'
 import { istPraesentation } from '../praesentation.js'
 import { naechsteFrage as naechsteBriefFrage } from '../brief/antrag.js'
+import { ERINNERUNG_SCHRITT } from '../erinnerung.js'
 import { schalteUm } from '../replay/lotse.js'
 import { routeZustand } from '../gespraech/skript.js'
 import { ROUTE, streifenText } from '../route.js'
@@ -47,6 +48,7 @@ function Rahmen({ person, schrift, onSchrift }) {
   const route = routeZustand(g.akte, {
     briefErledigt: !!g.brief,
     antragErledigt: !!g.brief && naechsteBriefFrage(briefAntragFelder, g.brief.antworten) === null,
+    erinnerungErledigt: fall.schritte.some((s) => s.text === ERINNERUNG_SCHRITT && s.erledigt),
   })
   // Die Akte erscheint erst, wenn sie etwas enthält: vorher steht das Gespräch allein in der Mitte
   const mitAkte = !!(g.akte || g.brief)
