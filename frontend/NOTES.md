@@ -32,8 +32,9 @@ The server builds `frontend/` automatically (`npm ci && npm run build`) and serv
 | `api.js` | The only place that talks to the backend (`anfrage`, `getHealth`, `sucheLeistungen`, `beschreibeFehler`) |
 | `text.js` | Pure helpers: `lesbar` (joins PDF hyphenation, maps symbol-font checkboxes to a box), `teileNachTreffern` (highlighting) |
 | `storage.js` | localStorage with try/catch (must work without storage) |
+| `fall.js`, `FallKontext.jsx` | "Mein Fall": pure helpers (load/validate/save, `ausTreffer`) + React context with actions (merken, schritte) |
 | `personas.js` | Demo personas (fictional) + guest; example searches that return hits |
-| `components/` | `Header`, `LoginScreen`, `Dashboard` (switch Frage/Suche), `AskPanel` + `AntwortAnzeige` (ask mode), `SearchPanel`, `HitCard`, `BackendStatus` |
+| `components/` | `Header`, `LoginScreen`, `Dashboard` (switch Frage/Suche), `AskPanel` + `AntwortAnzeige` (ask mode), `SearchPanel`, `HitCard`, `FallPanel`, `MerkenKnopf`, `BackendStatus` |
 | `mock/` | Demo mode: `frageDaten.json` = REAL search excerpts recorded on 05.11.2026 (not live AI answers); the UI always labels them as demo |
 
 ## Backend contract (source of truth: `docs/frontend-api.md` on the backend branches)
@@ -59,7 +60,7 @@ The server builds `frontend/` automatically (`npm ci && npm run build`) and serv
 | 0-4 | Setup, Vite+React, backend status, search with sources, design + demo login | done (4 local commits) |
 | push | `git push -u origin frontend/start`, then pull request | blocked: GitHub login |
 | 5 | Ask mode (`/frage`): verified quotes, source cards, "nicht belegt", 429/503/504 | done in the UI; `/frage` is not on the server yet (404), so the demo mode with recorded answers is used until it is deployed |
-| 6 | "Mein Fall": saved sources per persona, checklist, print | planned |
+| 6 | "Mein Fall": saved sources per persona, checklist, print | done (browser-only storage `sv.fall.v1.<person>`, validated on load) |
 | 7 | Guided flow with `/zustaendigkeit` + `/antrag` | planned |
 | 8 | Insights view: `/statistik` (topics, knowledge gaps), `/quellen` | planned |
 | 9 | Forms and documents (stateless prefill, depends on knowledge tools) | planned |

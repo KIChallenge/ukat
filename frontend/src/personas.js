@@ -13,6 +13,7 @@ export const PERSONAS = [
     begruessung: 'Guten Tag, Anna! Hier findest du Unterlagen rund um Pflege und Unterstützung.',
     beispiele: ['Pflegegeld', 'Pflege', 'Heilbehelf'],
     fragen: ['Wie beantrage ich eine Kur oder Rehabilitation?', 'Was ist Rehabilitationsgeld?'],
+    schritte: ['Zuständige Stelle für den Antrag klären', 'Notwendige Unterlagen zusammenstellen', 'Beratungstermin vereinbaren'],
   },
   {
     id: 'maria',
@@ -23,6 +24,7 @@ export const PERSONAS = [
     begruessung: 'Guten Tag, Frau Beispiel! Hier finden Sie Informationen zu Reha und nächsten Schritten.',
     beispiele: ['Rehabilitation', 'Heilbehelf', 'Spital'],
     fragen: ['Was ist Rehabilitationsgeld?', 'Wie beantrage ich eine Kur oder Rehabilitation?'],
+    schritte: ['Entlassungsbrief bereithalten', 'Beim Sozialversicherungsträger nach dem Antrag für die Rehabilitation fragen', 'Unterlagen für den Antrag zusammenstellen'],
   },
   {
     id: 'sabine',
@@ -33,6 +35,7 @@ export const PERSONAS = [
     begruessung: 'Guten Tag, Sabine! Hier findest du Unterlagen für dich und Luca.',
     beispiele: ['Kinderbetreuungsgeld', 'Mutter-Kind-Pass', 'Impfung'],
     fragen: ['Welche Vorsorgeuntersuchungen gibt es?', 'Wie hoch ist das Kinderbetreuungsgeld?'],
+    schritte: ['Passende Leistungen für Familien in den Quellen prüfen', 'Benötigte Unterlagen sammeln', 'Termine im Kalender eintragen'],
   },
   {
     id: 'olena',
@@ -43,6 +46,7 @@ export const PERSONAS = [
     begruessung: 'Guten Tag, Olena! Hier findest du Informationen zu Vorsorge und Gesundheit.',
     beispiele: ['Vorsorgeuntersuchung', 'Impfung', 'Kur'],
     fragen: ['Welche Vorsorgeuntersuchungen gibt es?', 'Wie beantrage ich eine Kur oder Rehabilitation?'],
+    schritte: ['Angebote zur Vorsorge ansehen', 'Termin für eine Vorsorgeuntersuchung planen', 'Fragen für den Arztbesuch notieren'],
   },
 ]
 
@@ -56,6 +60,7 @@ export const GAST = {
   begruessung: 'Willkommen! Suche nach Leistungen und Unterlagen.',
   beispiele: ['Rehabilitation', 'Krankengeld', 'Kur', 'Zahnersatz'],
   fragen: ['Was ist Rehabilitationsgeld?', 'Welche Vorsorgeuntersuchungen gibt es?'],
+  schritte: ['Passende Leistung auswählen', 'Unterlagen sammeln', 'Zuständige Stelle kontaktieren'],
 }
 
 export function findePerson(id) {

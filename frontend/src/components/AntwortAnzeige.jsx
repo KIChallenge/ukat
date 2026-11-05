@@ -1,4 +1,5 @@
 import { lesbar, markiereBelege } from '../text.js'
+import MerkenKnopf from './MerkenKnopf.jsx'
 
 // Zeigt die Antwort des Assistenten: Text mit Quellenverweisen [Q1], darunter die Quellenkarten.
 // Alles wird als Text bzw. React-Element gerendert, nie als HTML.
@@ -78,6 +79,7 @@ function QuellenKarte({ quelle, aussagen }) {
         Quelle: {source.filename} · PDF-Seite {source.page}
         <span title={`SHA-256: ${source.sha256}`}> · Prüfsumme {source.sha256.slice(0, 8)}…</span>
       </p>
+      <MerkenKnopf treffer={quelle} />
     </li>
   )
 }

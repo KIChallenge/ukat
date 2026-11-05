@@ -287,6 +287,110 @@ button:disabled {
   background: var(--farbe-marke-dunkel);
 }
 
+.zaehler {
+  display: inline-block;
+  min-width: 1.4em;
+  margin-left: 0.4rem;
+  padding: 0 0.35em;
+  font-size: 0.85em;
+  text-align: center;
+  color: var(--farbe-marke);
+  background: var(--farbe-marke-hell);
+  border-radius: 999px;
+}
+
+.klein {
+  font-size: 0.85em;
+  font-weight: 400;
+  color: var(--farbe-text-leise);
+}
+
+.treffer .knopf--leise {
+  margin-top: 0.5rem;
+}
+
+/* Mein Fall: Checkliste */
+.schritte {
+  list-style: none;
+  margin: 0 0 1rem;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.schritt {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.5rem 0.75rem;
+  background: var(--farbe-flaeche);
+  border: 1px solid var(--farbe-rand);
+  border-radius: var(--radius);
+}
+
+.schritt label {
+  display: flex;
+  gap: 0.6rem;
+  align-items: flex-start;
+  flex: 1;
+  cursor: pointer;
+}
+
+.schritt input[type='checkbox'] {
+  width: 1.2rem;
+  height: 1.2rem;
+  margin-top: 0.2rem;
+  flex: none;
+}
+
+.schritt--erledigt span {
+  color: var(--farbe-text-leise);
+  text-decoration: line-through;
+}
+
+.suche input[type='text'] {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  padding: 0.55rem 0.75rem;
+  color: var(--farbe-text);
+  background: var(--farbe-flaeche);
+  border: 1px solid var(--farbe-neutral);
+  border-radius: 8px;
+}
+
+.nur-druck {
+  display: none;
+}
+
+/* Druckansicht: nur der aktive Bereich (z. B. „Mein Fall“), ohne Bedienelemente, auf weißem Grund */
+@media print {
+  .kopf,
+  .skip,
+  .status,
+  .nicht-drucken {
+    display: none !important;
+  }
+
+  .nur-druck {
+    display: block;
+    margin: 0 0 1rem;
+    color: #000;
+  }
+
+  body {
+    background: #fff;
+    color: #000;
+  }
+
+  .treffer,
+  .schritt {
+    box-shadow: none;
+    break-inside: avoid;
+  }
+}
+
 /* Fragefeld */
 .suche textarea {
   display: block;
