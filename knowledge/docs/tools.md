@@ -12,9 +12,8 @@ knowledge base described in [knowledge-base.md](knowledge-base.md):
 | `list_benefits` / `get_benefit` | Curated benefit catalogue (13 entries), every statement with a source |
 | `lookup_medication` | EKO box, approval (RE1/RE2), restriction codes with legend text – administrative facts only |
 
-Form and personal tools (`list_forms`, `get_form`, `prefill_form`, profile,
-documents) follow in steps 4–5. Until then `search_knowledge` reports the
-`form` source as `not_indexed`.
+Form tools (`list_forms`, `get_form`, `prefill_form`) are described in
+[forms.md](forms.md); profile and document tools follow in step 5.
 
 ## Use from the backend
 
@@ -122,5 +121,5 @@ reference) and `sv-knowledge index`.
 | --- | --- |
 | `leistungen_suchen` | `search_knowledge` |
 | `zustaendigkeit_finden` | `get_benefit` → `responsible` (+ `legal_basis`) |
-| `antrag_vorbereiten` | `get_benefit` → `forms`, `required_documents`, `how_to_apply` (forms in step 4) |
+| `antrag_vorbereiten` | `get_benefit` → `forms`, `required_documents`, `how_to_apply`; then `get_form` / `prefill_form` |
 | `quellen_auflisten` | `list_sources` |

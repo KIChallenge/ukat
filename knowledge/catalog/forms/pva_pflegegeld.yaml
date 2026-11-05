@@ -1,0 +1,136 @@
+form_id: pva_pflegegeld
+purpose: >-
+  Antrag auf Zuerkennung, Erhöhung oder Weitergewährung (nach Befristung) von Pflegegeld nach dem
+  Bundespflegegeldgesetz bei der Pensionsversicherungsanstalt.
+benefit_ids: [pflegegeld]
+submission:
+  channels: [post]
+  address: Pensionsversicherungsanstalt, Hauptstelle, Friedrich-Hillegeist-Straße 1, 1020 Wien
+attachments:
+  - Vorhandene Befunde von Ärztin bzw. Arzt oder Krankenhaus in Kopie.
+  - Bei anderer Staatsbürgerschaft als Österreich ein Nachweis über die Aufenthaltsberechtigung.
+  - Wenn eine andere Person den Antrag ausfüllt, ein Nachweis der Vertretungsbefugnis (liegt bei oder wird nachgereicht).
+notes:
+  - Bitte in Blockschrift ausfüllen; zusätzliche Angaben auf einem eigenen Blatt.
+  - Die Fragen zu Leiden, Beeinträchtigungen und Medikamenten beantwortet die antragstellende Person selbst; der Lotse übernimmt dafür keine Angaben aus Befunden.
+
+sections:
+  - id: antragsart
+    title: Art des Antrags
+    fields: [Antrag Pflg]
+  - id: persoenliche_angaben
+    title: 1 Persönliche Angaben
+    fields: [VSNR_1, Fam.Name, Vorname, Titel, frühere Namen, Geburtsdatum, Geschlecht, Stabü, andere Staatsbürgerschaft,
+             Personenstand seit, Personenstand, Adresse Straße, "Hausnummer, Stiege, Tür", PLZ, Ort, Land, voruebergehend,
+             Telefon, Email]
+  - id: ausfuellende_person
+    title: Angaben zur ausfüllenden Person
+    subject: representative
+    condition: nur wenn eine andere Person den Antrag ausfüllt
+    fields: [Andere Person, Nachweis, Familienname andere, Vorname andere Person, Titel2, Adresse Straße 1,
+             "Hausnummer, Stiege, Tür2", PLZ 1, Ort 1, Land2, Telefon 1, Email2]
+  - id: pflegebedarf
+    title: 2 Angaben zum Pflegebedarf
+    fields: [Leiden, Leiden2, körperl. Einschränkung, Rollstuhlfahrer, Sehbehinderung, geistige Beeinträchtigung, Demenz,
+             psychische Erkrankung, regelm. Medikamente, Medikamente, Medikamente2, Hausbesuch, Name weitere Person,
+             Adresse weitere Person]
+  - id: betreuung
+    title: 3 Betreuung und Pflege
+    pages: [2]
+  - id: weitere_angaben
+    title: 4 Krankenhaus, Unfall und andere Leistungen
+    pages: [3]
+  - id: erklaerung
+    title: 5 Pflegeberatung, Auszahlung und Erklärung
+    pages: [4]
+
+fields:
+  Antrag Pflg:
+    required: true
+    labels: {"01": "Zuerkennung (erster Antrag)", "02": "Erhöhung", "03": "Weitergewährung nach Befristung"}
+    ask: Ist das der erste Antrag auf Pflegegeld, ein Antrag auf Erhöhung oder auf Weitergewährung nach einer Befristung?
+  VSNR_1: {key: person.svnr, required: true, label: Versicherungsnummer,
+           ask: "Wie lautet die 10-stellige Sozialversicherungsnummer? Sie steht auf der e-card."}
+  Fam.Name: {key: person.family_name, required: true}
+  Vorname: {key: person.given_name, required: true}
+  Titel: {key: person.title}
+  frühere Namen: {key: person.former_names}
+  Geburtsdatum: {key: person.birth_date, required: true}
+  Geschlecht: {key: person.sex}
+  Stabü:
+    key: person.citizenship
+    label: Staatsbürgerschaft
+    map: {AT: "01", "*": "02"}
+    labels: {"01": "Österreich", "02": "andere"}
+  andere Staatsbürgerschaft: {key: person.citizenship, skip_values: [AT, AUT, Österreich]}
+  Personenstand seit: {key: person.marital_status_since}
+  Personenstand:
+    key: person.marital_status
+    map: {ledig: "01", verheiratet: "02", verwitwet: "03", geschieden: "04", eingetragene_partnerschaft: "05",
+          ehemalige_eingetragene_partnerschaft: "08"}
+  Adresse Straße: {key: address.street, required: true}
+  "Hausnummer, Stiege, Tür": {compose: "{address.house_number}[/{address.stair}][/{address.door}]", required: true}
+  PLZ: {key: address.postal_code, required: true}
+  Ort: {key: address.city, required: true}
+  Land: {key: address.country, label: "Land"}
+  Telefon: {key: person.phone}
+  Email: {key: person.email, label: "E-Mail"}
+  Andere Person:
+    label: Die ausfüllende Person ist
+    labels: {"01": "mit der gesetzlichen Vertretung betraut", "02": "bevollmächtigt", "03": "sonstige (bitte angeben)"}
+  Nachweis: {label: "Nachweis der Vertretungsbefugnis", labels: {"01": "liegt bei", "02": "wird nachgereicht"}}
+  Familienname andere: {key: person.family_name}
+  Vorname andere Person: {key: person.given_name}
+  Titel2: {key: person.title}
+  Adresse Straße 1: {key: address.street}
+  "Hausnummer, Stiege, Tür2": {compose: "{address.house_number}[/{address.stair}][/{address.door}]", label: "Hausnummer, Stiege, Tür"}
+  PLZ 1: {key: address.postal_code}
+  Ort 1: {key: address.city}
+  Land2: {key: address.country, label: "Land"}
+  Telefon 1: {key: person.phone}
+  Email2: {key: person.email, label: "E-Mail"}
+  Leiden:
+    health: true
+    required: true
+    continues_in: Leiden2
+    ask: Wegen welcher Leiden ist Betreuung und Hilfe nötig? Bitte in eigenen Worten – ich übernehme dafür keine Angaben aus Befunden.
+  Leiden2: {health: true}
+  körperl. Einschränkung: {health: true, yesno: {ja: "01", nein: "02"}, label: "Körperliche Einschränkung"}
+  Rollstuhlfahrer: {key: care.uses_wheelchair, yesno: {ja: "01", nein: "02"}, label: "Rollstuhl"}
+  Sehbehinderung: {health: true, yesno: {ja: "01", nein: "02"}}
+  geistige Beeinträchtigung: {health: true, yesno: {ja: "01", nein: "02"}}
+  Demenz: {health: true, yesno: {ja: "01", nein: "02"}, label: "Gedächtnisstörung / Demenz"}
+  psychische Erkrankung: {health: true, yesno: {ja: "01", nein: "02"}}
+  regelm. Medikamente: {health: true, yesno: {ja: "02", nein: "01"}, label: "Regelmäßige Medikamente"}
+  Medikamente: {health: true, continues_in: Medikamente2}
+  Medikamente2: {health: true}
+  Hausbesuch: {yesno: {ja: "02", nein: "01"}, label: "Sollen weitere Personen vom Termin des Hausbesuchs zur Feststellung des Pflegebedarfs informiert werden?"}
+  Betreuung durch andere Person: {yesno: {ja: "02", nein: "01"}}
+  Familienhospiz: {yesno: {ja: "02", nein: "01"}, label: "Familienhospizkarenz"}
+  Familienhospiz seit: {format: date}
+  Familienhospiz bis: {format: date}
+  Pflegekarenz/-teilzeit: {yesno: {ja: "02", nein: "01"}}
+  Pflegekarenz seit: {format: date}
+  Pflegekarenz bis: {format: date}
+  24 Stunden Betreuuung: {yesno: {ja: "02", nein: "01"}, label: "24-Stunden-Betreuung"}
+  Krankenhaus: {yesno: {ja: "02", nein: "01"}, label: "Krankenhausaufenthalt"}
+  KH von: {format: date}
+  KH bis: {format: date}
+  KH von 2: {format: date}
+  KH bis 2: {format: date}
+  Unfall: {yesno: {ja: "02", nein: "01"}}
+  Datum Unfall: {format: date}
+  Unfallschuld: {yesno: {ja: "02", nein: "01"}}
+  Arbeitsunfall: {yesno: {ja: "02", nein: "01"}}
+  Unfallanzeige: {yesno: {ja: "02", nein: "01"}}
+  andere Leistung: {yesno: {ja: "02", nein: "01"}}
+  andere Leistung beantragt: {yesno: {ja: "02", nein: "01"}}
+  Art der Leistung seit: {format: date}
+  Pflegesachleistung: {yesno: {ja: "02", nein: "01"}}
+  ausländische Pension: {yesno: {ja: "02", nein: "01"}}
+  ausländische Pension benatragt: {yesno: {ja: "02", nein: "01"}, label: "Ausländische Pension beantragt"}
+  Art der Leistung seit2: {format: date}
+  Pflegeberatung: {yesno: {ja: "02", nein: "01"}, label: "Zustimmung zur Pflegeberatung"}
+  Anweisung: {labels: {"01": "Anweisung auf ein Konto", "02": "Barzahlung"}}
+  Datum_1: {format: date, label: "Antragsdatum"}
+  Unterlagen: {label: "Beilagen", continues_in: Unterlagen2}

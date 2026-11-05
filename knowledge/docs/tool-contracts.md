@@ -21,7 +21,7 @@ scope here). They cover four areas:
 | Personal | `get_profile`, `update_profile`, `list_documents`, `extract_document_facts` | Per-account store (SQLite) |
 
 Tools marked `privacy: private` act on the **signed-in account taken from the
-server-side request context**. No tool accepts an account or user ID. Document,
+server-side request context** (library: `call(name, args, session=…)`). No tool accepts an account or user ID. Document,
 person and draft IDs of other accounts behave exactly like unknown IDs (`not_found`).
 
 Public knowledge and private data never share a store: Qdrant contains only public
@@ -180,6 +180,14 @@ Every field has a `fill_policy`:
 
 Known from inspection: the Reha/Kur form and the Fahrtkosten form contain
 physician/provider parts; the "Reha nach Unfall" form is filled by the hospital.
+
+Each section and field also has a `subject` (`applicant`, `representative`,
+`insured`, `contact`, `other`): whose data it holds. Canonical values in
+`prefill_form` carry an optional `subject` (`applicant` default, or
+`representative`), so the same key fills the applicant's and the
+representative's name fields correctly. Fields with `health_related: true`
+take only the user's own explicit statement for that field, never a document
+fact. Implementation details: [forms.md](forms.md).
 
 ### Canonical keys
 

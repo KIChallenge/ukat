@@ -45,10 +45,14 @@ class KnowledgeService:
         self.benefits = [json.loads(r["data"]) for r in self.conn.execute("SELECT data FROM benefits ORDER BY ordinal")]
         self.benefit_by_id = {b["benefit_id"]: b for b in self.benefits}
         self.forms = {r["form_id"]: json.loads(r["data"]) for r in self.conn.execute("SELECT form_id, data FROM forms")}
+        self.form_registry = self.forms  # full registry (sections, fields, policies) from the build
+        from ..private_store import PrivateStore
+
+        self.private = PrivateStore(settings.private_db_path or settings.var_dir / "private.sqlite")
         self._medications = None
         self._index_info()
 
-        from . import handlers, search  # noqa: PLC0415  (avoid import cycle)
+        from . import forms, handlers, search  # noqa: PLC0415  (avoid import cycle)
 
         self.handlers = {
             "search_knowledge": search.search_knowledge,
@@ -58,7 +62,11 @@ class KnowledgeService:
             "list_benefits": handlers.list_benefits,
             "get_benefit": handlers.get_benefit,
             "lookup_medication": handlers.lookup_medication,
+            "list_forms": forms.list_forms,
+            "get_form": forms.get_form,
         }
+        # private tools additionally receive the caller's session (never chosen by the model)
+        self.private_handlers = {"prefill_form": forms.prefill_form}
 
     @classmethod
     def from_env(cls) -> KnowledgeService:
@@ -101,17 +109,24 @@ class KnowledgeService:
 
     # -- public API -------------------------------------------------------
     def tool_names(self) -> list[str]:
-        return list(self.handlers)
+        return list(self.handlers) + list(self.private_handlers)
+
+    def form_template(self, form_id: str):
+        return self.settings.var_dir / "forms" / f"{form_id}.pdf"
 
     def openai_tools(self) -> list[dict]:
         return self.contract.openai_tools(self.tool_names())
 
-    def call(self, name: str, args: object) -> dict:
+    def call(self, name: str, args: object, session: str | None = None) -> dict:
+        """Run a tool. `session` identifies the signed-in caller for private tools; it is set
+        by the backend from its own authentication, never taken from model output."""
         try:
-            if name not in self.handlers:
+            if name not in self.handlers and name not in self.private_handlers:
                 raise ToolError("not_found", f"Unknown tool '{name}'.")
             request = self.contract.validate_request(name, args)
             with self.lock:
+                if name in self.private_handlers:
+                    return self.private_handlers[name](self, request, session)
                 return self.handlers[name](self, request)
         except ToolError as e:
             return e.to_dict()

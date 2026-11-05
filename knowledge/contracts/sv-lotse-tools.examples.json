@@ -386,6 +386,27 @@
         "limit": 500
       },
       "why": "limit is 1–100"
+    },
+    {
+      "tool": "prefill_form",
+      "name": "representative-key-values",
+      "valid": true,
+      "input": {
+        "form_id": "pva_pflegegeld",
+        "values": [
+          {
+            "key": "person.family_name",
+            "value": "Berger",
+            "origin": "user_stated"
+          },
+          {
+            "key": "person.family_name",
+            "subject": "representative",
+            "value": "Huber",
+            "origin": "user_stated"
+          }
+        ]
+      }
     }
   ],
   "response_cases": [
@@ -663,20 +684,23 @@
             "section_id": "0_antragsart",
             "title": "Art des Antrags",
             "filled_by": "applicant",
-            "field_count": 1
+            "field_count": 1,
+            "subject": "applicant"
           },
           {
             "section_id": "1_persoenliche_angaben",
             "title": "1 Persönliche Angaben",
             "filled_by": "applicant",
-            "field_count": 22
+            "field_count": 22,
+            "subject": "applicant"
           },
           {
             "section_id": "2_ausfuellende_person",
             "title": "Angaben zur ausfüllenden Person",
             "filled_by": "applicant",
             "field_count": 13,
-            "condition": "nur wenn eine andere Person den Antrag ausfüllt"
+            "condition": "nur wenn eine andere Person den Antrag ausfüllt",
+            "subject": "representative"
           }
         ]
       },

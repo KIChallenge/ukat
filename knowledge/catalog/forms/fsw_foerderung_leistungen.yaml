@@ -1,0 +1,92 @@
+form_id: fsw_foerderung_leistungen
+purpose: >-
+  Antrag beim Fonds Soziales Wien auf Förderung von Leistungen der Pflege und Betreuung (z. B. Pflege und
+  Betreuung zu Hause, Tageszentren, Wohngemeinschaften, Wohn- und Pflegehäuser), der Behinderung und Inklusion
+  oder der Obdach- und Wohnungslosenhilfe.
+benefit_ids: [fsw_pflege_betreuung_wien]
+submission:
+  channels: [post, email, fax]
+  address: Fonds Soziales Wien – Kund:innenservice, Guglgasse 7–9, 1030 Wien (kundinnenservice@fsw.at, Fax 01 24 5 24-89 10 100)
+attachments:
+  - Bei vertretungsbefugter Person ein schriftlicher Nachweis (z. B. Vorsorgevollmacht, Beschluss über eine Erwachsenenvertretung, Nachweis über die Obsorge).
+  - Bei Einkommen oder Vermögen Nachweise in Kopie (siehe nötige Unterlagen im Antrag, Punkt 12).
+  - Bei Pflege und Betreuung ein aktueller Befund über den Bedarf für Wohnen und Pflege in Kopie (oder das Formular „Befundbericht Wohnen und Pflege“).
+  - Bei unterhaltsberechtigten oder -verpflichteten Angehörigen die Beilage „Angehörige“ mit Nachweisen.
+  - Für Wohn- und Pflegehäuser die Beilage „Einrichtungswunsch“.
+notes:
+  - Unterschreibt nicht die Kundin bzw. der Kunde selbst, sind zwei Zeug:innen mit Begründung nötig.
+
+sections:
+  - id: foerderung
+    title: 1 Förderung
+    fields: [Leistungen Pflege und Betreuung, Leistungen Behinderung und Inklusion, Leistungen Obdach- und Wohnungslosenhilfe]
+  - id: kundendaten
+    title: 2 Persönliche Kund:innendaten
+    pages: [1]
+  - id: vertretung
+    title: 3 Vertretungsbefugte Person
+    subject: representative
+    condition: nur wenn eine vertretungsbefugte Person vorhanden ist
+    fields: [Vertretungsbefugte Person, Familienname Titel vertretungsbefugte Person 3, Vorname vertretungsbefugte Person 3,
+             Telefonnummer vertretungsbefugte Person 3, E-Mail-Adresse vertretungsbefugte Person 3]
+  - id: zustellung
+    title: 4 Zustellbevollmächtigte Person
+    subject: other
+    match: "ZustellbevollmaechtigteR|^Vertretungsbefugte Person 2$"
+  - id: vertrauenspersonen
+    title: 5 Vertrauenspersonen
+    subject: contact
+    match: "Vertrauensperson|^Vertretungsbefugte Person 3$"
+  - id: einkommen
+    title: 6 Einkommen
+    fields: [Einkommen]
+  - id: unterschrift
+    title: 7 Unterschrift
+    fields: [Datum Unterschrift KundIn 4, Unterschriftsfeld KundIn]
+  - id: zeugen
+    title: Zeug:innen (nur wenn die Kundin bzw. der Kunde nicht selbst unterschreibt)
+    subject: other
+    pages: [4]
+  - id: pflege_betreuung
+    title: 10 Förderung für Leistungen Pflege und Betreuung
+    condition: nur wenn Leistungen der Pflege und Betreuung beantragt werden
+    pages: [5, 6]
+  - id: behinderung_inklusion
+    title: 10 Förderung für Leistungen Behinderung und Inklusion
+    condition: nur wenn Leistungen der Behinderung und Inklusion beantragt werden
+    pages: [7, 8]
+  - id: obdach
+    title: 10 Förderung für Leistungen Obdach- und Wohnungslosenhilfe
+    condition: nur wenn Leistungen der Obdach- und Wohnungslosenhilfe beantragt werden
+    pages: [9]
+
+fields:
+  Familienname Titel KundIn: {compose: "{person.family_name}[ {person.title}]", required: true, label: "Familienname und Titel"}
+  Vorname KundIn: {key: person.given_name, required: true}
+  Geschlecht KundIn: {key: person.sex, map: {male: maennlich, female: weiblich, diverse: "divers#2Finter#2Foffen"},
+                      labels: {maennlich: männlich, weiblich: weiblich, "divers#2Finter#2Foffen": divers/inter/offen}}
+  Geburtsdatum KundIn: {key: person.birth_date, required: true, label: "Geburtsdatum"}
+  Geburtsland KundIn: {key: person.birth_country}
+  "Familienstand ": {key: person.marital_status, label: "Familienstand"}
+  Familienstand seit: {key: person.marital_status_since}
+  Telefonnummer KundIn: {key: person.phone}
+  E-Mail Adresse KundIn: {key: person.email}
+  Strassennamen Lebensmittelpunkt: {key: address.street, required: true}
+  Hausnr Lebensmittelpunkt: {key: address.house_number, required: true}
+  Stiege Lebensmittelpunkt: {key: address.stair}
+  Tuernr Lebensmittelpunkt: {key: address.door}
+  PLZ Lebensmittelpunkt: {key: address.postal_code, required: true}
+  Ort Lebensmittelpunkt: {key: address.city, required: true}
+  Vertretungsbefugte Person: {yesno: {ja: Ja, nein: Nein}, label: "Vertretungsbefugte Person vorhanden"}
+  Familienname Titel vertretungsbefugte Person 3: {compose: "{person.family_name}[ {person.title}]"}
+  Vorname vertretungsbefugte Person 3: {key: person.given_name}
+  Telefonnummer vertretungsbefugte Person 3: {key: person.phone}
+  E-Mail-Adresse vertretungsbefugte Person 3: {key: person.email}
+  Datum Unterschrift KundIn 4: {format: date, compose: "{today}", policy: confirm}
+  Unfall: {yesno: {ja: Ja, nein: Nein}, label: "Ist der Bedarf durch einen Unfall oder ein anderes Schadensereignis entstanden?"}
+  KontoinhaberIn 3: {key: bank.account_holder}
+  IBAN 3: {key: bank.iban}
+  Unfall 2: {yesno: {ja: Ja, nein: Nein}, label: "Ist der Bedarf durch einen Unfall oder ein anderes Schadensereignis entstanden?"}
+  Rollstuhl: {key: care.uses_wheelchair, yesno: {ja: Ja, nein: Nein}, label: "Benutzen Sie einen Rollstuhl?"}
+  KontoinhaberIn 4: {key: bank.account_holder}
+  IBAN 4: {key: bank.iban}

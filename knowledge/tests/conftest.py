@@ -74,6 +74,42 @@ def _med(pharma, name, box, codes, rule=None, ind=None, kvp=1000):
     return (pharma, "100001", name, name.lower(), box, json.dumps(codes), "20 St", kvp, None, None, rule, ind, "raw")
 
 
+def make_form_pdf(path: Path) -> Path:
+    """Small AcroForm: three text fields (one short, for overflow) and one checkbox."""
+    import pymupdf
+
+    doc = pymupdf.open()
+    page = doc.new_page()
+    for kind, name, rect, maxlen in [
+        (pymupdf.PDF_WIDGET_TYPE_TEXT, "Fam.Name", (50, 50, 250, 70), 30),
+        (pymupdf.PDF_WIDGET_TYPE_TEXT, "Leiden", (50, 80, 250, 100), 20),
+        (pymupdf.PDF_WIDGET_TYPE_TEXT, "Leiden2", (50, 110, 250, 130), 20),
+        (pymupdf.PDF_WIDGET_TYPE_TEXT, "Arzt", (50, 140, 250, 160), 40),
+        (pymupdf.PDF_WIDGET_TYPE_CHECKBOX, "Pflegeberatung", (50, 170, 62, 182), 0),
+    ]:
+        w = pymupdf.Widget()
+        w.field_type, w.field_name, w.rect = kind, name, pymupdf.Rect(*rect)
+        if maxlen:
+            w.text_maxlen = maxlen
+        page.add_widget(w)
+    doc.save(path)
+    return path
+
+
+FORM_DETAIL = {
+    "purpose": "Testantrag auf Pflegegeld.", "benefit_ids": ["pflegegeld"],
+    "submission": {"channels": ["post"], "address": "PVA, 1020 Wien"}, "attachments": ["Befunde in Kopie."],
+    "sections": [
+        {"id": "person", "title": "Persönliche Angaben", "fields": ["Fam.Name"]},
+        {"id": "bedarf", "title": "Pflegebedarf", "fields": ["Leiden", "Leiden2", "Pflegeberatung"]},
+        {"id": "arzt", "title": "Ärztlicher Teil", "filled_by": "physician", "fields": ["Arzt"]},
+    ],
+    "fields": {"Fam.Name": {"key": "person.family_name", "required": True},
+               "Leiden": {"health": True, "required": True, "continues_in": "Leiden2"},
+               "Leiden2": {"health": True}},
+}
+
+
 @pytest.fixture(scope="session")
 def kb(tmp_path_factory) -> Path:
     root = tmp_path_factory.mktemp("kb")
@@ -93,7 +129,13 @@ def kb(tmp_path_factory) -> Path:
         _med("0003582", "Aprednislon 5 mg Tabl.", "green", ["IND"], ind="Wenn eine kleinere Packung nicht reicht"),
     ])
     conn.execute("INSERT INTO refs VALUES (?,?,?,?,?,?)", ("law:BPGG:PARA:4", "BPGG", "PARA", "22", "§ 22", "law:BPGG:PARA:22"))
-    forms = catalog.load_forms(PACKAGE_ROOT / "catalog")
+    from sv_knowledge.forms.registry import load_form
+
+    pdf_path = make_form_pdf(root / "template.pdf")
+    (root / "forms").mkdir()
+    (root / "forms" / "pva_pflegegeld.pdf").write_bytes(pdf_path.read_bytes())
+    forms = {"pva_pflegegeld": load_form({"form_id": "pva_pflegegeld", "title": "Antrag auf Pflegegeld (Test)",
+                                          "file": "template.pdf", "authority": "pva"}, FORM_DETAIL, pdf_path)}
     benefit = catalog.resolve_benefit({
         "benefit_id": "pflegegeld", "name": "Pflegegeld", "category": "pflege_unterstuetzung",
         "life_situations": ["pflegebedarf"], "summary": "Geld bei Pflegebedarf von mindestens sechs Monaten.",
@@ -106,7 +148,7 @@ def kb(tmp_path_factory) -> Path:
     }, catalog.RefResolver({u.unit_key: (u.citation, u.source_type) for u in [*UNITS, PAGE]}, forms))
     conn.execute("INSERT INTO benefits VALUES (?,?,?)", ("pflegegeld", 0, db.dumps(benefit)))
     conn.executemany("INSERT INTO forms VALUES (?,?)", [(k, db.dumps(v)) for k, v in forms.items()])
-    units = [*UNITS, PAGE, catalog.benefit_unit(benefit)]
+    units = [*UNITS, PAGE, catalog.benefit_unit(benefit), catalog.form_unit(forms["pva_pflegegeld"], {"pflegegeld": "Pflegegeld"})]
     _insert_units(conn, units)
     chunks = [(c.chunk_id, c.unit_key, c.ordinal, c.start, c.end) for u in units for c in chunk_unit(u)]
     conn.executemany("INSERT INTO chunks VALUES (?,?,?,?,?)", chunks)
@@ -127,7 +169,8 @@ def service_factory(kb):
 
     def make(embedder=None, budget=8192):
         settings = replace(load_settings(), var_dir=kb, db_path=kb / "knowledge.sqlite", qdrant_path=kb / "qdrant",
-                           collection_alias="test_kb", voyage_api_key=None, voyage_dimension=16, tool_output_budget=budget)
+                           collection_alias="test_kb", voyage_api_key=None, voyage_dimension=16, tool_output_budget=budget,
+                           private_db_path=kb / "private.sqlite")
         client = qdrant_client(settings)
         created.append(client)
         return KnowledgeService(settings, client=client, embedder=embedder)

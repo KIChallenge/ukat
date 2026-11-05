@@ -40,8 +40,9 @@
   how_to_apply_basis: {law: BPGG, number: "25", cite: "§ 25 Abs. 1 und 2 BPGG"}
   forms: [pva_pflegegeld]
   required_documents:
+    - Vorhandene Befunde von Ärztin bzw. Arzt oder Krankenhaus in Kopie.
     - Bei anderer Staatsbürgerschaft als Österreich ein Nachweis der Aufenthaltsberechtigung.
-  required_documents_basis: {form: pva_pflegegeld, page: 1}
+  required_documents_basis: {form: pva_pflegegeld, page: 2}
   legal_basis:
     - {law: BPGG, number: "4", cite: "§ 4 BPGG"}
     - {law: BPGG, number: "5", cite: "§ 5 BPGG"}
