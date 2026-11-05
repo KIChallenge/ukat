@@ -87,6 +87,9 @@ beginner), verify each step in the browser and with `npm run build`, commit loca
 - The organisers require the FINAL results in the assigned public repo `KIChallenge/ukat` (code, config without secrets, docs, README with:
   solution + approach, how to run, dependencies, configuration steps, known limitations) and `KI-Challenge_UseCase.yaml` with `use_case: uc1` in the root.
   Plan the last merge/push into `KIChallenge/ukat` well before the end (jury Fri 10:00-11:30, final 12:00). Agree who does it.
+- Push rule (from 05.11. ~16:30): daily work goes ONLY to `private` (`git push private frontend/start`; write access confirmed). `origin` (public) only for the final submission.
+- `frontend/DEMO-PLAN.md` is internal (weak spots, tactics). Do NOT include it in the final merge into the public `KIChallenge/ukat`.
+- Only ONE session may edit files in this checkout at a time.
 - Other teams' public repos (checked 05.11. ~16:00): most are still empty; only a few have real work. Re-check at 20:00 and Fri 08:00, take ideas, not code.
 
 ## Model guidance: Sonnet by default, Opus at checkpoints
