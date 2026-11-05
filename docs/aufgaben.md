@@ -249,3 +249,29 @@ und `docs/frontend-api.md` beschreiben Aktivierung und genaue SSE-/CSRF-Schnitts
 Yehors aktuelles `frontend/start` `6ca9dfe` zeigt Sprache, Erklärung und Ablauf,
 verwendet aber weiterhin JSON `/frage`; Demo-Sitzung/Memory/SSE noch nicht angebunden.
 Nur unser Demo-Backend nach privatem `main`; kein gleichzeitiges Live-Deployment.
+
+## LangChain chatbot migration
+
+Markus requests LangChain for the chatbot. In progress on codex/langchain-chat
+in isolated existing worktree. Use LangChain model/message/tool interfaces and
+LangGraph for the bounded public agent workflow. Existing Azure HTTP/SSE strict
+transport, quote validation, DemoStore/session/CSRF and tool contracts remain
+application safeguards. External LangSmith tracing disabled even when environment
+variables enable it. No Knowledge/Frontend edits or simultaneous live deployment.
+Plan docs/superpowers/plans/2026-11-05-langchain.md; current API contracts unchanged.
+
+LangChain-Migration lokal fertig: BaseChatModel für alle Chat-Completion-/Stream-
+Aufrufe, Typed Messages/trim_messages für abgeschlossene Historie, StructuredTool
+für validierte öffentliche Ausführung, echter LangGraph mit plan/tools/fallback/
+finish statt handgeschriebener Rundenschleife. Grenzen und API unverändert.
+Keine Framework-Checkpoints/Modellcaches, LangSmith-Tracing explizit aus. Review
+fand LC_OUTPUT_VERSION=v1-Textblock-Inkompatibilität; Factory pinnt v0 und die
+Regression ist grün. Neue Abhängigkeiten exakt gesperrt, bestehende Pins erhalten.
+Gesamttest: **245 bestanden, 1 übersprungen** unter Python 3.12 und 3.14;
+saubere Neuinstallation des Locks und beider Pakete ebenfalls vollständig grün.
+Echte Azure-Verbindung über LangChain: Completion + Stream, 7 Textdeltas, erstes
+nach 0,687s, 95 gemessene Tokens für beide Anfragen. Kein vollständiger RAG-Benchmark.
+Technische Doku docs/chatbot-architecture.md; Frontend-/Knowledge-Dateien unverändert.
+Unabhängiges Modell-/Graph-Review freigegeben: öffentliche Grenzen, Abbruch,
+Zustandsisolation und unterbundene Trace-/Cache-Speicherung geprüft. Nur unsere
+Änderungen nach privatem main; kein gleichzeitiges Live-Deployment.

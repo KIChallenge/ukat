@@ -425,3 +425,14 @@ write tools. No signing or submission exists. Session search is intentionally
 keyword-only, including cookie-authenticated REST search and `/frage`; Voyage
 continues to embed only the normal public, non-session search flow. `/frage`
 remains a stateless JSON endpoint; use `/chat/stream` for conversation memory.
+
+## Internal LangChain migration (API-compatible)
+
+The private backend now uses LangChain for model execution, real streamed text,
+typed/trimmed conversation messages and StructuredTool calls, plus LangGraph for
+the bounded public-tool workflow. Azure and the Knowledge library are unchanged
+as providers. No endpoint, request field, SSE event, session identity or source
+shape changes for the frontend. Do not expose planner text or raw LangChain event
+metadata; consume only the documented SSE/result contract. LangSmith tracing is
+explicitly disabled. See `docs/chatbot-architecture.md` for the implementation
+boundary and proof. This is repository status, not a live-deployment claim.

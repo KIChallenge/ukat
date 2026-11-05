@@ -17,6 +17,7 @@ from backend.models import QuestionRequest, Explanation
 from backend.runtime import DemoExecutor, LibraryRuntime
 from backend.tool_service import ToolService
 from backend.usage import UsageMeter
+from backend.conversation import history_messages
 
 COOKIE='sv_demo'
 HEADERS={'Cache-Control':'no-store'}
@@ -89,8 +90,9 @@ class DemoAPI:
         if not history:
             return question
         # History is model context, never evidence or a source of confirmed fields.
-        previous=[{'frage':t['frage'],'antwort':t['antwort'].get('antwort','')[:700]} for t in history[-6:]]
-        context=json.dumps(previous,ensure_ascii=False)[-6000:]
+        previous=history_messages(history)
+        context=[{'role':'user' if message.type=='human' else 'assistant',
+            'content':message.content} for message in previous]
         choice=await self.assistant.complete({'model':self.assistant.settings.openai_model,
             'messages':[{'role':'system','content':(
                 'Formuliere die aktuelle administrative SV-Frage als eigenständige Suchfrage. '

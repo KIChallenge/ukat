@@ -17,6 +17,10 @@ dependencies = [
   "jsonschema>=4.26,<5",
   "python-dotenv>=1,<2",
   "sv-knowledge>=0.1,<0.2",
+  "langchain==1.4.9",
+  "langchain-core==1.7.6",
+  "langgraph==1.2.20",
+  "langsmith==0.14.17",
 ]
 
 [project.optional-dependencies]

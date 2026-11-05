@@ -67,7 +67,27 @@ class AzureAssistant:
             raise HTTPException(429, 'Das gemeinsame KI-Aufruflimit ist erreicht. Bitte in einer Minute erneut versuchen.', headers={'Retry-After':'60'})
         self.calls.append(now)
 
+    def chat_model(self, usage_meter=None):
+        from backend.langchain_model import AzureChatModel
+        return AzureChatModel(bridge=self,meter=usage_meter,cache=False,verbose=False,output_version='v0')
+
     async def complete(self, body: dict, usage_meter: UsageMeter | None = None) -> dict:
+        from backend.langchain_model import wire_messages
+        model=self.chat_model(usage_meter)
+        result=await model.agenerate([wire_messages(body.get('messages',[]))],
+            wire_parameters={k:v for k,v in body.items() if k!='messages'})
+        return result.generations[0][0].generation_info['sv_choice']
+
+    async def stream_complete(self, body: dict, usage_meter: UsageMeter | None = None):
+        from backend.langchain_model import wire_messages
+        model=self.chat_model(usage_meter)
+        async with aclosing(model.astream(wire_messages(body.get('messages',[])),
+                wire_parameters={k:v for k,v in body.items() if k!='messages'})) as chunks:
+            async for chunk in chunks:
+                if chunk.content:
+                    yield chunk.content
+
+    async def _complete_http(self, body: dict, usage_meter: UsageMeter | None = None) -> dict:
         """One bounded Azure call, shared by planning and verified answers."""
         endpoint, key = self.configuration()
         self._reserve_call()
@@ -98,7 +118,7 @@ class AzureAssistant:
         except (KeyError, IndexError, TypeError, ValueError):
             raise HTTPException(502, 'Die KI-Antwort konnte nicht verarbeitet werden.') from None
 
-    async def stream_complete(self, body: dict, usage_meter: UsageMeter | None = None):
+    async def _stream_http(self, body: dict, usage_meter: UsageMeter | None = None):
         """Yield genuine Azure text deltas; normal exhaustion requires stop + DONE.
 
         Any already yielded text is provisional. Callers must discard it on
