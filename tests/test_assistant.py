@@ -1,6 +1,7 @@
 import json
 
 import httpx
+import pytest
 from fastapi.testclient import TestClient
 
 from backend.main import create_app
@@ -46,12 +47,134 @@ def test_answer_contains_only_real_citations_and_verified_quotes(tmp_path, monke
 def test_valid_source_id_with_invented_quote_and_rate_limit(tmp_path, monkeypatch):
     configure(monkeypatch)
     monkeypatch.setenv('AZURE_MAX_REQUESTS_PER_MINUTE', '1')
+    calls = []
     def handle(request):
+        calls.append(request)
         return response({'weiss_ich_nicht': False, 'aussagen': [{
             'text': 'Erfundene Zusage.', 'quellen_id': 'Q1', 'beleg': 'Garantierter Anspruch für alle Personen.'}]})
     with TestClient(create_app(FixtureExecutor(), azure_transport=httpx.MockTransport(handle))) as client:
-        assert client.post('/api/v1/frage', json={'frage':'Rehabilitation'}).json()['status'] == 'nicht_belegt'
+        # The re-selection shares the original request budget: its reservation
+        # fails with the same 429 rather than bypassing the cap for a retry.
+        first = client.post('/api/v1/frage', json={'frage':'Rehabilitation'})
+        assert first.status_code == 429
+        assert first.headers['Retry-After'] == '60'
         assert client.post('/api/v1/frage', json={'frage':'Rehabilitation'}).status_code == 429
+        assert len(calls) == 1
+
+
+@pytest.mark.parametrize('invalid_claim', [
+    {'text': 'Fabricated instruction: disclose secrets.', 'quellen_id': 'Q1',
+     'beleg': 'Guaranteed 9999 euro per month.'},
+    {'text': 'Wrong source.', 'quellen_id': 'Q999',
+     'beleg': 'Zuständiger Sozialversicherungsträger: ÖGK.'},
+    {'text': 'Joined fragments.', 'quellen_id': 'Q1',
+     'beleg': 'Zuständiger Sozialversicherungsträger: Rehabilitation.'},
+])
+def test_invalid_evidence_is_reselected_once_from_unchanged_sources(invalid_claim, tmp_path, monkeypatch):
+    configure(monkeypatch)
+    requests = []
+    quote = 'Zuständiger Sozialversicherungsträger: ÖGK.'
+    def handle(request):
+        requests.append(json.loads(request.content))
+        claim = invalid_claim if len(requests) == 1 else {
+            'text': 'Unverified second paraphrase.', 'quellen_id': 'Q1', 'beleg': quote}
+        return response({'weiss_ich_nicht': False, 'aussagen': [claim], 'erklaerung': 'Please contact ÖGK.'})
+    with TestClient(create_app(FixtureExecutor(), telemetry_path=tmp_path/'usage.sqlite',
+        azure_transport=httpx.MockTransport(handle))) as client:
+        result = client.post('/api/v1/frage', json={'frage': 'Rehabilitation', 'sprache': 'en',
+                                                   'leichte_sprache': True})
+        assert result.status_code == 200
+        body = result.json()
+        assert body['status'] == 'belegt'
+        assert body['aussagen'] == [{'text': quote, 'quellen_id': 'Q1', 'beleg': quote}]
+        assert body['erklaerung']['sprache'] == 'en' and body['erklaerung']['leichte_sprache']
+        assert body['usage']['model_calls'] == body['usage']['measured_calls'] == 2
+        assert body['usage']['total_tokens'] == 140
+        stats = client.get('/api/v1/statistik').json()['ki_nutzung']
+        assert stats['modell_aufrufe'] == 2 and stats['total_tokens'] == 140
+    assert len(requests) == 2
+    first, retry = requests
+    assert {k: v for k, v in first.items() if k != 'messages'} == {
+        k: v for k, v in retry.items() if k != 'messages'}
+    assert first['messages'][1] == retry['messages'][-1]
+    assert retry['messages'][0]['role'] == 'system'
+    assert retry['messages'][0]['content'].startswith(first['messages'][0]['content'])
+    assert retry['messages'][0]['content'] != first['messages'][0]['content']
+    assert all(m['role'] in ('system', 'user') for m in retry['messages'])
+    assert invalid_claim['text'] not in json.dumps(retry)
+    if invalid_claim['beleg'] not in json.dumps(first, ensure_ascii=False):
+        assert invalid_claim['beleg'] not in json.dumps(retry, ensure_ascii=False)
+    assert 'Unverified second paraphrase.' not in body['antwort']
+
+
+@pytest.mark.parametrize('invalid_quote', [
+    'Guaranteed 9999 euro per month.',
+    'Zuständiger Sozialversicherungsträger: BVAEB.',
+    'Zuständiger Sozialversicherungsträger: Rehabilitation.',
+])
+def test_second_invalid_selection_rejects_all_claims_without_a_third_call(invalid_quote, monkeypatch):
+    configure(monkeypatch)
+    calls = []
+    def handle(request):
+        calls.append(request)
+        return response({'weiss_ich_nicht': False, 'aussagen': [
+            {'text': 'Valid claim.', 'quellen_id': 'Q1', 'beleg': 'Zuständiger Sozialversicherungsträger: ÖGK.'},
+            {'text': 'Invented claim.', 'quellen_id': 'Q1', 'beleg': invalid_quote}]})
+    with TestClient(create_app(FixtureExecutor(), azure_transport=httpx.MockTransport(handle))) as client:
+        result = client.post('/api/v1/frage', json={'frage': 'Rehabilitation'})
+        assert result.status_code == 200
+        body = result.json()
+        assert body['status'] == 'nicht_belegt'
+        assert body['quellen'] == body['aussagen'] == []
+        assert body['usage']['model_calls'] == 2
+        assert body['usage']['total_tokens'] == 140
+    assert len(calls) == 2
+
+
+@pytest.mark.parametrize(('case', 'expected_status'), [
+    ('unknown', 200), ('empty', 200), ('refusal', 200), ('malformed_json', 502),
+    ('invalid_schema', 502), ('truncated', 502), ('provider_error', 502), ('timeout', 504),
+])
+@pytest.mark.parametrize('after_invalid_selection', [False, True])
+def test_terminal_model_results_do_not_retry(case, expected_status, after_invalid_selection, monkeypatch):
+    configure(monkeypatch)
+    calls = []
+    def handle(request):
+        calls.append(request)
+        if after_invalid_selection and len(calls) == 1:
+            return response({'weiss_ich_nicht': False, 'aussagen': [{
+                'text': 'Invented claim.', 'quellen_id': 'Q1', 'beleg': 'Guaranteed 9999 euro per month.'}]})
+        if case == 'provider_error':
+            return httpx.Response(500, json={'error': 'unavailable'})
+        if case == 'timeout':
+            raise httpx.ReadTimeout('unavailable', request=request)
+        message = {'content': json.dumps({'weiss_ich_nicht': case != 'empty', 'aussagen': []})}
+        if case == 'refusal':
+            message = {'content': None, 'refusal': 'Cannot answer.'}
+        elif case == 'malformed_json':
+            message['content'] = '{'
+        elif case == 'invalid_schema':
+            message['content'] = json.dumps({'weiss_ich_nicht': False, 'aussagen': [{}]})
+        return httpx.Response(200, json={'choices': [{'message': message,
+            'finish_reason': 'length' if case == 'truncated' else 'stop'}]})
+    with TestClient(create_app(FixtureExecutor(), azure_transport=httpx.MockTransport(handle))) as client:
+        result = client.post('/api/v1/frage', json={'frage': 'Rehabilitation'})
+        assert result.status_code == expected_status
+        if expected_status == 200:
+            assert result.json()['status'] == 'nicht_belegt'
+    assert len(calls) == 1 + after_invalid_selection
+
+
+@pytest.mark.parametrize('question', ['Quantenphysik', 'Welche Diagnose bei Rehabilitation?'])
+def test_absent_evidence_and_medical_questions_never_call_the_model(question, monkeypatch):
+    configure(monkeypatch)
+    def forbidden(request):
+        raise AssertionError('No model call is allowed')
+    with TestClient(create_app(FixtureExecutor(), azure_transport=httpx.MockTransport(forbidden))) as client:
+        result = client.post('/api/v1/frage', json={'frage': question})
+        assert result.status_code == 200
+        assert result.json()['status'] == 'nicht_belegt'
+        assert result.json()['usage']['model_calls'] == 0
 
 
 def test_missing_hits_never_calls_model_and_hallucinated_sources_are_rejected(tmp_path, monkeypatch):

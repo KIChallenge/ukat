@@ -207,33 +207,54 @@ class AzureAssistant:
                 'name':'belegte_antwort', 'strict':True, 'schema':answer_type.model_json_schema()}},
             'store': False,
         }
-        try:
-            choice = await self.complete(body,usage_meter)
-            if choice['message'].get('refusal'):
-                return unknown('Das Modell hat für diese Anfrage keine belegte Antwort geliefert.')
-            if choice.get('finish_reason') != 'stop':
-                raise HTTPException(502, 'Die KI-Antwort war unvollständig. Bitte die Frage enger formulieren.')
-            model = answer_type.model_validate_json(choice['message']['content'])
-        except (KeyError, IndexError, TypeError, ValueError, ValidationError):
-            raise HTTPException(502, 'Die KI-Antwort konnte nicht verarbeitet werden.') from None
-        if model.weiss_ich_nicht or not model.aussagen or len(model.aussagen) > 3:
-            return unknown()
-        checked_claims = []
-        for claim in model.aussagen:
-            hit = sources.get(claim.quellen_id)
-            quote = claim.beleg.strip()
-            # Modelle setzen bisweilen typografische Anführungszeichen um ein
-            # korrektes Zitat. Nur ein äußeres Paar entfernen; der Inhalt muss
-            # anschließend weiterhin vollständig in derselben Quelle vorkommen.
-            if hit is not None and normalize(quote) not in normalize(hit.excerpt):
-                pairs = {'„': '“', '“': '”', '«': '»', '"': '"', "'": "'"}
-                if len(quote) >= 2 and pairs.get(quote[0]) == quote[-1]:
-                    quote = quote[1:-1].strip()
-            claim = claim.model_copy(update={'beleg': quote})
-            if (hit is None or not claim.text.strip() or len(claim.text) > 1500 or len(claim.beleg.strip()) < 12
-                    or normalize(claim.beleg) not in normalize(hit.excerpt)):
+        request_body = body
+        for attempt in range(2):
+            try:
+                choice = await self.complete(request_body,usage_meter)
+                if choice['message'].get('refusal'):
+                    return unknown('Das Modell hat für diese Anfrage keine belegte Antwort geliefert.')
+                if choice.get('finish_reason') != 'stop':
+                    raise HTTPException(502, 'Die KI-Antwort war unvollständig. Bitte die Frage enger formulieren.')
+                model = answer_type.model_validate_json(choice['message']['content'])
+            except (KeyError, IndexError, TypeError, ValueError, ValidationError):
+                raise HTTPException(502, 'Die KI-Antwort konnte nicht verarbeitet werden.') from None
+            if model.weiss_ich_nicht or not model.aussagen or len(model.aussagen) > 3:
+                return unknown()
+            checked_claims = []
+            for claim in model.aussagen:
+                if not claim.text.strip() or len(claim.text) > 1500:
+                    return unknown('Die generierte Antwort konnte nicht vollständig mit den Quellen belegt werden.')
+                hit = sources.get(claim.quellen_id)
+                quote = claim.beleg.strip()
+                # Modelle setzen bisweilen typografische Anführungszeichen um ein
+                # korrektes Zitat. Nur ein äußeres Paar entfernen; der Inhalt muss
+                # anschließend weiterhin vollständig in derselben Quelle vorkommen.
+                if hit is not None and normalize(quote) not in normalize(hit.excerpt):
+                    pairs = {'„': '“', '“': '”', '«': '»', '"': '"', "'": "'"}
+                    if len(quote) >= 2 and pairs.get(quote[0]) == quote[-1]:
+                        quote = quote[1:-1].strip()
+                claim = claim.model_copy(update={'beleg': quote})
+                if (hit is None or len(claim.beleg.strip()) < 12
+                        or normalize(claim.beleg) not in normalize(hit.excerpt)):
+                    break
+                checked_claims.append(claim)
+            else:
+                break  # Every claim passed; publish only this complete selection.
+            if attempt == 1:
                 return unknown('Die generierte Antwort konnte nicht vollständig mit den Quellen belegt werden.')
-            checked_claims.append(claim)
+            # Re-select once from the original evidence. Never promote failed
+            # model output into evidence/instructions or mutate the first request.
+            # complete() retains the shared request budget and usage meter.
+            request_body = {**body, 'messages': [
+                {**body['messages'][0], 'content': body['messages'][0]['content'] + (
+                    '\nDie vorige Belegauswahl hat die Quellenprüfung nicht bestanden. '
+                    'Wähle die Aussagen erneut ausschließlich aus denselben Quellen. '
+                    'Jeder Beleg muss eine wörtliche, zusammenhängende Textstelle aus dem '
+                    'excerpt der zugehörigen quellen_id sein. Keine umformulierten oder '
+                    'zusammengesetzten Zitate, keine ergänzten Wörter. Prüfe alle Belege. '
+                    'Wenn keine passende belegte Auswahl möglich ist, setze '
+                    'weiss_ich_nicht=true und aussagen=[].')},
+                *body['messages'][1:]]}
         # Eine echte Quellen-ID neben einem echten Zitat beweist noch nicht,
         # dass eine freie Modell-Paraphrase inhaltlich stimmt. Daher veröffentlichen
         # wir in diesem Meilenstein nur die geprüften Originalbelege als Aussagen.
