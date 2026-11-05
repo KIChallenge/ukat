@@ -41,3 +41,30 @@ Claude/Markus geben, sie werden dort ebenfalls importiert.
 
 Keine Anmeldung, keine privaten Daten, Rate-Limit 10 Anfragen/s je IP.
 Nur für die Dauer der Challenge gedacht.
+
+## Für das Team
+
+### Dashboard (Frontend)
+
+- Code in `frontend/` (z. B. Vite), eigener Branch, Pull Request.
+- Lokal entwickeln gegen das **Live-Backend**:
+  `https://svagent.markusstoeger.com` als API-Basis (bei Vite über
+  `import.meta.env.VITE_API_BASE`). CORS erlaubt `http://localhost:5173`,
+  `http://127.0.0.1:5173` und `http://localhost:3000`.
+- Vertrag: `docs/frontend-api.md`, interaktiv unter `/docs`.
+- Veröffentlichung automatisch: Liegt `frontend/package.json` auf dem
+  verfolgten Branch, baut der Server `npm ci && npm run build` (mit
+  `VITE_API_BASE` gesetzt) und liefert `dist/` (oder `build/`) unter
+  `https://svagent.markusstoeger.com/` aus. Scheitert der Build, bleibt der
+  alte Stand online. Relative Pfade zur API (`/api/...`) funktionieren dort
+  ebenfalls, weil Dashboard und API dieselbe Domain haben.
+
+### Wissensbasis (Quellen)
+
+- Öffentlich freigegebene PDFs nach `wissen/quellen/` legen, Dateiname =
+  Titel (z. B. `ÖGK Serviceratgeber 2026.pdf`), per Pull Request.
+- Der Server importiert jede neue oder geänderte Datei automatisch
+  (Merkmal: SHA-256). Kein Serverzugang nötig.
+- Das Repository ist öffentlich: nur Dokumente, die ohnehin öffentlich
+  erhältlich sind. Unterlagen mit unklarer Freigabe über Markus direkt
+  auf den Server, nicht ins Repo.
