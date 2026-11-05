@@ -269,6 +269,135 @@ button:disabled {
   border-radius: 999px;
 }
 
+/* Umschalter Frage / Quellensuche */
+.modus {
+  display: flex;
+  gap: 0.5rem;
+  margin: 1rem 0 0.25rem;
+}
+
+.modus button[aria-pressed='true'] {
+  color: #fff;
+  background: var(--farbe-marke);
+  border-color: var(--farbe-marke);
+  font-weight: 600;
+}
+
+.modus button[aria-pressed='true']:hover {
+  background: var(--farbe-marke-dunkel);
+}
+
+/* Fragefeld */
+.suche textarea {
+  display: block;
+  width: 100%;
+  font: inherit;
+  padding: 0.55rem 0.75rem;
+  color: var(--farbe-text);
+  background: var(--farbe-flaeche);
+  border: 1px solid var(--farbe-neutral);
+  border-radius: 8px;
+  resize: vertical;
+}
+
+.suche textarea[aria-invalid='true'] {
+  border-color: var(--farbe-fehler);
+}
+
+.suche button[type='submit'] {
+  margin-top: 0.25rem;
+}
+
+.hinweis--eng {
+  margin: 0.35rem 0 0.5rem;
+}
+
+.demo-schalter {
+  display: block;
+  margin-top: 0.75rem;
+  font-size: 0.9rem;
+  color: var(--farbe-text-leise);
+}
+
+/* Antwort */
+.antwort {
+  padding: 1rem;
+  background: var(--farbe-flaeche);
+  border: 1px solid var(--farbe-rand);
+  border-left-width: 6px;
+  border-radius: var(--radius);
+  box-shadow: var(--schatten);
+}
+
+.antwort--belegt {
+  border-left-color: var(--farbe-ok);
+}
+
+.antwort--offen {
+  border-left-color: var(--farbe-warn);
+}
+
+.antwort__status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0 0 0.5rem;
+}
+
+.antwort__text {
+  margin: 0 0 0.75rem;
+  overflow-wrap: anywhere; /* lange Zeichenketten (z. B. Punktlinien aus PDFs) dürfen nie die Seite verbreitern */
+}
+
+.treffer__auszug {
+  overflow-wrap: anywhere;
+}
+
+.antwort__quellen-titel {
+  margin: 1rem 0 0.5rem;
+  font-size: 1rem;
+}
+
+.abzeichen {
+  padding: 0.1rem 0.6rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  border: 1px solid var(--farbe-neutral);
+  border-radius: 999px;
+}
+
+.antwort--belegt .abzeichen:first-child {
+  color: var(--farbe-ok);
+  border-color: var(--farbe-ok);
+  background: var(--farbe-ok-grund);
+}
+
+.antwort--offen .abzeichen:first-child {
+  color: var(--farbe-warn);
+  border-color: var(--farbe-warn);
+  background: var(--farbe-warn-grund);
+}
+
+.abzeichen--demo {
+  color: var(--farbe-text-leise);
+  font-weight: 500;
+}
+
+.verweis {
+  display: inline-block;
+  padding: 0 0.4rem;
+  font-size: 0.85em;
+  font-weight: 600;
+  color: var(--farbe-marke);
+  background: var(--farbe-marke-hell);
+  border-radius: 6px;
+  text-decoration: none;
+}
+
+.verweis--kennung {
+  margin-right: 0.25rem;
+}
+
 /* Ergebnisse */
 .ergebnisse {
   margin-top: 1.25rem;

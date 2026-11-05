@@ -33,7 +33,8 @@ The server builds `frontend/` automatically (`npm ci && npm run build`) and serv
 | `text.js` | Pure helpers: `lesbar` (joins PDF hyphenation, maps symbol-font checkboxes to a box), `teileNachTreffern` (highlighting) |
 | `storage.js` | localStorage with try/catch (must work without storage) |
 | `personas.js` | Demo personas (fictional) + guest; example searches that return hits |
-| `components/` | `Header`, `LoginScreen`, `Dashboard`, `SearchPanel`, `HitCard`, `BackendStatus` |
+| `components/` | `Header`, `LoginScreen`, `Dashboard` (switch Frage/Suche), `AskPanel` + `AntwortAnzeige` (ask mode), `SearchPanel`, `HitCard`, `BackendStatus` |
+| `mock/` | Demo mode: `frageDaten.json` = REAL search excerpts recorded on 05.11.2026 (not live AI answers); the UI always labels them as demo |
 
 ## Backend contract (source of truth: `docs/frontend-api.md` on the backend branches)
 - `GET /health` -> `{status, knowledge_ready, indexed_pages, version}`
@@ -57,7 +58,7 @@ The server builds `frontend/` automatically (`npm ci && npm run build`) and serv
 | --- | --- | --- |
 | 0-4 | Setup, Vite+React, backend status, search with sources, design + demo login | done (4 local commits) |
 | push | `git push -u origin frontend/start`, then pull request | blocked: GitHub login |
-| 5 | Ask mode (`/frage`): verified quotes, source cards, "nicht belegt", 429/503/504 | next (build against documented response) |
+| 5 | Ask mode (`/frage`): verified quotes, source cards, "nicht belegt", 429/503/504 | done in the UI; `/frage` is not on the server yet (404), so the demo mode with recorded answers is used until it is deployed |
 | 6 | "Mein Fall": saved sources per persona, checklist, print | planned |
 | 7 | Guided flow with `/zustaendigkeit` + `/antrag` | planned |
 | 8 | Insights view: `/statistik` (topics, knowledge gaps), `/quellen` | planned |
@@ -67,7 +68,8 @@ The server builds `frontend/` automatically (`npm ci && npm run build`) and serv
 
 ## Open questions / risks
 - Push: stored GitHub credential was rejected (401). Re-login needed; if 403, ask Markus to add the account as collaborator.
-- Azure key returns 401 on both `-we-01` and `-we-02` hosts for us and for the backend. Ask organisers (Q&A 17:00, room 1.68).
+- Azure: the first key returned 401. A new key for `-we-01` (model `gpt-5-4-mini`) was tested at 15:50 and works. It belongs only on the server (`AZURE_API_KEY`), never in the frontend or the repo.
+- `/api/v1/frage` exists on branch `codex/backend-ausbau` but is not deployed (404 on the live server).
 - Server Node version must satisfy Vite 8; a failing server build silently keeps the old site online. Add a CI build step.
 - Tool names: Samuel's English contract vs Markus's German tools. REST paths `/api/v1/*` should stay stable for the frontend.
 - Personas are browser-only. Real login (ID Austria / OIDC) is a roadmap item, not part of the demo.

@@ -1,0 +1,150 @@
+import { useEffect, useState } from 'react'
+import { QUERY_MAX, QUERY_MIN, beschreibeFehler, stelleFrage } from '../api.js'
+import AntwortAnzeige from './AntwortAnzeige.jsx'
+
+// Fragefunktion: Frage eingeben -> Antwort mit geprüften Zitaten und Quellen.
+// Zustände: idle, loading, ok (belegt oder nicht belegt), error. Bei 429 läuft eine Wartezeit herunter.
+export default function AskPanel({ beispiele = [], demo, onDemoChange, onQuellenSuche }) {
+  const [eingabe, setEingabe] = useState('')
+  const [eingabeFehler, setEingabeFehler] = useState('')
+  const [state, setState] = useState({ status: 'idle' })
+  const [wartezeit, setWartezeit] = useState(0) // Sekunden bis „Erneut versuchen“ wieder geht (429)
+
+  // Sekundentakt nur solange eine Wartezeit läuft; die Aufräumfunktion stoppt den Timer sicher
+  useEffect(() => {
+    if (wartezeit <= 0) return undefined
+    const timer = setTimeout(() => setWartezeit(wartezeit - 1), 1000)
+    return () => clearTimeout(timer)
+  }, [wartezeit])
+
+  async function frageStellen(text) {
+    if (state.status === 'loading') return
+
+    const frage = text.trim()
+    if (frage.length < QUERY_MIN || frage.length > QUERY_MAX) {
+      setEingabeFehler(`Bitte ${QUERY_MIN} bis ${QUERY_MAX} Zeichen eingeben.`)
+      return
+    }
+
+    setEingabeFehler('')
+    setWartezeit(0)
+    setState({ status: 'loading', frage })
+    try {
+      const daten = await stelleFrage(frage, { demo })
+      setState({ status: 'ok', frage, daten, demo })
+    } catch (error) {
+      setWartezeit(error.status === 429 ? (error.retryAfter ?? 60) : 0)
+      setState({
+        status: 'error',
+        frage,
+        message: beschreibeFehler(error, 'ki'),
+        nichtVerfuegbar: error.status === 404,
+      })
+    }
+  }
+
+  function beiAbsenden(event) {
+    event.preventDefault()
+    frageStellen(eingabe)
+  }
+
+  // Strg+Enter sendet, normales Enter macht einen Zeilenumbruch
+  function beiTaste(event) {
+    if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+      event.preventDefault()
+      frageStellen(eingabe)
+    }
+  }
+
+  function beispielWaehlen(beispiel) {
+    setEingabe(beispiel)
+    frageStellen(beispiel)
+  }
+
+  function demoEinschaltenUndWiederholen() {
+    onDemoChange(true)
+    // demo ist erst nach dem nächsten Rendern true; deshalb die Anfrage direkt mit demo=true
+    setState({ status: 'loading', frage: state.frage })
+    stelleFrage(state.frage, { demo: true }).then((daten) => setState({ status: 'ok', frage: state.frage, daten, demo: true }))
+  }
+
+  const laeuft = state.status === 'loading'
+
+  return (
+    <section aria-labelledby="frage-titel">
+      <h2 id="frage-titel">Frage stellen</h2>
+
+      <form className="suche" onSubmit={beiAbsenden}>
+        <label htmlFor="frage">Deine Frage</label>
+        <textarea
+          id="frage"
+          rows={3}
+          value={eingabe}
+          onChange={(event) => setEingabe(event.target.value)}
+          onKeyDown={beiTaste}
+          maxLength={QUERY_MAX}
+          placeholder="z. B. Was ist Rehabilitationsgeld?"
+          aria-invalid={eingabeFehler ? 'true' : 'false'}
+          aria-describedby={`frage-hilfe${eingabeFehler ? ' frage-fehler' : ''}`}
+        />
+        <p id="frage-hilfe" className="hinweis hinweis--eng">
+          Nur erfundene Beispiele eingeben, keine echten persönlichen Daten (Namen, Versicherungsnummern, Befunde). Die
+          Frage wird zur Beantwortung an einen KI-Dienst übertragen. Strg+Enter sendet. {eingabe.length}/{QUERY_MAX}
+        </p>
+        {eingabeFehler && (
+          <p id="frage-fehler" className="suche__fehler" role="alert">
+            {eingabeFehler}
+          </p>
+        )}
+        <button type="submit" disabled={laeuft}>
+          {laeuft ? 'Antwort wird erstellt …' : 'Frage stellen'}
+        </button>
+      </form>
+
+      <p className="beispiele">
+        Beispielfragen:{' '}
+        {beispiele.map((beispiel) => (
+          <button
+            key={beispiel}
+            type="button"
+            className="beispiele__knopf"
+            disabled={laeuft}
+            onClick={() => beispielWaehlen(beispiel)}
+          >
+            {beispiel}
+          </button>
+        ))}
+      </p>
+
+      <label className="demo-schalter">
+        <input type="checkbox" checked={demo} onChange={(event) => onDemoChange(event.target.checked)} /> Demo-Modus:
+        aufgezeichnete Antworten (ohne KI-Dienst, zum Üben und bei Ausfall)
+      </label>
+
+      <div className="ergebnisse" aria-live="polite">
+        {state.status === 'loading' && (
+          <p className="meldung">Antwort auf „{state.frage}“ wird erstellt … das kann bis zu 30 Sekunden dauern.</p>
+        )}
+
+        {state.status === 'error' && (
+          <div className="meldung meldung--fehler">
+            <p>{state.message}</p>
+            {wartezeit > 0 && <p>Erneut möglich in {wartezeit} s.</p>}
+            <button type="button" disabled={wartezeit > 0} onClick={() => frageStellen(state.frage)}>
+              Erneut versuchen
+            </button>{' '}
+            {state.nichtVerfuegbar && (
+              <button type="button" onClick={demoEinschaltenUndWiederholen}>
+                Demo-Modus einschalten
+              </button>
+            )}
+          </div>
+        )}
+
+        {state.status === 'ok' && (
+          <AntwortAnzeige daten={state.daten} demo={state.demo} onQuellenSuche={() => onQuellenSuche(state.frage)} />
+        )}
+      </div>
+    </section>
+  )
+}

@@ -12,6 +12,7 @@ export const PERSONAS = [
     situation: 'Ihre Mutter ist chronisch krank und kommt allein nicht mehr zurecht.',
     begruessung: 'Guten Tag, Anna! Hier findest du Unterlagen rund um Pflege und Unterstützung.',
     beispiele: ['Pflegegeld', 'Pflege', 'Heilbehelf'],
+    fragen: ['Wie beantrage ich eine Kur oder Rehabilitation?', 'Was ist Rehabilitationsgeld?'],
   },
   {
     id: 'maria',
@@ -21,6 +22,7 @@ export const PERSONAS = [
     situation: 'Sie hat einen Entlassungsbrief bekommen, darin wird eine Rehabilitation empfohlen.',
     begruessung: 'Guten Tag, Frau Beispiel! Hier finden Sie Informationen zu Reha und nächsten Schritten.',
     beispiele: ['Rehabilitation', 'Heilbehelf', 'Spital'],
+    fragen: ['Was ist Rehabilitationsgeld?', 'Wie beantrage ich eine Kur oder Rehabilitation?'],
   },
   {
     id: 'sabine',
@@ -30,6 +32,7 @@ export const PERSONAS = [
     situation: 'Sie möchte wissen, welche Angebote und Leistungen es für Familien gibt.',
     begruessung: 'Guten Tag, Sabine! Hier findest du Unterlagen für dich und Luca.',
     beispiele: ['Kinderbetreuungsgeld', 'Mutter-Kind-Pass', 'Impfung'],
+    fragen: ['Welche Vorsorgeuntersuchungen gibt es?', 'Wie hoch ist das Kinderbetreuungsgeld?'],
   },
   {
     id: 'olena',
@@ -39,6 +42,7 @@ export const PERSONAS = [
     situation: 'Sie interessiert sich für Vorsorge und Gesundheitsangebote.',
     begruessung: 'Guten Tag, Olena! Hier findest du Informationen zu Vorsorge und Gesundheit.',
     beispiele: ['Vorsorgeuntersuchung', 'Impfung', 'Kur'],
+    fragen: ['Welche Vorsorgeuntersuchungen gibt es?', 'Wie beantrage ich eine Kur oder Rehabilitation?'],
   },
 ]
 
@@ -51,6 +55,7 @@ export const GAST = {
   situation: '',
   begruessung: 'Willkommen! Suche nach Leistungen und Unterlagen.',
   beispiele: ['Rehabilitation', 'Krankengeld', 'Kur', 'Zahnersatz'],
+  fragen: ['Was ist Rehabilitationsgeld?', 'Welche Vorsorgeuntersuchungen gibt es?'],
 }
 
 export function findePerson(id) {

@@ -1,13 +1,24 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { QUERY_MAX, QUERY_MIN, beschreibeFehler, sucheLeistungen } from '../api.js'
 import HitCard from './HitCard.jsx'
 
 // Suchformular + Ergebnisliste. Zustände: idle (noch nichts gesucht), loading, ok, error.
 // beispiele: Suchbegriffe als Schnellauswahl, passend zur angemeldeten Person.
-export default function SearchPanel({ beispiele = [] }) {
+// startAnfrage: { text, nummer } von außen (z. B. „In den Quellen suchen“ aus der Fragefunktion); die Nummer
+// ändert sich bei jedem Klick, damit derselbe Text erneut gesucht werden kann.
+export default function SearchPanel({ beispiele = [], startAnfrage = null }) {
   const [eingabe, setEingabe] = useState('')
   const [eingabeFehler, setEingabeFehler] = useState('') // Prüfung VOR dem Senden
   const [state, setState] = useState({ status: 'idle' })
+
+  useEffect(() => {
+    if (startAnfrage) {
+      setEingabe(startAnfrage.text)
+      suche(startAnfrage.text)
+    }
+    // suche absichtlich nicht in der Liste: nur bei einer neuen Anfrage von außen starten
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [startAnfrage])
 
   async function suche(text) {
     if (state.status === 'loading') return // wiederholtes Absenden verhindern
