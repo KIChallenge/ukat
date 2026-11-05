@@ -3,6 +3,7 @@
 // Karte wird beim Laden geprüft und auf feste Größen begrenzt. Was nicht passt, wird verworfen statt angezeigt.
 import { pruefeLesen } from '../api/normalisieren.js'
 import { leseSpeicher, schreibeSpeicher } from '../storage.js'
+import { RUECKFRAGEN, SATZ_SKRIPTE } from './skript.js'
 
 export const VERLAUF_SCHLUESSEL = 'sv.verlauf.v1'
 export const MAX_TURNS = 40
@@ -107,6 +108,84 @@ export function bereinigeKarte(k) {
   return null
 }
 
+const textListe = (w, max = 20, laenge = 1500) => liste(w, max).filter((t) => istText(t, laenge))
+
+export function bereinigeLeistung(l) {
+  if (!istObjekt(l) || !istText(l.id, 80) || !istText(l.name, 300)) return null
+  return {
+    id: l.id,
+    name: l.name,
+    zusammenfassung: textOder(l.zusammenfassung, '', 2000),
+    bedingungen: liste(l.bedingungen, 8)
+      .filter((b) => istObjekt(b) && istText(b.text, 1500))
+      .map((b) => ({ text: b.text, zitat: istText(b.zitat, 300) ? b.zitat : null, lesen: pruefeLesen(b.lesen) })),
+    zustaendig: liste(l.zustaendig, 8)
+      .filter((z) => istObjekt(z) && istText(z.stelle, 300))
+      .map((z) => ({ code: textOder(z.code, '', 40), stelle: z.stelle, wann: textOder(z.wann, '', 1500) })),
+    schritte: textListe(l.schritte),
+    unterlagen: textListe(l.unterlagen),
+    formulare: textListe(l.formulare, 5, 80),
+    rechtsgrundlage: liste(l.rechtsgrundlage, 8)
+      .filter((r) => istObjekt(r) && istText(r.zitat, 300))
+      .map((r) => ({ zitat: r.zitat, lesen: pruefeLesen(r.lesen) })),
+    unbekannt: textListe(l.unbekannt),
+    verwandt: textListe(l.verwandt, 10, 80),
+    stand: istText(l.stand, 40) ? l.stand : null,
+    aufgezeichnet: l.aufgezeichnet === true,
+  }
+}
+
+function bereinigeFormular(f) {
+  if (!istObjekt(f) || !istText(f.id, 80) || !istText(f.titel, 500)) return null
+  return {
+    id: f.id,
+    titel: f.titel,
+    stelle: istText(f.stelle, 300) ? f.stelle : null,
+    zweck: textOder(f.zweck, '', 1500),
+    kanaele: textListe(f.kanaele, 8, 100),
+    adresse: istText(f.adresse, 500) ? f.adresse : null,
+    anlagen: textListe(f.anlagen),
+    abschnitte: liste(f.abschnitte, 20)
+      .filter((a) => istObjekt(a) && istText(a.titel, 300))
+      .map((a) => ({ titel: a.titel, anzahl: Number.isFinite(a.anzahl) ? a.anzahl : 0 })),
+    aufgezeichnet: f.aufgezeichnet === true,
+  }
+}
+
+// Gespeicherter Stand der Akte. Nur bekannte Skripte, nur bekannte Rückfragen und Antworten. Alles andere fällt weg.
+export function bereinigeAkte(a) {
+  if (!istObjekt(a) || !Object.hasOwn(SATZ_SKRIPTE, a.skript) || !istText(a.satz, 500) || !istText(a.hauptId, 80)) return null
+  const leistungen = {}
+  for (const [id, l] of Object.entries(istObjekt(a.leistungen) ? a.leistungen : {}).slice(0, 8)) {
+    const sauber = bereinigeLeistung(l)
+    if (sauber && sauber.id === id) leistungen[id] = sauber
+  }
+  if (!leistungen[a.hauptId]) return null
+  const fragen = RUECKFRAGEN[a.skript] ?? []
+  const angaben = {}
+  for (const frage of fragen) {
+    const roh = istObjekt(a.angaben) ? a.angaben[frage.id] : null
+    const option = istObjekt(roh) ? frage.optionen.find((o) => o.id === roh.optionId) : null
+    if (option) angaben[frage.id] = { optionId: option.id, label: option.label, wirkung: option.wirkung.art }
+  }
+  return {
+    skript: a.skript,
+    satz: a.satz,
+    aufgezeichnet: a.aufgezeichnet === true,
+    nurStichwoerter: a.nurStichwoerter === true,
+    treffer: liste(a.treffer, 10)
+      .filter((t) => istObjekt(t) && istText(t.id, 80) && istText(t.titel, 500))
+      .map((t) => ({ id: t.id, titel: t.titel, auszug: textOder(t.auszug, '', 3000), zitat: textOder(t.zitat, '', 500) })),
+    hauptId: a.hauptId,
+    leistungen,
+    formular: bereinigeFormular(a.formular),
+    formularFehler: istText(a.formularFehler, 500) ? a.formularFehler : null,
+    angaben,
+    wege: textListe(a.wege, 10, 80),
+    wegeSichtbar: a.wegeSichtbar === true,
+  }
+}
+
 export function bereinigeNachricht(n) {
   if (!istObjekt(n) || !istText(n.id, 80) || !ROLLEN.includes(n.rolle) || !istZeit(n.zeit)) return null
   const chips = Array.isArray(n.chips)
@@ -146,7 +225,7 @@ export function leerVerlauf() {
   return { nachrichten: [], akte: null }
 }
 
-export function ladeVerlauf(bereinigeAkte = () => null) {
+export function ladeVerlauf() {
   const roh = leseSpeicher(VERLAUF_SCHLUESSEL)
   if (!roh) return leerVerlauf()
   try {

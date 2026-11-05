@@ -293,8 +293,10 @@ export function normalisiereLeistung(antwort) {
     bedingungen: alsListe(antwort?.key_conditions).map((bedingung) => ({
       text: bedingung?.text ?? '',
       zitat: bedingung?.basis?.citation ?? null,
+      lesen: pruefeLesen(bedingung?.basis?.read),
     })),
     zustaendig: alsListe(antwort?.responsible).map((regel) => ({
+      code: typeof regel?.authority === 'string' ? regel.authority : '',
       stelle: stellenName(regel?.authority),
       wann: regel?.applies_when ?? '',
     })),

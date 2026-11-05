@@ -3,8 +3,9 @@ import { FallProvider, useFall } from '../FallKontext.jsx'
 import { useGespraech } from '../gespraech/useGespraech.js'
 import { istPraesentation } from '../praesentation.js'
 import { schalteUm } from '../replay/lotse.js'
+import { routeZustand } from '../gespraech/skript.js'
 import { ROUTE, streifenText } from '../route.js'
-import AkteAusSatz from './AkteAusSatz.jsx'
+import AkteAnsicht from './AkteAnsicht.jsx'
 import BackendStatus from './BackendStatus.jsx'
 import BriefZuAntrag from './BriefZuAntrag.jsx'
 import FallPanel from './FallPanel.jsx'
@@ -28,11 +29,12 @@ function Rahmen({ person }) {
   const praesentation = istPraesentation()
   const { fall } = useFall()
   const g = useGespraech()
-  const [schritt, setSchritt] = useState(0)
   const [ansicht, setAnsicht] = useState('akte') // 'akte' | 'brief' | 'fall' | 'suche'
   const [aktenOffen, setAktenOffen] = useState(false) // nur auf kleinen Bildschirmen relevant
   const [suchStart, setSuchStart] = useState(null)
   const eintraege = fall.gemerkt.length + fall.schritte.length
+  // Fortschritt kommt aus dem Stand der Akte, nicht aus Klicks: Die Routenlinie füllt sich mit dem Gespräch
+  const route = routeZustand(g.akte, { praesentation })
 
   // Esc schließt die Akte im Vollbild
   useEffect(() => {
@@ -63,7 +65,6 @@ function Rahmen({ person }) {
 
   function stationWaehlen(index) {
     const station = ROUTE[index]
-    setSchritt(index)
     if (station.ansicht) setAnsicht(station.ansicht)
     if (station.fokus) {
       // Station wirkt im Gespräch: Akte schließen und das Feld ansteuern
@@ -85,14 +86,15 @@ function Rahmen({ person }) {
           </div>
           <div className="akte-innen">
             <Routenlinie
-              schritt={schritt}
+              erledigt={route.erledigt}
+              aktuell={route.aktuell}
               praesentation={praesentation}
               zaehler={{ erledigen: eintraege }}
               onWahl={stationWaehlen}
             />
             <div className="akte-inhalt">
               <div className="ansicht" hidden={ansicht !== 'akte'}>
-                <AkteAusSatz />
+                <AkteAnsicht akte={g.akte} />
               </div>
               {praesentation && (
                 <div className="ansicht" hidden={ansicht !== 'brief'}>
@@ -107,7 +109,7 @@ function Rahmen({ person }) {
               </div>
               <p className="akte-fuss nicht-drucken">
                 {ansicht === 'suche' ? (
-                  <button type="button" className="verweis-knopf" onClick={() => setAnsicht(ROUTE[schritt].ansicht ?? 'akte')}>
+                  <button type="button" className="verweis-knopf" onClick={() => setAnsicht('akte')}>
                     Zurück zur Akte
                   </button>
                 ) : (
@@ -128,8 +130,8 @@ function Rahmen({ person }) {
           aria-controls="akte"
           onClick={() => setAktenOffen(true)}
         >
-          <Icon name={ROUTE[schritt].icon} size={18} />
-          <span className="streifen__text">{streifenText(schritt)}</span>
+          <Icon name={ROUTE[route.aktuell].icon} size={18} />
+          <span className="streifen__text">{streifenText(route.aktuell)}</span>
           <span className="streifen__hinweis">Akte öffnen</span>
         </button>
       </div>

@@ -18,11 +18,10 @@ import {
   frageKoerper,
 } from './api/normalisieren.js'
 import { holeJson } from './replay/lotse.js'
-import { mockFrage } from './mock/frage.js'
 
 export { SPRACHEN, SUCHE_MAX_BYTES, darfWiederholen, frageKoerper, speicherId, utf8Bytes } from './api/normalisieren.js'
 
-const API_BASE = import.meta.env.VITE_API_BASE ?? ''
+const API_BASE = import.meta.env?.VITE_API_BASE ?? ''
 
 // Frage: Text nach dem Trimmen 2 bis 500 Zeichen. Suche: mindestens 2 Zeichen, höchstens SUCHE_MAX_BYTES Bytes.
 export const QUERY_MIN = 2
@@ -102,7 +101,7 @@ export async function sucheLeistungen(satz, { schritt } = {}) {
     const id = fundstelle.lesen?.tool === 'get_benefit' ? fundstelle.lesen.args.benefit_id : null
     if (id && !gesehen.has(id)) {
       gesehen.add(id)
-      leistungen.push({ id, titel: fundstelle.titel })
+      leistungen.push({ id, titel: fundstelle.titel, auszug: fundstelle.auszug, zitat: fundstelle.zitat, lesen: fundstelle.lesen })
     }
   }
   return { leistungen, nichtDurchsuchbar: ergebnis.nichtDurchsuchbar, nurStichwoerter: ergebnis.nurStichwoerter, aufgezeichnet }
@@ -174,12 +173,8 @@ export async function beendeLiveSitzung() {
 }
 
 // Frage an den KI-Assistenten (Azure läuft nur auf dem Server), Form siehe normalisiereFrage.
-// Mit demo=true kommen aufgezeichnete Antworten (echte Auszüge), ohne Netzwerk: für Vorführungen bei Ausfall.
-export async function stelleFrage(frage, { demo = false, sprache = 'de', leichteSprache = false } = {}) {
-  if (demo) {
-    await new Promise((fertig) => setTimeout(fertig, 900)) // wirkt wie eine echte Anfrage
-    return normalisiereFrage(mockFrage(frage))
-  }
+// Aufgezeichnete Antworten gibt es nur noch über die Wiedergabe-Schicht (replay/), nicht mehr als eigener Demo-Modus.
+export async function stelleFrage(frage, { sprache = 'de', leichteSprache = false } = {}) {
   // Das Backend sucht zuerst (bis 30 s) und fragt dann Azure (bis 30 s); wir warten etwas länger als beides zusammen
   return normalisiereFrage(await anfrage('/api/v1/frage', { method: 'POST', body: frageKoerper(frage, { sprache, leichteSprache }), timeoutMs: 65000 }))
 }

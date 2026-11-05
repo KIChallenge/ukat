@@ -15,6 +15,8 @@ import { istPraesentation } from '../praesentation.js'
 import { holeChat, holeModus } from '../replay/lotse.js'
 import { leseSpeicher, schreibeSpeicher } from '../storage.js'
 import { neuerChatZustand } from '../stream/chat.js'
+import { baueAkte, KETTEN_STATUS, ladeWegLeistung } from './akteKette.js'
+import { FERTIG_TEXT, findeFrage, findeOption, naechsteFrage, reaktionAufAntwort, wendeAntwortAn } from './skript.js'
 import { begrenzeTurns, ladeVerlauf, loescheVerlauf, speichereVerlauf } from './verlauf.js'
 
 const neueId = () => globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(16).slice(2)}`
@@ -37,7 +39,11 @@ export function neueNachricht(rolle, text, extra = {}) {
 // Zustand des Gesprächs: Verlauf (wird gespeichert), laufende Antwort (nur im Speicher), Sprachwunsch.
 // Die Skriptlogik (Satz, Rückfragen, Akte) kommt in Schritt „skript“; hier: freie Fragen, Strom, Grenze, Anhang, Löschen.
 export function useGespraech() {
-  const [nachrichten, setNachrichten] = useState(() => ladeVerlauf().nachrichten)
+  const start = useRef(null)
+  if (start.current === null) start.current = ladeVerlauf()
+  const [nachrichten, setNachrichten] = useState(start.current.nachrichten)
+  const [akte, setAkteRoh] = useState(start.current.akte)
+  const akteRef = useRef(start.current.akte) // aktueller Stand für asynchrone Schritte
   const [live, setLive] = useState(null) // { strom, zustand, aufgezeichnet, text } solange eine Antwort läuft
   const [wartezeit, setWartezeit] = useState(0) // Sekunden bis wieder gesendet werden darf (429)
   const [sprache, setSpracheRoh] = useState(() => {
@@ -57,9 +63,14 @@ export function useGespraech() {
     setLeichtRoh(an)
   }
 
+  const setAkte = (neu) => {
+    akteRef.current = neu
+    setAkteRoh(neu)
+  }
+
   useEffect(() => {
-    speichereVerlauf({ nachrichten })
-  }, [nachrichten])
+    speichereVerlauf({ nachrichten, akte })
+  }, [nachrichten, akte])
 
   useEffect(() => {
     if (wartezeit <= 0) return undefined
@@ -157,6 +168,75 @@ export function useGespraech() {
     return jsonFrage(frage)
   }
 
+  // Rückfrage der Lotsin als Nachricht mit Auswahlknöpfen und dem Grund, warum sie gefragt wird
+  function frageNachricht(frage, vorspann = '') {
+    return neueNachricht('lotse', `${vorspann ? `${vorspann}\n\n` : ''}${frage.text}`, {
+      warum: frage.warum,
+      chips: frage.optionen.map((o) => ({ id: `${frage.id}:${o.id}`, label: o.label, art: 'option', frage: frage.id, option: o.id })),
+    })
+  }
+
+  // Moment 1: Satz -> Akte. Die Statuszeilen beschreiben, was gerade wirklich läuft.
+  async function starteSatz(chip) {
+    setLive({ strom: false, text: 'Die Akte wird angelegt …' })
+    try {
+      const ergebnis = await baueAkte(chip.label, {
+        skript: chip.id,
+        onSchritt: (schritt) => haenge(neueNachricht('status', KETTEN_STATUS[schritt])),
+      })
+      if (ergebnis.leer) {
+        haenge(
+          neueNachricht(
+            'lotse',
+            ergebnis.nichtDurchsuchbar
+              ? 'Ich habe keine passende Leistung gefunden. Einige Quellen sind derzeit nicht durchsuchbar, das heißt nicht, dass es nichts gibt.'
+              : 'Ich habe dazu keine passende Leistung gefunden. Versuchen Sie es mit anderen Worten.',
+          ),
+        )
+        return
+      }
+      setAkte(ergebnis.akte)
+      const name = ergebnis.akte.leistungen[ergebnis.akte.hauptId].name
+      const erste = naechsteFrage(ergebnis.akte)
+      haenge(
+        neueNachricht('lotse', `Das könnte zu Ihrer Situation passen: ${name}. Ich habe eine Akte angelegt (rechts, am Handy unter „Akte öffnen“). Das ist keine Anspruchsprüfung: Die zuständige Stelle entscheidet.`, {
+          aufgezeichnet: ergebnis.akte.aufgezeichnet,
+        }),
+        ...(erste ? [frageNachricht(erste, 'Dazu habe ich kurze Fragen.')] : []),
+      )
+    } catch (error) {
+      haenge(neueNachricht('status', beschreibeFehler(error)))
+    } finally {
+      setLive(null)
+    }
+  }
+
+  // Moment 2: Antwort auf eine Rückfrage. Die Akte ändert sich sichtbar, die Lotsin sagt, was sich geändert hat.
+  async function beantworteFrage(chip) {
+    const aktuell = akteRef.current
+    const frage = aktuell && findeFrage(aktuell.skript, chip.frage)
+    const option = findeOption(frage, chip.option)
+    if (!aktuell || !frage || !option) return
+    let neu = wendeAntwortAn(aktuell, frage.id, option.id)
+    let details = true
+    const wirkung = option.wirkung
+    if (wirkung.art === 'weg' && !neu.leistungen[wirkung.leistung]) {
+      setLive({ strom: false, text: 'Ich schlage die Leistung nach.' })
+      try {
+        const leistung = await ladeWegLeistung(neu, wirkung.leistung)
+        neu = { ...neu, leistungen: { ...neu.leistungen, [wirkung.leistung]: leistung } }
+      } catch {
+        details = false // in der Aufzeichnung fehlt sie: vorgemerkt, aber ohne Einzelheiten
+      } finally {
+        setLive(null)
+      }
+    }
+    setAkte(neu)
+    const reaktion = reaktionAufAntwort(neu, frage, option, details)
+    const weiter = naechsteFrage(neu)
+    haenge(weiter ? frageNachricht(weiter, reaktion) : neueNachricht('lotse', `${reaktion}\n\n${FERTIG_TEXT}`))
+  }
+
   // Freie Frage aus dem Eingabefeld. Rückgabe: { ok } oder { ok:false, fehler, behalte } (Eingabe bleibt erhalten)
   const sende = async (text) => {
     if (laeuftRef.current) return { ok: false, fehler: 'Bitte warten Sie, bis die Antwort fertig ist.', behalte: text }
@@ -191,6 +271,8 @@ export function useGespraech() {
       entferneChips()
       haenge(neueNachricht('user', chip.label))
       if (chip.art === 'start' && chip.id === 'frage-pflegegeld') await streamFrage(chip.label, 'frage-pflegegeld')
+      else if (chip.art === 'start') await starteSatz(chip)
+      else if (chip.art === 'option') await beantworteFrage(chip)
     } finally {
       laeuftRef.current = false
     }
@@ -214,8 +296,9 @@ export function useGespraech() {
     laeuftRef.current = false
     setLive(null)
     setNachrichten([])
+    setAkte(null)
     loescheVerlauf()
   }
 
-  return { nachrichten, live, wartezeit, sprache, setSprache, leicht, setLeicht, sende, waehleChip, haengeBrief, stopp, loesche }
+  return { nachrichten, akte, live, wartezeit, sprache, setSprache, leicht, setLeicht, sende, waehleChip, haengeBrief, stopp, loesche }
 }
