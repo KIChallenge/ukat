@@ -186,3 +186,94 @@ def test_profile_with_document_evidence_and_prefill(svc):
          "evidence": {"document_id": up["document_id"], "page": 1, "quote": "Fortgeschrittenes Bronchialkarzinom"}}]})
     assert any(x.get("field_id") == "Leiden" and x["code"] == "not_applicable" for x in r4["rejected"])
     assert svc.private.delete_session(S) > 0
+
+
+# ------------------------------------------------------------------ exact value checks (regression)
+
+from sv_knowledge.documents.extract import value_in_quote  # noqa: E402
+
+
+def make_pdf(lines: list[str]) -> bytes:
+    doc = pymupdf.open()
+    page = doc.new_page()
+    for i, line in enumerate(lines):
+        page.insert_text((40, 50 + 13 * i), line, fontsize=9)
+    return doc.tobytes()
+
+
+ELGA = ["Befund Bildgebende Diagnostik", "vom 2. März 2026 um 10:00 Uhr | Version: 1", "Patient:",
+        "Eva Beispiel (W) geb. 01.01.1990 SVNR: 1234010190", "Besuch:", "Testklinikum"]
+
+
+@pytest.mark.parametrize("value,expected", [("1990-01-01", True), ("1990-12-31", False), ("1990-01-10", False),
+                                            ("1991-01-01", False)])
+def test_birth_date_must_match_exactly(value, expected):
+    assert value_in_quote("person.birth_date", value, "Geburtsdatum 01.01.1990") is expected
+    assert value_in_quote("person.birth_date", value, "geb. 1. Jänner 1990") is expected
+
+
+@pytest.mark.parametrize("quote,male,female", [("Geschlecht weiblich", False, True), ("Eva Beispiel (W)", False, True),
+                                               ("Geschlecht männlich", True, False), ("Max Beispiel (M)", True, False)])
+def test_sex_must_match_its_own_marker(quote, male, female):
+    assert value_in_quote("person.sex", "male", quote) is male
+    assert value_in_quote("person.sex", "female", quote) is female
+    assert value_in_quote("person.sex", "diverse", quote) is False
+
+
+def test_other_values_must_match_whole_words():
+    assert not value_in_quote("address.city", "Wien", "1030 Wiener Neustadt")
+    assert not value_in_quote("address.postal_code", "1030", "PLZ 10301")
+    assert not value_in_quote("person.given_name", "Anna", "Name Annabell Berger")
+    assert value_in_quote("person.given_name", "Anna", "Name Anna Berger")
+
+
+def test_finalize_drops_identity_facts_that_the_quote_does_not_state():
+    pages = ["\n".join(ELGA)]
+    quote = "Eva Beispiel (W) geb. 01.01.1990"
+    facts = extract.finalize("d", pages, [
+        {"type": "identity", "key": "person.birth_date", "value": "1990-12-31", "page": 1, "quote": quote},
+        {"type": "identity", "key": "person.sex", "value": "male", "page": 1, "quote": quote},
+        {"type": "identity", "key": "person.birth_date", "value": "1990-01-01", "page": 1, "quote": quote},
+        {"type": "identity", "key": "person.sex", "value": "female", "page": 1, "quote": quote},
+    ], verify.MedicalFilter())
+    assert [(f["key"], f["value"]) for f in facts] == [("person.birth_date", "1990-01-01"), ("person.sex", "female")]
+
+
+def test_update_profile_and_prefill_reject_imprecise_document_evidence(svc):
+    up = svc.upload_document(S, "befund.pdf", "application/pdf", make_pdf(ELGA))
+    assert up["extraction_status"] == "ready"
+    extracted = {(f["key"], f["value"]) for f in ok_session(svc, "extract_document_facts",
+                                                              {"document_id": up["document_id"], "fact_types": ["identity"]})["facts"]}
+    assert ("person.birth_date", "1990-01-01") in extracted and ("person.sex", "female") in extracted
+    ev = {"document_id": up["document_id"], "page": 1, "quote": "Eva Beispiel (W) geb. 01.01.1990"}
+    u = ok_session(svc, "update_profile", {"person_id": "self", "values": [
+        {"key": "person.birth_date", "value": "1990-12-31", "origin": "document", "evidence": ev},  # same year only
+        {"key": "person.sex", "value": "male", "origin": "document", "evidence": ev},             # other sex
+        {"key": "person.family_name", "value": "Beispielmann", "origin": "document", "evidence": ev},  # not a whole word
+    ]})
+    assert u["updated"] == [] and {(r["key"], r["code"]) for r in u["rejected"]} == {
+        ("person.birth_date", "evidence_not_found"), ("person.sex", "evidence_not_found"),
+        ("person.family_name", "evidence_not_found")}
+    u = ok_session(svc, "update_profile", {"person_id": "self", "values": [
+        {"key": "person.birth_date", "value": "01.01.1990", "origin": "document", "evidence": ev},  # German format, exact
+        {"key": "person.sex", "value": "female", "origin": "document", "evidence": ev}]})
+    assert u["updated"] == ["person.birth_date", "person.sex"] and u["rejected"] == []
+    profile = {v["key"]: v["value"] for v in ok_session(svc, "get_profile", {"person_id": "self"})["persons"][0]["values"]}
+    assert profile == {"person.birth_date": "1990-01-01", "person.sex": "female"}
+    # the same imprecise evidence is refused when handed directly to prefill_form
+    r = ok_session(svc, "prefill_form", {"form_id": "pva_pflegegeld", "use_profile": False, "values": [
+        {"key": "person.birth_date", "value": "1990-12-31", "origin": "document", "evidence": ev},
+        {"key": "person.sex", "value": "male", "origin": "document", "evidence": ev}]})
+    assert {(x.get("key"), x["code"]) for x in r["rejected"]} >= {("person.birth_date", "evidence_not_found"),
+                                                                 ("person.sex", "evidence_not_found")}
+
+
+def test_birth_date_validation():
+    import datetime as dt
+
+    from sv_knowledge.forms.values import InvalidValue, normalize
+
+    assert normalize("person.birth_date", "14.3.1948") == "1948-03-14"
+    for bad in [(dt.date.today() + dt.timedelta(days=1)).isoformat(), "1948-02-30", "19480314", "1948-W11-1", "14.03.48"]:
+        with pytest.raises(InvalidValue):
+            normalize("person.birth_date", bad)

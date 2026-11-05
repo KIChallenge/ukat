@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import re
 
 import pymupdf
 
@@ -42,15 +43,30 @@ def page_texts(data: bytes, mime: str, llm=None) -> list[str]:
     raise UnsupportedDocument(f"unsupported file type {mime}")
 
 
-def _value_in_quote(key: str, value, quote: str) -> bool:
-    q = fold(quote.casefold())
-    if key == "person.birth_date":
-        return str(value)[:4] in quote
+_SEX_MARKERS = {"male": r"\(M\)|\bmännlich\b", "female": r"\(W\)|\bweiblich\b", "diverse": r"\(D\)|\bdivers\b"}
+_ISO = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+def value_in_quote(key: str | None, value, quote: str) -> bool:
+    """Exact check that a quote states this value (not just something similar):
+    dates must be the same calendar date, sex its own marker, everything else a whole word/phrase."""
+    if value is None or value == "":
+        return False
+    text = str(value)
+    if key in ("person.birth_date", "person.marital_status_since") or (key is None and _ISO.match(text)):
+        return text in rules.dates_in(quote)
     if key == "person.sex":
-        return any(t in quote for t in ("(M)", "(W)", "(D)", "männlich", "weiblich", "divers"))
+        return bool(text in _SEX_MARKERS and re.search(_SEX_MARKERS[text], quote))
+    if key == "person.svnr":
+        digits = re.sub(r"(?<=\d)[\s/]+(?=\d)", "", quote)
+        return bool(re.search(rf"(?<!\d){re.escape(text)}(?!\d)", digits))
     if key == "person.marital_status":
-        return fold(str(value).replace("_", " ")) in q
-    return fold(str(value).casefold()) in q
+        text = text.replace("_", " ")
+    needle, hay = fold(text.casefold()), fold(quote.casefold())
+    return bool(re.search(rf"(?<!\w){re.escape(needle)}(?!\w)", hay))
+
+
+_value_in_quote = value_in_quote  # backwards-compatible name
 
 
 def finalize(document_id: str, pages: list[str], candidates: list[dict], medical: verify.MedicalFilter) -> list[dict]:

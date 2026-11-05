@@ -44,6 +44,24 @@ def parse_date(text: str) -> str | None:
         return None
 
 
+_DATE_ISO = re.compile(r"\b(\d{4})-(\d{2})-(\d{2})\b")
+
+
+def dates_in(text: str) -> set[str]:
+    """Every calendar date written in a text (TT.MM.JJJJ, 4. März 1986, ISO), as YYYY-MM-DD."""
+    out: set[str] = set()
+    candidates = [(int(m[3]), int(m[2]), int(m[1])) for m in _DATE_NUM.finditer(text)]
+    candidates += [(int(m[1]), int(m[2]), int(m[3])) for m in _DATE_ISO.finditer(text)]
+    candidates += [(int(m[3]), MONTHS[m[2].lower()[:3]], int(m[1])) for m in _DATE_TXT.finditer(text)
+                   if m[2].lower()[:3] in MONTHS]
+    for y, mo, d in candidates:
+        try:
+            out.add(dt.date(y, mo, d).isoformat())
+        except ValueError:
+            pass
+    return out
+
+
 def document_type(first_text: str) -> str:
     t = first_text[:400].lower()
     if "entlassung" in t:

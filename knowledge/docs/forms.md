@@ -47,7 +47,7 @@ Counts over all forms: 416 fields, 116 mapped to the shared data model,
 
 One set of canonical keys (`person.*`, `address.*`, `insurance.*`, `care.*`,
 `bank.*`, `fsw.*`) fills every form. The model passes canonical values
-(dates `YYYY-MM-DD`, `person.sex: female|male|diverse|not_stated`,
+(dates `YYYY-MM-DD`, also accepted as `TT.MM.JJJJ`; birth dates not in the future, `person.sex: female|male|diverse|not_stated`,
 `person.marital_status: ledig|verheiratet|verwitwet|…`); rendering is done by
 the server (`forms/values.py`):
 
