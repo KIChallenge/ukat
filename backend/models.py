@@ -1,6 +1,7 @@
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from backend.usage import UsageSummary
 
 SearchText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=500)]
 SearchLimit = Annotated[int, Field(ge=1, le=10, strict=True)]
@@ -32,3 +33,120 @@ class SearchResponse(BaseModel):
         "Originalauszüge aus den importierten Unterlagen. Die Suche ist keine "
         "Anspruchsprüfung und keine medizinische Beratung. Quellen können unvollständig sein."
     )
+
+
+class SituationRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    lebenssituation: SearchText
+
+
+class ApplicationRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    anliegen: SearchText
+
+
+class InventoryRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    limit: Annotated[int, Field(ge=1, le=100, strict=True)] = 50
+    offset: Annotated[int, Field(ge=0, strict=True)] = 0
+
+
+class Carrier(BaseModel):
+    name: str
+    beleg: SearchHit
+
+
+class AuthorityResponse(BaseModel):
+    traeger: list[Carrier]
+    quellen: list[SearchHit]
+    offene_punkte: list[str]
+    hinweis: str = "Belegte Nennungen im Bestand; die individuelle Zuständigkeit ist damit nicht verbindlich festgestellt."
+
+
+class ApplicationResponse(BaseModel):
+    formulare: list[SearchHit]
+    unterlagen: list[SearchHit]
+    stellen: list[Carrier]
+    quellen: list[SearchHit]
+    offene_punkte: list[str]
+    hinweis: str = "Checkliste zur Vorbereitung, keine Einreichung und keine Anspruchszusage. Keine personenbezogenen Felder werden ausgefüllt."
+
+
+class InventoryEntry(BaseModel):
+    document_id: str
+    title: str
+    filename: str
+    sha256: str
+    seiten_indexiert: int
+    datenstand: str | None
+    importiert_am: str | None
+
+
+class InventoryResponse(BaseModel):
+    gesamt: int
+    quellen: list[InventoryEntry]
+    limit: int
+    offset: int
+    hinweis: str = "Datenstand bezeichnet den angegebenen Quellenstand, nicht den Importzeitpunkt. Null bedeutet: nicht erfasst."
+
+
+class QuestionRequest(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    frage: SearchText = Field(description='Administrative Frage ohne personenbezogene Daten. Für die Challenge nur synthetische Situationen verwenden.')
+    sprache: Literal['de','en','uk','tr','bs','hr','sr'] = 'de'
+    leichte_sprache: Annotated[bool, Field(strict=True)] = False
+
+
+class EvidenceHit(BaseModel):
+    title: str
+    excerpt: str
+    citation: str
+    read: dict
+
+
+class AnswerSource(EvidenceHit):
+    id: str
+
+
+class AnswerClaim(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    text: str
+    quellen_id: str
+    beleg: str
+
+
+class ModelAnswer(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    weiss_ich_nicht: bool
+    aussagen: list[AnswerClaim]
+
+
+class ExplainedModelAnswer(ModelAnswer):
+    erklaerung: Annotated[str, StringConstraints(max_length=2000)]
+
+
+class Explanation(BaseModel):
+    text: str
+    sprache: str
+    leichte_sprache: bool
+    hinweis: str = 'KI-Erklärung / AI explanation: freie Paraphrase, kein Originalzitat. Kann Fehler enthalten; maßgeblich sind die Originalquellen. May contain errors; consult the original sources.'
+
+
+class ToolStep(BaseModel):
+    tool_name: str | None
+    status: str
+    trefferzahl: int
+
+
+class AnswerResponse(BaseModel):
+    usage: UsageSummary = Field(default_factory=UsageSummary)
+    status: str
+    antwort: str
+    quellen: list[AnswerSource]
+    aussagen: list[AnswerClaim]
+    modell: str | None = None
+    erklaerung: Explanation | None = None
+    modus: Literal['suche','agent','rueckfall'] = 'suche'
+    ablauf: list[ToolStep] = Field(default_factory=list)
+    abbruch: str | None = None
+    hinweis: str = 'KI-generierte administrative Orientierung. Belegstellen werden technisch geprüft; fachliche Richtigkeit und Aktualität sind zusätzlich zu prüfen. Keine Diagnose oder Anspruchszusage.'
