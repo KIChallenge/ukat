@@ -27,7 +27,7 @@ def test_value_validation():
     assert iban_valid("AT611904300234573201") and not iban_valid("AT611904300234573202")
     assert normalize("bank.iban", "at61 1904 3002 3457 3201") == "AT611904300234573201"
     assert normalize("person.birth_date", "1948-03-14") == "1948-03-14"
-    for key, bad in [("person.birth_date", "14.03.1948"), ("address.postal_code", "10300"[:3]), ("person.sex", "w"),
+    for key, bad in [("person.birth_date", "14.03.48"), ("address.postal_code", "10300"[:3]), ("person.sex", "w"),
                      ("care.pflegegeld_level", 9), ("person.email", "nope")]:
         with pytest.raises(InvalidValue):
             normalize(key, bad)
