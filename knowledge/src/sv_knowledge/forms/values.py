@@ -41,13 +41,27 @@ def iban_valid(iban: str) -> bool:
     return int("".join(str(int(c, 36)) for c in moved)) % 97 == 1
 
 
-def _date(value: str) -> str:
+_ISO_DATE = re.compile(r"^(\d{4})-(\d{2})-(\d{2})$")
+_GERMAN_DATE = re.compile(r"^(\d{1,2})\.(\d{1,2})\.(\d{4})$")
+
+
+def _date(value: str, past_only: bool = False) -> str:
+    """Exact calendar date: YYYY-MM-DD or TT.MM.JJJJ, nothing else (no week dates, no 2-digit years)."""
+    s = str(value).strip()
+    iso, ger = _ISO_DATE.match(s), _GERMAN_DATE.match(s)
     try:
-        d = dt.date.fromisoformat(value)
-    except (TypeError, ValueError):
-        raise InvalidValue("expected a date as YYYY-MM-DD") from None
-    if not (1900 <= d.year <= dt.date.today().year + 1):
-        raise InvalidValue("date out of plausible range")
+        if iso:
+            d = dt.date(int(iso[1]), int(iso[2]), int(iso[3]))
+        elif ger:
+            d = dt.date(int(ger[3]), int(ger[2]), int(ger[1]))
+        else:
+            raise ValueError
+    except ValueError:
+        raise InvalidValue("expected an existing date as YYYY-MM-DD (or TT.MM.JJJJ)") from None
+    today = dt.date.today()
+    latest = today if past_only else today.replace(year=today.year + 1)
+    if d.year < 1900 or d > latest:
+        raise InvalidValue("date lies in the future" if d > latest else "date before 1900")
     return d.isoformat()
 
 
@@ -57,8 +71,8 @@ def normalize(key: str, value: object) -> object:
         value = value.strip()
         if not value:
             raise InvalidValue("empty value")
-    if key in DATE_KEYS:
-        return _date(str(value))
+    if key in DATE_KEYS:  # birth date and "marital status since" cannot lie in the future
+        return _date(str(value), past_only=True)
     if key == "person.svnr":
         digits = re.sub(r"\s", "", str(value))
         if not svnr_valid(digits):
@@ -122,4 +136,5 @@ def render(key: str, value: object) -> str:
 
 
 def render_date(value: str) -> str:
+    """Form date fields (e.g. hospital stay until) may lie up to a year ahead."""
     return dt.date.fromisoformat(_date(value)).strftime("%d.%m.%Y")

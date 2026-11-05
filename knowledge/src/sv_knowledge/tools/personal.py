@@ -35,7 +35,7 @@ def evidence_ok(svc, session: str, evidence: dict, key: str | None = None, value
         return False
     if not verify.quote_on_page(evidence["quote"], doc["pages"][evidence["page"] - 1]):
         return False
-    return key is None or doc_extract._value_in_quote(key, value, evidence["quote"])
+    return key is None or doc_extract.value_in_quote(key, value, evidence["quote"])
 
 
 # ------------------------------------------------------------------ profile

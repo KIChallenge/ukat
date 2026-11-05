@@ -164,6 +164,7 @@ def prefill_form(svc, req: dict, session: str | None) -> dict:
         if doc is None or doc["status"] != "ready":
             raise ToolError("not_found", f"Unknown or unprocessed document '{doc_id}'.")
 
+    from ..documents.extract import value_in_quote
     from .personal import evidence_ok
 
     rejected: list[dict] = []
@@ -171,7 +172,7 @@ def prefill_form(svc, req: dict, session: str | None) -> dict:
     checked_fields = []
     for fv in inputs["field_values"]:
         if fv["origin"] == "document" and not (fv.get("evidence") and evidence_ok(svc, session, fv["evidence"])
-                                               and str(fv["value"]).casefold() in fv["evidence"]["quote"].casefold()):
+                                               and value_in_quote(None, fv["value"], fv["evidence"]["quote"])):
             rejected.append({"field_id": fv["field_id"], "code": "evidence_not_found",
                              "message": "The value is not contained in a quote from one of your documents."})
             continue

@@ -15,7 +15,12 @@ form values (SVNR check digit, IBAN, dates …).
 - `origin: "user_stated"` – the user said it.
 - `origin: "document"` – requires `evidence` (`document_id`, `page`, `quote`).
   The quote must occur on that page of one of the session's own documents and
-  contain the value; otherwise `evidence_not_found`.
+  state exactly this value (same date, same sex, whole words); otherwise
+  `evidence_not_found`. The same check applies to document values in
+  `prefill_form`.
+
+Dates are accepted as `YYYY-MM-DD` or `TT.MM.JJJJ`; they must exist, and birth
+dates must not lie in the future.
 
 ## Documents
 
@@ -35,7 +40,10 @@ Pipeline (`documents/`):
    only if
    - its quote occurs verbatim (whitespace-normalised) on the stated page,
    - its category / support area keyword occurs **in the quote itself**,
-   - identity values are valid and contained in the quote,
+   - identity values are valid and stated **exactly** in the quote: the same
+     calendar date (all dates in the quote are parsed – TT.MM.JJJJ, "4. März 1986",
+     ISO), the matching sex marker ("(W)"/"weiblich" only proves `female`), and
+     whole words/numbers for everything else ("Wien" ≠ "Wiener"),
    - copied free text (timing, responsibility) passes the medical filter
      (diagnosis vocabulary, ICD codes, ATC substance names); timing such as
      "nach Abschluss der geplanten Strahlentherapie" is generalised to
