@@ -1,0 +1,1492 @@
+/* Design-Grundlage im Stil der österreichischen Sozialversicherung (Farben und Schriften aus sozialversicherung.at),
+   Aufbau wie gängige Chat-Apps. Alle Farben, Radien usw. stehen EINMAL hier als Variablen.
+   Kontraste auf WCAG AA ausgelegt: Das SV-Grün #008e5c erreicht auf Weiß nur 4,2:1, deshalb verwenden Text und
+   Knöpfe die dunklere Stufe --farbe-marke-text (5,4:1); das helle Grün bleibt für Flächen und Symbole. */
+:root {
+  color-scheme: light;
+  --farbe-marke: #008e5c;
+  --farbe-marke-text: #007a4f;
+  --farbe-marke-dunkel: #00663f;
+  --farbe-marke-hell: #e5f3ed;
+  --farbe-navy: #001e50;
+  --farbe-text: #263034;
+  --farbe-text-leise: #475256;
+  --farbe-text-blass: #636d70;
+  --farbe-grund: #ffffff;
+  --farbe-flaeche: #ffffff;
+  --farbe-seite: #f2f5f5;
+  --farbe-seite-hover: #e8eeee;
+  --farbe-seite-aktiv: #dfe7e7;
+  --farbe-blase: #eaf1f0;
+  --farbe-rand: #e0e4e5;
+  --farbe-rand-stark: #b9c2c4;
+  --farbe-treffer: #fffa9d;
+  --farbe-ok: #1a7f4b;
+  --farbe-ok-grund: #eaf6ef;
+  --farbe-warn: #8a5300;
+  --farbe-warn-grund: #fff4e0;
+  --farbe-fehler: #b00020;
+  --farbe-fehler-grund: #fdecee;
+  --schrift: 'Roboto', system-ui, 'Segoe UI', sans-serif;
+  --schrift-titel: 'Roboto Condensed', 'Roboto', system-ui, sans-serif;
+  --radius: 10px;
+  --spalte: 48rem;
+  --leiste-breite: 17.5rem;
+  --schatten-weich: 0 2px 10px rgba(0, 30, 80, 0.06);
+  --schatten-menue: 0 8px 24px rgba(0, 30, 80, 0.14);
+}
+
+/* Größere Schrift: alle Maße sind in rem, deshalb wächst die ganze Oberfläche mit. */
+html.gross {
+  font-size: 125%;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--farbe-grund);
+  color: var(--farbe-text);
+  font-family: var(--schrift);
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: default;
+}
+
+/* Tastaturbedienung: der Fokus ist immer deutlich sichtbar */
+:focus-visible {
+  outline: 3px solid var(--farbe-marke);
+  outline-offset: 2px;
+}
+
+.lucide {
+  width: 1.2rem;
+  height: 1.2rem;
+  flex: none;
+}
+
+.nur-screenreader {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.skip {
+  position: absolute;
+  left: 0.5rem;
+  top: -4rem;
+  z-index: 50;
+  padding: 0.5rem 1rem;
+  background: var(--farbe-flaeche);
+  border: 2px solid var(--farbe-marke);
+  border-radius: 6px;
+}
+
+.skip:focus {
+  top: 0.5rem;
+}
+
+mark {
+  background: var(--farbe-treffer);
+  color: inherit;
+  padding: 0 0.1em;
+  border-radius: 2px;
+}
+
+/* ---------- Knöpfe ---------- */
+.knopf {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.5rem 1rem;
+  font-size: 0.92rem;
+  font-weight: 500;
+  line-height: 1.3;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: none;
+}
+
+.knopf .lucide {
+  width: 1rem;
+  height: 1rem;
+}
+
+.knopf:disabled {
+  opacity: 0.55;
+}
+
+.knopf--haupt {
+  background: var(--farbe-marke-text);
+  color: #fff;
+}
+
+.knopf--haupt:hover:not(:disabled) {
+  background: var(--farbe-marke-dunkel);
+}
+
+.knopf--rahmen {
+  background: var(--farbe-flaeche);
+  border-color: var(--farbe-rand-stark);
+  color: var(--farbe-text);
+}
+
+.knopf--rahmen:hover:not(:disabled) {
+  background: var(--farbe-seite);
+}
+
+.knopf--text {
+  padding: 0.35rem 0.5rem;
+  color: var(--farbe-marke-text);
+}
+
+.knopf--text:hover:not(:disabled) {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.knopf--gefahr {
+  background: var(--farbe-fehler);
+  color: #fff;
+}
+
+.knopf--klein {
+  padding: 0.25rem 0.55rem;
+  font-size: 0.8rem;
+  border-radius: 7px;
+}
+
+.knopf--breit {
+  width: 100%;
+  justify-content: center;
+}
+
+.icon-knopf {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--farbe-text-leise);
+}
+
+.icon-knopf:hover:not(:disabled) {
+  background: var(--farbe-seite-hover);
+  color: var(--farbe-text);
+}
+
+.icon-knopf--klein {
+  width: 1.9rem;
+  height: 1.9rem;
+}
+
+.icon-knopf--klein .lucide {
+  width: 1rem;
+  height: 1rem;
+}
+
+/* ---------- Marke ---------- */
+.marke {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-family: var(--schrift-titel);
+  font-weight: 700;
+  font-size: 1.2rem;
+  letter-spacing: 0.01em;
+  color: var(--farbe-navy);
+}
+
+
+/* Logo der österreichischen Sozialversicherung: Tropfen (Seitenleiste, leerer Chat) und Tropfen mit Schriftzug */
+.markenzeichen {
+  display: block;
+  flex: none;
+  width: auto;
+  height: 2rem;
+}
+
+.markenzeichen--gross {
+  height: 4rem;
+  margin: 0 auto;
+}
+
+.sv-logo {
+  display: block;
+  width: auto;
+  height: 3.5rem;
+  max-width: 100%;
+}
+
+/* ---------- Grundlayout ---------- */
+.app {
+  display: grid;
+  grid-template-columns: var(--leiste-breite) minmax(0, 1fr);
+  height: 100vh;
+  height: 100dvh;
+}
+
+.app--eingeklappt {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.app--eingeklappt .seitenleiste {
+  display: none;
+}
+
+.haupt {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  height: 100vh;
+  height: 100dvh;
+}
+
+/* ---------- Seitenleiste ---------- */
+.seitenleiste {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  height: 100vh;
+  height: 100dvh;
+  background: var(--farbe-seite);
+  border-right: 1px solid var(--farbe-rand);
+}
+
+.seitenleiste__kopf {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.75rem 0.6rem 0.5rem 0.9rem;
+}
+
+.neuer-chat {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0.35rem 0.6rem 0.5rem;
+  padding: 0.6rem 0.75rem;
+  font-size: 0.95rem;
+  font-weight: 500;
+  color: var(--farbe-text);
+  background: var(--farbe-flaeche);
+  border: 1px solid var(--farbe-rand);
+  border-radius: var(--radius);
+}
+
+.neuer-chat .lucide {
+  width: 1.1rem;
+  height: 1.1rem;
+  color: var(--farbe-marke-text);
+}
+
+.neuer-chat:hover {
+  border-color: var(--farbe-marke);
+}
+
+.chatliste {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0 0.5rem 0.5rem;
+}
+
+.chatliste__leer {
+  margin: 1rem 0.6rem;
+  font-size: 0.88rem;
+  color: var(--farbe-text-blass);
+}
+
+.chatliste__titel {
+  margin: 1rem 0.6rem 0.3rem;
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--farbe-text-blass);
+}
+
+.chatliste ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chat {
+  display: flex;
+  align-items: center;
+  min-height: 2.35rem;
+  border-radius: 8px;
+}
+
+.chat:hover,
+.chat:focus-within {
+  background: var(--farbe-seite-hover);
+}
+
+.chat--aktiv,
+.chat--aktiv:hover {
+  background: var(--farbe-seite-aktiv);
+}
+
+.chat__titel {
+  flex: 1;
+  min-width: 0;
+  padding: 0.45rem 0.6rem;
+  overflow: hidden;
+  font-size: 0.92rem;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--farbe-text);
+  background: none;
+  border: 0;
+  border-radius: 8px;
+}
+
+.chat--aktiv .chat__titel {
+  font-weight: 500;
+}
+
+.chat__aktionen {
+  display: none;
+  padding-right: 0.2rem;
+}
+
+.chat:hover .chat__aktionen,
+.chat:focus-within .chat__aktionen,
+.chat--aktiv .chat__aktionen {
+  display: flex;
+}
+
+.chat--bearbeiten {
+  padding: 0.15rem;
+}
+
+.chat__feld {
+  width: 100%;
+  padding: 0.4rem 0.5rem;
+  font-size: 0.92rem;
+  background: var(--farbe-flaeche);
+  border: 1px solid var(--farbe-marke);
+  border-radius: 7px;
+}
+
+.chat--loeschen,
+.chat--loeschen:hover {
+  gap: 0.35rem;
+  padding: 0.25rem 0.4rem;
+  background: var(--farbe-fehler-grund);
+}
+
+.chat__frage {
+  flex: 1;
+  font-size: 0.88rem;
+  font-weight: 500;
+}
+
+.seitenleiste__fuss {
+  padding: 0.5rem 0.5rem 0.75rem;
+  border-top: 1px solid var(--farbe-rand);
+}
+
+
+.konto {
+  position: relative;
+}
+
+.konto__knopf {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  padding: 0.45rem 0.5rem;
+  text-align: left;
+  background: none;
+  border: 0;
+  border-radius: var(--radius);
+}
+
+.konto__knopf:hover,
+.konto__knopf[aria-expanded='true'] {
+  background: var(--farbe-seite-hover);
+}
+
+.avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: #fff;
+  background: var(--farbe-navy);
+  border-radius: 50%;
+}
+
+.konto__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 0.92rem;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.konto__pfeil {
+  color: var(--farbe-text-blass);
+}
+
+.konto__menue {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% + 0.35rem);
+  z-index: 5;
+  padding: 0.35rem;
+  background: var(--farbe-flaeche);
+  border: 1px solid var(--farbe-rand);
+  border-radius: 12px;
+  box-shadow: var(--schatten-menue);
+}
+
+.konto__art {
+  margin: 0.35rem 0.6rem 0.4rem;
+  font-size: 0.8rem;
+  color: var(--farbe-text-blass);
+  overflow-wrap: anywhere;
+}
+
+.menue-eintrag {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  padding: 0.55rem 0.6rem;
+  font-size: 0.92rem;
+  text-align: left;
+  color: var(--farbe-text);
+  background: none;
+  border: 0;
+  border-radius: 8px;
+}
+
+.menue-eintrag:hover {
+  background: var(--farbe-seite);
+}
+
+.menue-eintrag .lucide {
+  width: 1.05rem;
+  height: 1.05rem;
+  color: var(--farbe-text-leise);
+}
+
+.menue-eintrag .menue-eintrag__haken {
+  margin-left: auto;
+  color: var(--farbe-marke-text);
+}
+
+.menue-eintrag--gefahr,
+.menue-eintrag--gefahr .lucide {
+  color: var(--farbe-fehler);
+}
+
+/* Backend-Status (nur mit ?praesentation=1) */
+.status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin: 0 0.25rem 0.5rem;
+  padding: 0.4rem 0.6rem;
+  font-size: 0.75rem;
+  line-height: 1.35;
+  border-radius: 8px;
+  border: 1px solid var(--farbe-rand);
+  background: var(--farbe-flaeche);
+}
+
+.status__text {
+  margin: 0;
+}
+
+.status button {
+  flex: none;
+  padding: 0.2rem 0.45rem;
+  font-size: 0.72rem;
+  background: var(--farbe-flaeche);
+  border: 1px solid var(--farbe-rand-stark);
+  border-radius: 6px;
+}
+
+.status--ok {
+  border-color: var(--farbe-ok);
+  background: var(--farbe-ok-grund);
+}
+
+.status--warnung {
+  border-color: var(--farbe-warn);
+  background: var(--farbe-warn-grund);
+}
+
+.status--fehler {
+  border-color: var(--farbe-fehler);
+  background: var(--farbe-fehler-grund);
+}
+
+/* ---------- Kopfleiste über dem Chat ---------- */
+.kopfleiste {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  height: 3.25rem;
+  padding: 0 0.75rem;
+}
+
+.kopfleiste__links {
+  display: flex;
+  align-items: center;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+/* Diese zwei Knöpfe braucht man nur, wenn die Seitenleiste zu ist (breit) oder immer (schmal) */
+.kopfleiste__leiste,
+.kopfleiste__neu {
+  display: none;
+}
+
+.app--eingeklappt .kopfleiste__leiste,
+.app--eingeklappt .kopfleiste__neu {
+  display: inline-grid;
+}
+
+.kopfleiste__titel {
+  margin: 0 0 0 0.4rem;
+  overflow: hidden;
+  font-size: 1rem;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--farbe-text);
+}
+
+
+/* ---------- Leerer Chat ---------- */
+.willkommen {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  overflow-y: auto;
+  padding: 1.5rem 1.25rem 2.5rem;
+}
+
+.willkommen__inhalt {
+  width: 100%;
+  max-width: var(--spalte);
+  text-align: center;
+}
+
+.willkommen__titel {
+  margin: 1rem 0 0.2rem;
+  font-family: var(--schrift-titel);
+  font-size: clamp(1.6rem, 4vw, 2.1rem);
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--farbe-navy);
+}
+
+.willkommen__frage {
+  margin: 0 0 1.75rem;
+  font-size: 1.1rem;
+  color: var(--farbe-text-leise);
+}
+
+.vorschlaege {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  margin: 1.25rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.vorschlag {
+  padding: 0.5rem 0.9rem;
+  font-size: 0.9rem;
+  color: var(--farbe-text-leise);
+  background: var(--farbe-flaeche);
+  border: 1px solid var(--farbe-rand);
+  border-radius: 999px;
+}
+
+.vorschlag:hover:not(:disabled) {
+  color: var(--farbe-marke-text);
+  border-color: var(--farbe-marke);
+  background: var(--farbe-marke-hell);
+}
+
+.vorschlag:disabled {
+  opacity: 0.55;
+}
+
+
+/* ---------- Verlauf ---------- */
+.verlauf {
+  flex: 1;
+  overflow-y: auto;
+}
+
+.verlauf__spalte {
+  display: flex;
+  flex-direction: column;
+  gap: 1.75rem;
+  max-width: var(--spalte);
+  margin: 0 auto;
+  padding: 1.5rem 1.25rem 2rem;
+}
+
+.nachricht--nutzer {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.blase {
+  max-width: 85%;
+  margin: 0;
+  padding: 0.65rem 1rem;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--farbe-blase);
+  border-radius: 18px 18px 4px 18px;
+}
+
+.denkt {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  margin: 0;
+  font-size: 0.95rem;
+  color: var(--farbe-text-leise);
+}
+
+.denkt__punkte {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.denkt__punkte i {
+  width: 7px;
+  height: 7px;
+  background: var(--farbe-marke);
+  border-radius: 50%;
+  animation: puls 1.2s infinite ease-in-out;
+}
+
+.denkt__punkte i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.denkt__punkte i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+@keyframes puls {
+  0%,
+  80%,
+  100% {
+    opacity: 0.25;
+    transform: scale(0.8);
+  }
+  40% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.meldung {
+  display: flex;
+  gap: 0.6rem;
+  padding: 0.75rem 0.9rem;
+  font-size: 0.95rem;
+  border-radius: var(--radius);
+}
+
+.meldung p {
+  margin: 0 0 0.3rem;
+}
+
+.meldung--fehler {
+  background: var(--farbe-fehler-grund);
+}
+
+.meldung--neutral {
+  color: var(--farbe-text-leise);
+  background: var(--farbe-seite);
+}
+
+.meldung__icon {
+  margin-top: 0.15rem;
+  color: var(--farbe-fehler);
+}
+
+.meldung__knoepfe {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+/* ---------- Antwort ---------- */
+.antwort__status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0 0 0.6rem;
+}
+
+.abzeichen {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.15rem 0.6rem;
+  font-size: 0.78rem;
+  font-weight: 500;
+  border-radius: 999px;
+}
+
+.abzeichen .lucide {
+  width: 0.9rem;
+  height: 0.9rem;
+}
+
+
+.abzeichen--offen {
+  color: var(--farbe-warn);
+  background: var(--farbe-warn-grund);
+}
+
+.abzeichen--demo {
+  color: var(--farbe-text-leise);
+  background: var(--farbe-seite-aktiv);
+}
+
+
+/* Geprüfte Originalzitate unter einer Erklärung: eigener, ruhiger Bereich */
+.belege {
+  margin: 1rem 0 0;
+  padding: 0.75rem 1rem;
+  font-size: 0.94rem;
+  color: var(--farbe-text-leise);
+  background: var(--farbe-seite);
+  border-left: 3px solid var(--farbe-marke);
+  border-radius: 0 var(--radius) var(--radius) 0;
+}
+
+.belege .md {
+  font-size: inherit;
+  line-height: 1.6;
+}
+
+/* Schreibmarke am Ende des Textes, solange die Antwort hereinströmt */
+.md--streamt > :last-child::after {
+  content: '';
+  display: inline-block;
+  width: 0.5em;
+  height: 1em;
+  margin-left: 0.15em;
+  vertical-align: -0.15em;
+  background: var(--farbe-marke);
+  border-radius: 2px;
+  animation: blinken 1s steps(2, start) infinite;
+}
+
+@keyframes blinken {
+  to {
+    visibility: hidden;
+  }
+}
+
+.aktionen {
+  display: flex;
+  gap: 0.15rem;
+  margin: 0.35rem 0 0 -0.45rem;
+}
+
+/* Markdown-Inhalt */
+.md {
+  font-size: 1rem;
+  line-height: 1.7;
+  overflow-wrap: break-word;
+}
+
+.md > :first-child {
+  margin-top: 0;
+}
+
+.md > :last-child {
+  margin-bottom: 0;
+}
+
+.md p,
+.md ul,
+.md ol,
+.md blockquote,
+.md pre {
+  margin: 0 0 0.85em;
+}
+
+.md h1,
+.md h2,
+.md h3,
+.md h4 {
+  margin: 1.3em 0 0.5em;
+  font-family: var(--schrift-titel);
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--farbe-navy);
+}
+
+.md h1 {
+  font-size: 1.35rem;
+}
+
+.md h2 {
+  font-size: 1.2rem;
+}
+
+.md h3 {
+  font-size: 1.08rem;
+}
+
+.md h4 {
+  font-size: 1rem;
+}
+
+.md ul,
+.md ol {
+  padding-left: 1.5em;
+}
+
+.md li {
+  margin: 0.25em 0;
+}
+
+.md li::marker {
+  color: var(--farbe-marke-text);
+}
+
+.md blockquote {
+  padding: 0.1em 0 0.1em 1em;
+  color: var(--farbe-text-leise);
+  border-left: 3px solid var(--farbe-marke);
+}
+
+.md code {
+  padding: 0.1em 0.35em;
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  font-size: 0.88em;
+  background: var(--farbe-seite);
+  border-radius: 4px;
+}
+
+.md pre {
+  padding: 0.85em 1em;
+  overflow-x: auto;
+  background: var(--farbe-seite);
+  border-radius: var(--radius);
+}
+
+.md pre code {
+  padding: 0;
+  background: none;
+}
+
+.md a {
+  color: var(--farbe-marke-text);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.md hr {
+  margin: 1.25em 0;
+  border: 0;
+  border-top: 1px solid var(--farbe-rand);
+}
+
+.md__tabelle {
+  margin: 0 0 0.85em;
+  overflow-x: auto;
+  border: 1px solid var(--farbe-rand);
+  border-radius: var(--radius);
+}
+
+.md table {
+  width: 100%;
+  font-size: 0.94rem;
+  border-collapse: collapse;
+}
+
+.md th,
+.md td {
+  padding: 0.5em 0.75em;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--farbe-rand);
+}
+
+.md th {
+  font-weight: 500;
+  background: var(--farbe-seite);
+}
+
+.md tr:last-child td {
+  border-bottom: 0;
+}
+
+/* Quellenverweis im Text und Nummer auf der Quellenkarte */
+.verweis,
+.quelle__nummer {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.3rem;
+  height: 1.3rem;
+  padding: 0 0.35rem;
+  font-size: 0.72rem;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--farbe-marke-text);
+  background: var(--farbe-marke-hell);
+  border: 0;
+  border-radius: 999px;
+}
+
+.verweis {
+  margin: 0 0.15rem;
+  vertical-align: 0.12em;
+}
+
+.verweis:hover {
+  color: #fff;
+  background: var(--farbe-marke-text);
+}
+
+/* Quellen unter der Antwort */
+.quellen {
+  margin: 0.85rem 0 0;
+}
+
+.quellen__schalter {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.55rem 0.75rem;
+  font-size: 0.88rem;
+  text-align: left;
+  color: var(--farbe-text-leise);
+  background: var(--farbe-flaeche);
+  border: 1px solid var(--farbe-rand);
+  border-radius: var(--radius);
+}
+
+.quellen__schalter:hover {
+  background: var(--farbe-seite);
+  border-color: var(--farbe-rand-stark);
+}
+
+.quellen__schalter .lucide {
+  width: 1rem;
+  height: 1rem;
+  color: var(--farbe-marke-text);
+}
+
+.quellen__anzahl {
+  flex: none;
+  font-weight: 500;
+  color: var(--farbe-text);
+}
+
+.quellen__vorschau {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.quellen__schalter .quellen__pfeil {
+  color: var(--farbe-text-blass);
+  transition: transform 0.15s;
+}
+
+.quellen__pfeil--offen {
+  transform: rotate(180deg);
+}
+
+.quellen__liste {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.quelle {
+  padding: 0.75rem 0.9rem;
+  background: var(--farbe-flaeche);
+  border: 1px solid var(--farbe-rand);
+  border-radius: var(--radius);
+  scroll-margin: 1rem;
+  transition:
+    border-color 0.3s,
+    box-shadow 0.3s;
+}
+
+.quelle--hervorgehoben {
+  border-color: var(--farbe-marke);
+  box-shadow: 0 0 0 3px var(--farbe-marke-hell);
+}
+
+.quelle__kopf {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  margin: 0 0 0.35rem;
+  font-weight: 500;
+}
+
+.quelle__titel {
+  color: var(--farbe-navy);
+}
+
+.quelle__auszug {
+  margin: 0 0 0.4rem;
+  font-size: 0.92rem;
+  line-height: 1.6;
+}
+
+.quelle__mehr {
+  margin: 0.15rem 0 0 -0.5rem;
+}
+
+.quelle__zitat {
+  margin: 0.35rem 0 0;
+  font-size: 0.8rem;
+  color: var(--farbe-text-blass);
+}
+
+.quelle__fehler {
+  margin: 0.35rem 0 0;
+  font-size: 0.88rem;
+  color: var(--farbe-fehler);
+}
+
+.fundstellen {
+  margin-top: 0.5rem;
+}
+
+.fundstellen__hinweis {
+  margin: 0 0 0.5rem;
+  font-size: 0.88rem;
+  color: var(--farbe-text-leise);
+}
+
+/* ---------- Eingabefeld ---------- */
+.unten {
+  flex: none;
+  padding: 0.25rem 1.25rem 1.25rem;
+}
+
+.unten .eingabe {
+  max-width: var(--spalte);
+  margin: 0 auto;
+}
+
+.eingabe {
+  width: 100%;
+  text-align: left;
+}
+
+.eingabe__feld {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5rem;
+  padding: 0.5rem 0.5rem 0.5rem 1.1rem;
+  background: var(--farbe-flaeche);
+  border: 1px solid var(--farbe-rand-stark);
+  border-radius: 24px;
+  box-shadow: var(--schatten-weich);
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+
+/* Das Feld selbst zeigt keinen Rahmen; der Fokus ist am ganzen Eingabebereich sichtbar */
+.eingabe__feld:focus-within {
+  border-color: var(--farbe-marke);
+  box-shadow: 0 0 0 3px var(--farbe-marke-hell);
+}
+
+.eingabe textarea {
+  flex: 1;
+  min-height: 1.5em;
+  max-height: 200px;
+  padding: 0.45rem 0;
+  font-size: 1rem;
+  line-height: 1.5;
+  background: transparent;
+  border: 0;
+  resize: none;
+}
+
+.eingabe textarea:focus-visible {
+  outline: none;
+}
+
+.eingabe textarea::placeholder {
+  color: var(--farbe-text-blass);
+}
+
+.eingabe__leiste {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.eingabe__zaehler {
+  font-size: 0.75rem;
+  color: var(--farbe-text-blass);
+}
+
+.senden {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  color: #fff;
+  background: var(--farbe-marke-text);
+  border: 0;
+  border-radius: 50%;
+}
+
+.senden:hover:not(:disabled) {
+  background: var(--farbe-marke-dunkel);
+}
+
+.senden--stopp {
+  color: #fff;
+  background: var(--farbe-text);
+}
+
+.senden--stopp:hover:not(:disabled) {
+  background: var(--farbe-navy);
+}
+
+.senden--stopp .lucide {
+  width: 0.85rem;
+  height: 0.85rem;
+  fill: currentColor;
+}
+
+.senden:disabled {
+  color: var(--farbe-text-blass);
+  background: var(--farbe-seite-aktiv);
+}
+
+.eingabe__fehler {
+  margin: 0 0 0.5rem 0.5rem;
+  font-size: 0.88rem;
+  color: var(--farbe-fehler);
+}
+
+
+/* ---------- Anmeldung ---------- */
+.login {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 100%;
+  padding: 2rem 1rem;
+  background: var(--farbe-seite);
+  border-top: 4px solid var(--farbe-marke);
+}
+
+.login__karte {
+  width: 100%;
+  max-width: 27rem;
+  padding: 2rem 1.75rem 1.5rem;
+  background: var(--farbe-flaeche);
+  border: 1px solid var(--farbe-rand);
+  border-radius: 15px;
+  box-shadow: 0 10px 30px rgba(0, 30, 80, 0.06);
+}
+
+.login__marke {
+  margin-bottom: 1.75rem;
+}
+
+.login__titel {
+  margin: 0 0 0.35rem;
+  font-family: var(--schrift-titel);
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--farbe-navy);
+}
+
+.login__text {
+  margin: 0 0 1.25rem;
+  font-size: 0.95rem;
+  color: var(--farbe-text-leise);
+}
+
+.login__formular {
+  display: grid;
+  gap: 0.3rem;
+}
+
+.login__formular label {
+  margin-top: 0.45rem;
+  font-size: 0.88rem;
+  font-weight: 500;
+}
+
+.login__formular input {
+  padding: 0.65rem 0.8rem;
+  background: var(--farbe-flaeche);
+  border: 1px solid var(--farbe-rand-stark);
+  border-radius: var(--radius);
+}
+
+.login__formular input:focus-visible {
+  border-color: var(--farbe-marke);
+}
+
+.login__formular input[aria-invalid='true'] {
+  border-color: var(--farbe-fehler);
+}
+
+.login__formular .knopf {
+  margin-top: 1rem;
+  padding: 0.7rem 1rem;
+}
+
+.login__optional {
+  font-weight: 400;
+  color: var(--farbe-text-blass);
+}
+
+.login__fehler {
+  margin: 0.25rem 0 0;
+  font-size: 0.85rem;
+  color: var(--farbe-fehler);
+}
+
+
+.login__trenner {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 1.5rem 0 0.9rem;
+  font-size: 0.8rem;
+  color: var(--farbe-text-blass);
+}
+
+.login__trenner::before,
+.login__trenner::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--farbe-rand);
+}
+
+.personen {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.person {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.55rem 0.75rem;
+  text-align: left;
+  background: var(--farbe-flaeche);
+  border: 1px solid var(--farbe-rand);
+  border-radius: var(--radius);
+}
+
+.person:hover {
+  background: var(--farbe-seite);
+  border-color: var(--farbe-marke);
+}
+
+.person__avatar {
+  width: 2.25rem;
+  font-size: 1.5rem;
+  text-align: center;
+}
+
+.person__text {
+  display: grid;
+  flex: 1;
+  line-height: 1.35;
+}
+
+.person__text strong {
+  font-weight: 500;
+}
+
+.person__kurz {
+  font-size: 0.82rem;
+  color: var(--farbe-text-blass);
+}
+
+.person__pfeil {
+  color: var(--farbe-text-blass);
+}
+
+.login__gast {
+  display: flex;
+  margin: 1rem auto 0;
+}
+
+
+/* ---------- Schmale Bildschirme: Seitenleiste als Schublade ---------- */
+@media (max-width: 767px) {
+  .app,
+  .app--eingeklappt {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .seitenleiste,
+  .app--eingeklappt .seitenleiste {
+    display: flex;
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 30;
+    width: min(85vw, 18.5rem);
+    visibility: hidden;
+    transform: translateX(-100%);
+    transition:
+      transform 0.2s ease,
+      visibility 0s linear 0.2s;
+    box-shadow: var(--schatten-menue);
+  }
+
+  .app--schublade .seitenleiste {
+    visibility: visible;
+    transform: none;
+    transition: transform 0.2s ease;
+  }
+
+  .schleier {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    background: rgba(0, 30, 80, 0.35);
+  }
+
+  .kopfleiste__leiste,
+  .kopfleiste__neu {
+    display: inline-grid;
+  }
+
+  .verlauf__spalte {
+    padding: 1rem 1rem 1.5rem;
+  }
+
+  .unten {
+    padding: 0.25rem 0.75rem 0.75rem;
+  }
+
+  .blase {
+    max-width: 92%;
+  }
+
+  .chat__aktionen {
+    display: none;
+  }
+
+  .chat--aktiv .chat__aktionen {
+    display: flex;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Drucken: nur der Verlauf, ohne Seitenleiste und Eingabe */
+@media print {
+  .seitenleiste,
+  .kopfleiste,
+  .unten,
+  .aktionen,
+  .skip {
+    display: none !important;
+  }
+
+  .app,
+  .haupt {
+    display: block;
+    height: auto;
+  }
+
+  .verlauf {
+    overflow: visible;
+  }
+}
