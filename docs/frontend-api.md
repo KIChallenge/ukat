@@ -106,7 +106,7 @@ Only synthetic or supplied anonymized challenge examples may be used here.
 to `de`; allowed codes: `de`, `en`, `uk`, `tr`, `bs`, `hr`, `sr`.
 `leichte_sprache` is a strict boolean, default false. Unknown fields/codes are 422.
 These additions passed an actual Azure run in the internal server preview;
-public availability still depends on the release described below.
+they are also included in the verified public backend release described below.
 The backend calls public Knowledge tools and Azure; the browser never
 needs an Azure key. Questions are transmitted to Azure when evidence exists;
 the anonymous statistics log does not anonymize that transmission.
@@ -184,6 +184,9 @@ successful `search_knowledge` calls. Technical failures do not count as gaps.
 Azure's internal search counts once; evaluations do not record queries.
 Recent calls: at most 50, newest first. Empty data: zero counters/empty lists.
 Render UTC timestamps in local time. Statistics do not collect private content.
+Current counters include controlled preview, smoke and evaluation calls;
+they are not counts of real end users. The 14-case retrieval evaluation was
+run through the public tool endpoint and therefore adds 14 normal test entries.
 `ki_nutzung` adds aggregate technical counters (`antworten`, `modell_aufrufe`,
 `erfasste_aufrufe`, the token counters above, `kosten_usd: null`, `hinweis`).
 Unknown token measurements keep the respective aggregate null. The answer log
@@ -247,19 +250,26 @@ GET  https://svagent.markusstoeger.com/health
 MCP  https://svagent.markusstoeger.com/mcp
 ```
 
-**Deployment status, last checked 5 November:** the live backend still
-reports version `0.1.0` and 61 legacy PDF pages. The new tool inventory and
-statistics endpoints return 404. Full source download and indexing completed:
+**Deployment status, verified 5 November:** the public backend now reports
+version `0.2.0`, runtime and knowledge ready, release `1d51175`. Public REST
+search, source reader, forms, benefits, statistics, actual Azure answer and
+MCP inventory/call were verified; private prefill without authentication is 401.
+Full source download and indexing completed:
 14,261 files, 27,584 passages, 14,899 dense vectors. The internal loopback
-preview (not public) is healthy and passed real REST/MCP/Azure smoke tests.
-The public switch waits for the frontend citation/read adapter; the old source
-renderer is incompatible with new answer sources.
+preview was stopped before public activation so only one process opens Qdrant.
+The public dashboard displayed a real source-grounded answer with a §4 BPGG
+source card. Public search returned five real passages; “Read more” for the
+benefit catalogue worked publicly, and the law reader worked in the preview.
 Do not interpret the paths above as confirmation that they are live.
 
 Frontend currently served: private `Samuelk0nrad/sv-ki-challenge`, branch
-`frontend/start`, explicitly built revision `4f42715`. Frontend publication
+`frontend/start`, built revision `af8864b` (adapter from `b307bf8` plus the
+degraded-status display correction). Frontend publication
 is separate from the backend deployment; pushes are not yet an automatic
 frontend release. The backend branch is `codex/backend-ausbau`.
+The server is pinned to the tested backend commit rather than automatically
+following every branch push. UI does not yet expose language selection,
+explanation, token counters or agent trace; API consumers can use these now.
 
 Language, usage and bounded public-tool loop passed actual Azure preview
 verification and independent review: search_knowledge followed by

@@ -1,19 +1,37 @@
 # ChatGPT-Verbindung: geprüfter Stand
 
-Stand: 5. November 2026, 17:48 Uhr (Wien). Diese Momentaufnahme unterscheidet
-den öffentlichen Dienst von der internen Backend-Vorschau. Keine Schlüssel
+Stand: 5. November 2026, 18:07 Uhr (Wien). Der öffentliche Dienst läuft jetzt
+auf Backend 0.2.0 (Revision `1d51175`) mit Frontend `af8864b`. Keine Schlüssel
 oder privaten Dokumente sind für diese Prüfung verwendet worden.
 
 ## Bereits tatsächlich nutzbar
 
-Das Plugin **SV-Agent** stellt in der aktiven Codex-Sitzung das Werkzeug
-`leistungen_suchen` bereit. Ein echter Aufruf über dieses verbundene Plugin
-mit `query: "Rehabilitation"`, `limit: 2` hat zwei Originalstellen aus dem
-ÖGK-Serviceratgeber, Seiten 31 und 47, geliefert (`isError: false`).
+Das Plugin **SV-Agent** war bereits installiert und mit der richtigen
+MCP-Adresse ohne Authentifizierung verbunden. Vor dem Wechsel lieferte ein
+echter Plugin-Aufruf von `leistungen_suchen` zwei ÖGK-Rehabilitationstreffer
+auf Seiten 31 und 47.
 
-Das belegt einen funktionierenden Connector in dieser Sitzung. Es belegt
-keine separate Neuinstallation oder einen vollständigen Nutzerablauf in
-einem unabhängigen ChatGPT-Webchat.
+Nach dem öffentlichen Wechsel wurde auf der bestehenden ChatGPT-Verbindung
+**Tools aktualisieren** ausgeführt. Die App-Detailansicht zeigt jetzt alle
+14 englischen Vertragsnamen, darunter `search_knowledge` und
+`read_law_section` (12 als Read, 2 als Write gekennzeichnet). Keine
+Neuinstallation und keine Änderung von Authentifizierung oder Berechtigungen.
+Ein unabhängiger ChatGPT-Webchat im **Chat-Modus** mit `@SV-Agent` wurde
+anschließend vollständig geprüft. `search_knowledge` wurde mit
+`query: "Pflegegeld Voraussetzungen"`, `limit: 2` verwendet. Die fertige
+Antwort nennt die beiden gelieferten Quellen **SV-Lotse Leistungskatalog:
+Pflegegeld** und **§ 4 BPGG**, einschließlich der zugehörigen `read`-Verweise.
+Unter dem Dauerbutton ist die Werkzeugaktivität „Recherchierte
+Voraussetzungen für Pflegegeld“ sichtbar. Der Chat meldet alle sechs
+Quellentypen durchsucht, `degraded: false`, `partial: false`,
+`truncated: false` und benennt ausdrücklich die unvollständigen Textauszüge.
+Die gesamte ChatGPT-Antwort dauerte in diesem Pro-Test 1 Minute 10 Sekunden;
+das ist kein gemessener reiner MCP-Serverdurchsatz.
+
+[Belegchat im angemeldeten Nutzerkonto](https://chatgpt.com/c/6aecb6ff-6160-8328-8cda-144dcef79931).
+Der Chat wurde nicht öffentlich geteilt. Keine privaten Werkzeuge wurden
+aufgerufen. Damit ist neben dem direkten MCP-Smoke auch der unabhängige
+ChatGPT-Webablauf mit dem neuen englischen Suchwerkzeug belegt.
 
 | Prüfung am öffentlichen Dienst | Ergebnis |
 | --- | --- |
@@ -21,27 +39,21 @@ einem unabhängigen ChatGPT-Webchat.
 | HTTPS | Vertrauenskette und Hostname geprüft; TLS 1.3; Zertifikat bis 3. Februar 2027 |
 | MCP `initialize` | HTTP 200, ausgehandeltes Protokoll `2025-03-26` |
 | Transport | Streamable HTTP; JSON-Antworten, keine Sitzungs-ID erforderlich |
-| MCP `tools/list` | Ein Werkzeug: `leistungen_suchen` |
-| MCP `tools/call` | HTTP 200; echte Suchtreffer mit Dateiname und Seite |
-| Öffentliche Health-Abfrage | Version `0.1.0`, 61 importierte PDF-Seiten |
-| Neue REST-Inventarliste | `/api/v1/tools` derzeit HTTP 404 |
+| MCP `tools/list` | 14 englische Werkzeuge; auch in ChatGPT nach Refresh sichtbar |
+| MCP `tools/call` | Öffentliche neue Tools im Live-Smoke erfolgreich; privates `prefill_form` ohne Authentifizierung 401 |
+| Öffentliche Health-Abfrage | Version `0.2.0`, Laufzeit und Knowledge bereit |
+| Neue REST-Inventarliste | `/api/v1/tools` öffentlich verfügbar |
 
-## Neue Version noch nicht öffentlich
+## Öffentlicher Wechsel abgeschlossen
 
-Die interne Vorschau meldet Version `0.2.0`, `runtime_ready: true`,
-`knowledge_ready: true` und alle 14 englischen Vertragsnamen. Der konfigurierte
-Hostschutz erlaubt die öffentliche Domain einschließlich Port 443 sowie
-lokale Prüfungen. Die Vorschau auf Port 18791 ist kein öffentlicher
-ChatGPT-Verbindungsendpunkt.
+Yehors Adapter zeigt die neue API-Form `citation` und `read` an. Backend,
+REST, MCP und Azure wurden auf der öffentlichen Domain geprüft. Die
+MCP-Adresse hat sich nicht geändert. Die interne Vorschau auf Port 18791
+ist kein ChatGPT-Verbindungsendpunkt.
 
-Der öffentliche Wechsel wartet auf Yehors Frontend-Adapter: Die bisherige
-Oberfläche erwartet `source.filename/page`; die neue API verwendet
-`citation` und `read`. Die MCP-Adresse bleibt beim Wechsel gleich.
-
-Nach dem Backend-Wechsel muss die bestehende Plugin-Verbindung ihre Tools
-und Metadaten neu einlesen. Erst danach lässt sich in einem neuen Chat
-`search_knowledge` statt `leistungen_suchen` prüfen. Eine erneute Installation
-ist bei funktionierender bestehender Verbindung nicht der erste Schritt.
+Bestehende Sitzungen können die alte Werkzeugliste zwischengespeichert
+haben. Nach dem bestätigten Refresh einen neuen Chat mit `@SV-Agent`
+verwenden. Nicht erneut das alte deutsche Werkzeug aufrufen.
 
 ## Installation beziehungsweise Aktualisierung
 
@@ -58,7 +70,7 @@ Tools/Verbindung aktualisieren. OpenAI beschreibt diesen Refresh ausdrücklich
 für Änderungen an Tools und Metadaten in der
 [MCP-Schnellstart-Anleitung](https://developers.openai.com/plugins/build/app-quickstart).
 
-Prüfauftrag für den neuen Webchat nach dem Wechsel:
+Prüfauftrag für einen neuen Webchat:
 
 > Verwende ausschließlich SV-Agent. Rufe search_knowledge zur Frage
 > „Welche Voraussetzungen nennt die Quelle für Pflegegeld?“ auf. Nenne die
@@ -68,8 +80,8 @@ Prüfauftrag für den neuen Webchat nach dem Wechsel:
 
 Abnahme: Toolname und Werkzeugausführung im Chat sichtbar, Treffer mit
 `citation`/`read`, Quellenbezug in der Antwort; kein Rückgriff auf erfundene
-Quellen. Der aktuelle alte Stand lässt sich entsprechend mit
-`leistungen_suchen` und „Rehabilitation“ prüfen.
+Quellen. Alte Sitzungen mit dem zwischengespeicherten deutschen Toolnamen
+sind dafür kein ausreichender Nachweis.
 
 ## Öffentliche und private Werkzeuge
 
@@ -94,12 +106,10 @@ seine Fertigstellung ist keine Voraussetzung für einen MCP-Suchaufruf.
 
 ## Noch offen
 
-- Gemeinsamer öffentlicher Wechsel auf die neue Backend-/Frontend-Version.
-- Refresh der bestehenden SV-Agent-Verbindung auf die englischen Tools.
-- Vollständiger Test im unabhängigen ChatGPT-Webchat; bisher in dieser
-  Prüfung keine Kontoeinstellung verändert und keine Neuinstallation vorgenommen.
 - Für private ChatGPT-Werkzeuge: gesonderter authentifizierter Nutzerablauf
   samt Berechtigungs- und Löschprüfung. Öffentliche Suche funktioniert ohne ihn.
 
-Diese Prüfung hat weder Serverkonfiguration noch Dienste, Plugin-Berechtigungen
-oder Kontoeinstellungen verändert und nichts gepusht.
+Diese Prüfung hat nur die Tool-Metadaten der bestehenden öffentlichen
+Plugin-Verbindung aktualisiert. Serverkonfiguration, Dienste,
+Plugin-Berechtigungen und Authentifizierung wurden nicht verändert. Nichts
+gepusht.

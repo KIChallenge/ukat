@@ -12,10 +12,10 @@ Kundenprojekte. Keine globalen Upgrades, fremden Dienste oder Container.
   ausschließlich auf dem Server. Samuel hat den öffentlichen Schlüssel im
   privaten Repo freigeschaltet. Kein Root-Zugangsschlüssel in GitHub Secrets.
 - Push-URL des Servers: `DISABLED-SERVER-PUSH`.
-- `/etc/svagent/branch` ist vorübergehend auf den **bisherigen geprüften
-  Commit `76d920f6d26103c3c771c615e0cc1211eb3f778b`** festgelegt.
-  Der laufende Stand hat `/health` mit 61 PDF-Seiten erfolgreich beantwortet.
-  Das ist noch nicht das neue Knowledge-Backend.
+- `/etc/svagent/branch` ist auf den **geprüften Commit
+  `1d5117547032c7279463a20873ec6f04d4823e7e`** festgelegt.
+  Öffentliches Backend 0.2.0, Runtime und Knowledge bereit. Keine beliebigen
+  Branch-Pushs automatisch live. Legacy-Commit `76d920f` bleibt als Rückweg.
 - `svagent.service` und `svagent-update.timer` sind aktiv. Der Timer folgt
   aktuell der festgelegten Revision, keinen neuen Feature-Commits.
 - Rückweg-Sicherung für diese Remote-Umstellung:
@@ -81,11 +81,11 @@ Dokumentuploads wurde nur für `/api/v1/documents` eine Grenze von 16 MiB gesetz
 Vor der Jury kann Markus die Automatik einfrieren lassen. Das Abschalten
 und Löschen nach der Challenge ist ein separater späterer Auftrag.
 
-## Prüfstand vor öffentlichem Wechsel
+## Abgenommener öffentlicher Wechsel
 
 Download und vollständige Indexierung sind beendet: 14.261 Dateien,
 27.584 Abschnitte, 14.899 dichte Vektoren, Build `ed60482da47112c4`.
-Interne Vorschau als separater svagent-Dienst auf **18791**. Port 8791 ist
+Die interne Vorschau auf **18791** wurde vor dem Wechsel gestoppt. Port 8791 ist
 von einem anderen Dienst belegt und gehört nicht zu diesem Auftrag.
 Vor öffentlicher Aktivierung oder CLI-Auswertung die Vorschau stoppen,
 damit nur ein Prozess den eingebetteten Qdrant-Index geöffnet hält.
@@ -95,5 +95,10 @@ venv und `prototype.env`. Der Legacy-Release-Verweis ermöglicht den Rückweg.
 Frontend bleibt ein separat gebautes Artefakt; Backend-Updater ersetzt es
 nicht. Erst den kompatiblen Adapter veröffentlichen, dann Backend wechseln;
 der Adapter kann bis dahin per 404 auf die bisherige PDF-Suche zurückfallen.
-Nach Wechsel beide tatsächlichen Revisionen, öffentlichen Nutzerablauf und
-MCP neu prüfen; Tools im ChatGPT-Plugin refreshen. Kein globaler Serverneustart.
+Wechsel durchgeführt: Backend `1d51175`, Frontend `af8864b` mit kompatiblem Adapter.
+Öffentlich Health, REST/MCP und echte Azure-Antwort geprüft, privater Aufruf
+ohne Token 401. Öffentliche Frage mit §4-BPGG-Quellenkarte im Browser bestätigt.
+Release-/Environment-/Branch-Sicherung:
+`/etc/svagent/backups/20261105T165946Z-agent-release`; alter Code-Verweis
+zusätzlich in `current.link`. Vor Rücksetzen der Konfiguration diese prüfen,
+keine Geheimnisse ausgeben. Kein globaler Serverneustart.

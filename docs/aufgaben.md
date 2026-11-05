@@ -36,12 +36,12 @@ Ergebnisse ausgeben.
 | 1 | Basis PR #1 | Team | Im bisherigen öffentlichen Repository bereits gemergt. Weitere Integration nur privat |
 | 2 | Knowledge-Bibliothek und englische Tools | Codex + Samuel | Adapter, Vertragsprüfung und Registrierung aller 14 Namen umgesetzt; echter SQLite-/Qdrant-Test erfolgreich. Samuels Profile-/Dokument-Branch integriert; Paket enthält Funktionen für alle 14 Namen |
 | 3 | Anonymes Protokoll und Statistik | Codex | Nur Toolname, festes Thema, Trefferzahl, UTC-Zeit. Keine Originalfragen, Formularargumente/-werte, Konten oder Tokens. Fehler werden nicht als Wissenslücken gezählt |
-| 4 | Retrieval-Auswertung | Codex + Samuel | Runner gegen `search_knowledge`, YAML mit erwarteten Zitaten und optionalem Textbeleg. Leerer/fehlender Index ist ein Fehler. Starterfragen noch fachlich von Samuel zu bestätigen; keine echte Trefferquote behauptet |
-| 5 | Azure `/api/v1/frage` | Codex | Vollbestand in interner Vorschau echt geprüft; zusätzliche getrennte KI-Erklärung und öffentlicher Tool-Loop ebenfalls echt erfolgreich. Öffentlicher Wechsel in Abnahme |
+| 4 | Retrieval-Auswertung | Codex + Samuel | Samuels Export mit 14 Suchfragen gegen öffentliche REST-Suche bei Top6 ausgeführt: 14/14 mit erwarteter Quelle, beide Textbelege korrekt; kein technischer Fehler. Kein Nachweis der gesamten 53 Szenarien oder medizinischer Sicherheit |
+| 5 | Azure `/api/v1/frage` | Codex | Öffentlicher Wechsel abgeschlossen, echter Azure-Agent und Browserantwort mit Quellen geprüft. Getrennte englische Erklärung in interner Vorschau echt geprüft |
 | 6 | Embedding-Anbieter | Samuel | Abgestimmt: Voyage voyage-4-large/1024, Stichwort-Rückfall. Azure nur LLM/Dokumentverarbeitung; kein zweiter Embedding-Anbieter |
 | 7 | Formulare anbinden | Codex | Lokal geprüft: private Tool-Aufrufe, Upload, Auswertung, PDF-Download und Sitzungs-Löschung. Kontokontext serverseitig; keine allgemeine Benutzeranmeldung |
-| 8 | Installation / API-Dokumentation | Codex | Lockdatei, Docker, `.env.example`, OpenAPI und Frontend-Vertrag ergänzt; isolierter Release-Updater mit Fehler-/Rollbacktests und Review bereit |
-| 9 | Privates Deployment übernehmen | Codex + Samuel | Privater Read-only Remote, Sicherungen, vollständiger Download und Index abgeschlossen. Neue interne Vorschau grün; öffentliche Abnahme gemeinsam mit Frontend läuft |
+| 8 | Installation / API-Dokumentation | Codex | Lockdatei, Docker, `.env.example`, OpenAPI und Frontend-Vertrag ergänzt; isolierter Release-Updater installiert, Fehler-/Rollbacktests und Review grün |
+| 9 | Privates Deployment übernehmen | Codex + Samuel | Privater Read-only Remote, Sicherungen, Download und Index abgeschlossen. Backend/Frontend gemeinsam veröffentlicht; öffentliche Abnahme erfolgreich |
 
 ## Schnittstellen und Grenzen
 
@@ -75,14 +75,13 @@ benötigen weiterhin eine eigene Abnahme. Produktive private Funktionen bleiben 
 ohne konfigurierten Token gesperrt. Die Löschung wird mit laufenden
 privaten Operationen über denselben Service-Lock serialisiert.
 
-## Frontend live
+## Frontend live – bisheriger und aktueller Stand
 
-Yahirs privater Branch `frontend/start`, Commit `4f42715`, wurde auf dem
+Yahirs privater Branch `frontend/start`, Commit `4f42715`, wurde zunächst auf dem
 Server isoliert gebaut und als Dashboard ausgeliefert. Gastansicht und
 echte Suche nach Rehabilitation (5 Treffer mit PDF-Seite) im Browser
-geprüft. Das Backend bleibt Version 0.1.0 mit 61 PDF-Seiten. Neue
-Tool-/Azure-Quellenformate und Health-Felder müssen von Yahir anhand
-`docs/frontend-api.md` angepasst werden.
+geprüft. Dieser bisherige Stand wurde inzwischen durch den neuen API-Adapter
+und Backend 0.2.0 ersetzt; aktuelle Abnahme unten.
 
 ## Freigegebener Ausbau und parallele Abnahme
 
@@ -102,7 +101,7 @@ hierdurch ersetzt.
 
 Download auf Server vollständig: 14.261 Dateien aus Formularen,
 Leistungskatalogen, EKO und Rechtstexten. Build/Indexierung beendet,
-noch kein Live-Wechsel. Samuels `fix/exact-evidence-checks` ist integriert.
+öffentlicher Wechsel abgeschlossen. Samuels `fix/exact-evidence-checks` ist integriert.
 Private Funktionen bleiben bis zu eigener Abnahme gesperrt.
 
 API-Dokumentation ergänzt: konkrete Modell-/Backend-Endpunkte für Samuel,
@@ -112,11 +111,11 @@ Erweiterungen. Keine Zugangsschlüssel im Dokument.
 ## Deployment-Abnahme in Arbeit
 
 Index vollständig: Build `ed60482da47112c4`, 27.584 Abschnitte, 14.899
-Voyage-Vektoren. Neues Backend auf internem Vorschau-Port 18791; der
-öffentliche Dienst bleibt bis zum geprüften Wechsel unverändert. Der
-Release-Updater wird vor Aktivierung mit Installations-, Health- und
-Signalabbruchfällen geprüft; isolierte venv pro Revision und atomarer
-Code-Verweis statt Änderungen an der laufenden Installation.
+Voyage-Vektoren. Backend 0.2.0 nach Abnahme auf öffentlichem Port 8790 aktiv;
+interne Vorschau 18791 vorher gestoppt (ein Qdrant-Prozess). Release-Updater
+mit Installations-, Health- und Signalabbruchfällen geprüft und installiert;
+isolierte venv pro Revision und atomarer Code-Verweis. Server bleibt auf
+getestetem Commit `1d51175` festgelegt, Timer aktiv; kein beliebiger Push live.
 
 Markus hat parallele Arbeit während des Wartens auf den Frontend-Adapter
 bestätigt. Sprache/leichte Sprache und technische Tokenmessung sind umgesetzt,
@@ -146,3 +145,38 @@ Bestehendes Plugin SV-Agent in aktiver Sitzung tatsächlich aufgerufen:
 Toolname `leistungen_suchen`. Nach gemeinsamem Deploy Toolliste refreshen
 und englische Tools im unabhängigen ChatGPT-Webchat prüfen. Details in
 `docs/chatgpt-connector-readiness.md`.
+
+Öffentliche Abnahme erfolgreich: Health 0.2.0 bereit, REST-Werkzeuge,
+Statistik, echte Azure-Antwort, MCP mit 14 Tools und Suchaufruf; private
+Aufrufe ohne Anmeldung 401. Im öffentlichen Browser echte Frage mit
+belegter Antwort und §4-BPGG-Quellenkarte geprüft. JSON-Protokoll außerhalb
+von Git lokal `.local/live-smoke-20261105.json`. Backend vor Push mit
+145 bestandenen Tests unter Python 3.12 und 3.14 geprüft, jeweils ein
+datenabhängiger Test übersprungen. Plugin-Refresh auf englische Werkzeuge
+erfolgreich; unabhängiger ChatGPT-Webchat erfolgreich: echter
+`search_knowledge`-Aufruf zu Pflegegeld mit zwei Originalquellen und
+Leser-Verweisen. Keine privaten Werkzeuge oder Anmelderechte verwendet.
+Frontend aktuell gebauter Commit `af8864b` (Korrektur des Degraded-Hinweises).
+
+## Auswertung des laufenden Bestands
+
+Samuels neuer Branch `feat/evaluation`, `a5738c3`, enthält 53 Szenarien
+(42 Suche, sechs Leistungsbündel, fünf Dokumentprüfungen). Noch nicht integriert:
+neuer Parserstand und Rankingänderungen brauchen zusammenpassenden neuen Index.
+Der backendkompatible Export `knowledge/eval/testfragen.backend.yaml` wurde
+über den bestehenden Backend-Runner und HTTP-Adapter gegen die öffentliche
+REST-Suche ausgeführt: **14/14 = 100% bei Top6**, beide zusätzlichen Textbelege
+korrekt; alle Antworten HTTP200, vertragsgültig, hybrid/partial=false.
+Keine 53/53 oder medizinische Fangfragen-Abnahme daraus ableiten.
+Artefakte außerhalb von Git `.local/evaluation-live-20261105.{json,yaml,txt}`.
+Der Lauf erzeugte 14 reguläre anonyme Testeinträge; die Statistik enthält
+auch interne Prüfungen und ist keine Anzahl tatsächlicher Endnutzer.
+
+An Samuel weiterzugeben, ohne `knowledge/` eigenmächtig zu ändern:
+`cli.py` behandelt fehlende Dokumente als SKIP ohne `problems`, greift beim
+Formatieren aber auf diesen Schlüssel zu (KeyError). Negative Filterfälle
+in `evaluation.py` können mit leerem/nicht indexiertem Bestand wegen `all([])`
+bestehen. Beide Fälle unabhängig reproduziert; Korrektur vor Verwendung des
+vollständigen neuen Runners erforderlich. Der bestehende Backend-Runner
+prüft den Indexzustand bereits. Bestehenden exakten Belegfix beim späteren
+Dreiwege-Merge erhalten, kein vollständiges Überschreiben von `knowledge/`.
