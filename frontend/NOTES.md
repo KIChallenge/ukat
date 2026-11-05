@@ -8,8 +8,8 @@ repository may become public). Time stamps are Thu 5 Nov 2026, local time.
 | --- | --- |
 | Repos | `origin` = public `KIChallenge/ukat` (FINAL submission only). `private` = closed `Samuelk0nrad/sv-ki-challenge` (daily work, write access confirmed). |
 | Branch `frontend/start` | local `19b2d1b` (4 commits ahead of origin); `private/frontend/start` = `88c4634`; `origin/frontend/start` = `4f42715` (old, step 6). The newest local commit(s) are not pushed until a push is approved. |
-| Live site | `https://svagent.markusstoeger.com/` serves OUR OLD build (step 6: still "Anna", hint "Strg+Enter"). Which repo/branch the server builds from is NOT confirmed (the bundle matches `origin/frontend/start`). Pushing to the tracked branch updates the live site within ~2 min. |
-| Live endpoints today | `/health` (old shape with `indexed_pages`) and `POST /api/v1/leistungen/suche` (old shape, 61 PDF pages). `/api/v1/tools/*`, `/api/v1/frage`, `/api/v1/statistik` return 404 (not deployed yet; Codex deploys and confirms). |
+| Live site | `https://svagent.markusstoeger.com/` serves OUR OLD build `4f42715` (step 6), built from private `Samuelk0nrad/sv-ki-challenge`, branch `frontend/start` (team message, 5 Nov). Pushes are NOT published automatically: Codex deploys the frontend separately, together with the backend switch. |
+| Live endpoints today | `/health` (old shape with `indexed_pages`) and `POST /api/v1/leistungen/suche` (old shape, 61 PDF pages). `/api/v1/tools/*`, `/api/v1/frage`, `/api/v1/statistik` return 404 on the public URL (checked 5 Nov). The team reports a backend preview passing live tests; its address is not known here, and the public switch waits for our adapter push. |
 | Contract | Source of truth is `docs/frontend-api.md` plus `knowledge/contracts/sv-lotse-tools.schema.json` and `.examples.json` on `private/codex/backend-ausbau` (changes often). Always `git fetch private` and read the file; never rely on chat summaries. |
 | Plans | `DEMO-PLAN.md` (internal strategy, written before the contract change; where it mentions `/zustaendigkeit`, `/antrag`, `/quellen` or German tool names, the contract wins). DEMO-PLAN section 4 "rows" are the build order from now on; the step numbers 0-6 below are history. |
 | UI code vs contract | Migrated (row 6c): `src/api/normalisieren.js` turns new AND old answers into one "Fundstelle" shape; components render only that. New paths are tested only with simulated responses until the endpoints are deployed. |
@@ -92,10 +92,10 @@ Private tool calls need a server-side Bearer token: only through a local proxy h
 | later | Insights view (`/statistik`), simple language + EN, read aloud, calendar (.ics + Google link), upload UI, facility cards from real data | below the cut lines of DEMO-PLAN |
 
 ## 7. Open questions / risks
-- Which repo/branch does the server build the frontend from? (asked Markus). Until answered, push only to `private`.
-- New endpoints not deployed (Codex confirms). Organisers: final jury criteria (empty heading in the UC1 document), submission cut-off time, data rights for the sample letter, use of Voyage as external service.
-- Agent loop: nobody owns it yet (Samuel or Markus; 2 h time box; if it fails say so openly).
-- Fixtures for rank 3: Samuel records real JSON in the NEW shape (search, get_benefit x5, extract_document_facts, prefill_form + PDF, list_forms, list_sources, one not_found error).
+- Push only to `private`. After the adapter push Codex tests and deploys frontend + backend together; then re-test row 6c on the real backend.
+- Organisers: final jury criteria (empty heading in the UC1 document), submission cut-off time, data rights for the sample letter, use of Voyage as external service.
+- Agent loop: Codex, after deployment and `sprache`/`leichte_sprache`/token measurement (max six public tool calls, 2 h time box, real execution trace, private tools excluded; if it fails say so openly).
+- Fixtures for rank 3: Samuel records (only fictional or approved anonymised data, label as recorded) real JSON in the NEW shape (search, get_benefit x5, extract_document_facts, prefill_form + PDF, list_forms, list_sources, one not_found error).
 - Final merge into public `KIChallenge/ukat`: owner not decided (needs a clean clone test with the README only).
 
 ## 8. Repositories and submission
