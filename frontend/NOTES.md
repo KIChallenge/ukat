@@ -1,6 +1,6 @@
 # Frontend notes (hand-over file for people and AI sessions)
 
-Read this first when you continue the frontend in a new session. Keep it current. No secrets in this file (the
+Read this first when you continue the frontend in a new session. **Read section 11 (hackathon context and the night handoff) before anything else.** Keep it current. No secrets in this file (the
 repository may become public). Time stamps are Thu 5 Nov 2026, local time.
 
 ## 0. Facts ledger (single source of truth; update when a fact changes)
@@ -136,3 +136,20 @@ Everything else (migration, components, CSS, tests, commits, README, reports): S
 "Read frontend/NOTES.md (section 0 first). Continue with row <X> of section 6. Fetch `private` and read the contract files named in section 0
 before touching api code. Explain new concepts briefly (I am a beginner), verify in the browser and with `npm run build`, commit locally,
 stage only your files, ask before pushing."
+
+## 11. Hackathon context and night handoff (written Thu 5 Nov 2026, 21:40)
+**Who/what:** A 3-person student team (frontend = Yehor; backend = Markus + Codex; knowledge base/tools/chat UI = Samuel) at the KI Challenge 2026 of the Austrian social insurance (Dachverband), Use Case 1 "SV KI-Lotse": a personal assistant that guides people from a life situation to benefits, responsible office, forms, documents and next steps. NO diagnoses, NO medical advice. Yehor is a beginner: explain new concepts briefly, verify each step, ask before pushing. A previous Claude account did all work until now; this file is the only memory you have.
+**Deadlines:** feature freeze Fri 6 Nov 07:00; rehearsal 09:00; expert jury visits Fri 10:00-11:30 (15 min per team); final jury 12:00-12:45; winners 13:15. Final code must be in the public `KIChallenge/ukat` with a README (see section 8).
+**Team decisions (21:30):** the main interface will be Samuel's AI chat (streaming answers with highlighted quotes, session memory; on `private/main`, `frontend/`). Yehor's scripted flows are integrated into it as message types. A vertical route bar on the LEFT with icons; hovering/focusing/tapping an icon opens a small popover with short key information (never hover-only: 50+ users, touch, keyboard, Esc closes, 48 px targets). Later: upload of (synthetic) documents with analysis. Somebody else does the merge into the shared UI, NOT this checkout's owner: so build independent, portable components.
+**Your job tonight (Sonnet, one session at a time, commit per block, push only to `private`):** build standalone components with no dependency on our shell, plus a harness page `/?bausteine=1` that shows each one alone, so the merger can lift them:
+1. `RoutenLeiste` (vertical, icons, popover, simple German, keyboard and touch).
+2. `QuellenSeite`: opens the real source page text (tool `read_source_page`, contract!) with the quoted passage highlighted and the page/§ shown ("Beweis-Ansicht").
+3. `Gedaechtnis`: a visible list of what the Lotse remembers (chips with a delete cross); data from props (Samuel's memory), mock for now. Idea: memory under the user's control.
+4. `Merkblatt`: a beautiful printable one-page summary (checklist, quotes with sources, Erinnerung, QR code to the live URL as an inline SVG, "Entwurf" labels).
+5. `Vorlesen`: read-aloud button (speechSynthesis, German, Einfache Sprache text only, hidden if unsupported).
+6. Slow the letter-to-Antrag fill (see status row "WOW polish"): auto-switch the Akte to the letter/Antrag view when the letter is attached, 350 ms between fields, counter counts up, replay with key P in presenter mode.
+Wow ideas still open (decide with Yehor): live loop "jury asks a trap question -> Lotse says it does not know -> the topic appears in the Dachverband insights (`/api/v1/statistik`) -> that is how the knowledge base improves"; an honesty scoreboard (x of 30 trap questions stopped, y of 30 with the right source, numbers from Person 3's test set, never invented).
+**Rules (do not break):** address users with "Sie"; no model label on recordings; labels "Aufgezeichnet" / "Beispielablauf" stay; no login screen; no keys, tokens, csrf values or key prefixes anywhere in the repo; do not paste or ask for API keys (the frontend needs none); never write "Sie haben Anspruch"; medical questions are stopped by the client check first; `DEMO-PLAN.md`, `UI-DIRECTION.md`, `WOW-AND-MERGE.md` and `.claude/` never go into the public repo; verify with `npm run build` and `npm run preview`; tag `demo-stable` (`f118b3c`) is the working fallback, never delete it.
+**Git:** remote `private` = `Samuelk0nrad/sv-ki-challenge` (write access confirmed), branch `frontend/start`. Public `origin` only for the final submission. The credential for GitHub is stored on this PC (Git Credential Manager); if a push asks for a login, tell Yehor, do not type credentials.
+**Windows tip:** if `npm` is not found, call `& 'C:\Program Files\nodejs\npm.cmd'`. Dev server `http://localhost:5173`, preview `http://localhost:4173`.
+**When your block is done:** update the status table, commit, tell Yehor what is not verified. Opus checkpoints (new session, Medium): UI review with screenshots around 23:00 and 06:30 if the account has Opus; otherwise Sonnet reviews its own screenshots.
