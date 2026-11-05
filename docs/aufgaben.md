@@ -422,3 +422,19 @@ Rückweg für beide Builds und geschützte Konfiguration:
 `/etc/svagent/backups/20261105T203046Z-chat-dialogue`.
 Browsernachweis lokal außerhalb Git: `.local/care-dialogue-live-5bcffcf.png`;
 403-Befund separat `.local/care-dialogue-live-source-reader-403.png`.
+
+## Doppelte Zitatblöcke in der Chatansicht entfernen
+
+Markus beauftragt ausdrücklich die Entfernung des sichtbaren Blocks
+„In den Unterlagen steht“ unter der normalen Chatantwort. Kleine isolierte
+Frontend-Korrektur: Erklärung einmal anzeigen/kopieren, keine zusätzlich
+gerenderten Rohzitate während oder nach dem Streaming. Quellenverweise und
+aufklappbare Originalbelege bleiben erhalten; Nichtwissen-Antworten ohne
+Erklärung bleiben sichtbar. Quellenleser/CSRF und Abmelden bleiben Samuel
+zugeordnet und werden hier nicht verändert. Stand zunächst lokal, Deploy folgt.
+
+Pflegegeld-PDF auf öffentlichem Backend erneut mit synthetischem Nachnamen
+geprüft: prefill_form HTTP 200, PDF-Download HTTP 200, echtes Feld Fam.Name
+enthält den Testwert. Sitzung/Entwurf danach gelöscht. Aktuelle Chatoberfläche
+besitzt noch keinen Formularbestätigungs-/Downloadablauf; kein automatisches
+Ausfüllen, Unterschreiben oder Einreichen durch den öffentlichen Chatagenten.
