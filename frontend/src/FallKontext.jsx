@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import { speicherId } from './api/normalisieren.js'
-import { ausFundstelle, ladeFall, maxSchrittLaenge, neueId, speichereFall } from './fall.js'
+import { ausFundstelle, ladeFall, leererFall, maxSchrittLaenge, neueId, speichereFall } from './fall.js'
 
 // Ein gemeinsamer „Fall“ für alle Bereiche der Startseite (Suche, Fragen, Mein Fall).
 // Ein Context verhindert, dass wir die Funktionen durch jede Komponente einzeln weiterreichen müssen.
@@ -15,6 +15,10 @@ export function FallProvider({ personId, children }) {
   }, [personId, fall])
 
   const aktionen = {
+    // Nur für die Vorführung („Zurücksetzen“): Mein Fall leeren
+    zuruecksetzen() {
+      setFall(leererFall())
+    },
     merken(fundstelle) {
       const eintrag = ausFundstelle(fundstelle)
       setFall((alt) =>

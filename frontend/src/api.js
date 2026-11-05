@@ -226,5 +226,5 @@ export function beschreibeFehler(error, bereich = 'backend') {
   if (error?.status >= 500) {
     return 'Das Backend hat ein Problem. Bitte später erneut versuchen.'
   }
-  return `Das Backend meldet einen Fehler (${error?.message ?? 'unbekannt'}).`
+  return 'Der Server hat die Anfrage nicht angenommen. Ihre Eingabe bleibt erhalten. Bitte später erneut versuchen.'
 }

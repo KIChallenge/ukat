@@ -105,8 +105,10 @@ export async function holeChat({ schritt, live, onZustand, signal }) {
   try {
     antwort = await mitZeitlimit(live(), LIVE_ZEITLIMIT_MS) // Zeitlimit gilt für den Beginn der Antwort
   } catch (fehler) {
-    if (!id || !istAusfall(fehler)) throw fehler
+    if (!istAusfall(fehler)) throw fehler
+    // Die Anzeige springt sichtbar zurück auf „Aufgezeichnet“. Ohne Aufzeichnung (freie Frage) bleibt der Fehler und die Eingabe.
     setzeModus('replay', 'Live war nicht erreichbar. Es läuft die Aufzeichnung.')
+    if (!id) throw fehler
     return spieleAuf()
   }
   return { zustand: await verarbeiteChat(antwort, { onZustand, signal }), aufgezeichnet: false }

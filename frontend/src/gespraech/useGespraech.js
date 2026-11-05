@@ -10,15 +10,19 @@ import {
   stelleFrage,
   utf8Bytes,
 } from '../api.js'
-import { pruefeGrenze } from '../grenze.js'
-import { holeChat, holeModus } from '../replay/lotse.js'
+import { grenzeFuerNichtBelegt, pruefeGrenze } from '../grenze.js'
+import { holeChat, holeModus, setzeModus } from '../replay/lotse.js'
 import { leseSpeicher, schreibeSpeicher } from '../storage.js'
 import { neuerChatZustand } from '../stream/chat.js'
 import { baueAkte, KETTEN_STATUS, ladeWegLeistung } from './akteKette.js'
 import { wegKarte } from './wege.js'
-import { BRIEF_CHIPS, FERTIG_TEXT, findeFrage, findeOption, naechsteFrage, reaktionAufAntwort, wendeAntwortAn } from './skript.js'
+import { BRIEF_CHIPS, FERTIG_TEXT, START_CHIPS, findeFrage, findeOption, naechsteFrage, reaktionAufAntwort, wendeAntwortAn } from './skript.js'
 import { baueFelder, antwortAusChip, frageZuFeld, naechsteFrage as naechsteBriefFrage, neuerBrief, pruefeFreitext, siehtAusWieNummer, wendeAntwortenAn, zaehle } from '../brief/antrag.js'
 import { begrenzeTurns, ladeVerlauf, loescheVerlauf, speichereVerlauf } from './verlauf.js'
+
+// Knopf unter der Grenze: zurück zum Plan. Die Akte hat sich durch die Grenze nicht verändert.
+export const WEITER_CHIP = { id: 'weiter', label: 'Mit dem Plan weitermachen', art: 'weiter' }
+const LIVE_PAUSE_S = 60 // eine Live-Frage pro Minute (gemeinsames KI-Budget)
 
 const FERTIG_OHNE_BRIEF = 'Das waren meine Fragen. Die Akte ist auf dem neuesten Stand. Sie können mir jederzeit weitere Fragen stellen.'
 
@@ -105,8 +109,15 @@ export function useGespraech() {
     return beschreibeFehler(error, 'ki')
   }
 
-  function antwortNachricht(daten, aufgezeichnet) {
+  function grenzeNachricht(frage, grenze) {
+    return neueNachricht('lotse', 'Dabei kann ich Ihnen nicht helfen.', { karten: [{ art: 'grenze', frage, grenze }], chips: [WEITER_CHIP] })
+  }
+
+  function antwortNachricht(daten, aufgezeichnet, frage = '') {
     const belegt = daten.status === 'belegt'
+    // „Nicht belegt“ bei einem Medizinthema ist keine Lücke der Quellen, sondern die Grenze
+    const grenze = !belegt && frage ? grenzeFuerNichtBelegt(frage) : null
+    if (grenze) return grenzeNachricht(frage, grenze)
     return neueNachricht('lotse', belegt ? 'Das steht in den Quellen:' : 'Dazu finde ich keine belegte Stelle.', {
       karten: [{ art: 'antwort', daten, aufgezeichnet }],
       aufgezeichnet,
@@ -133,7 +144,8 @@ export function useGespraech() {
         live: () => liveChatAntwort({ frage, ...(sprache !== 'de' && { sprache }), ...(leicht && { leichte_sprache: true }) }, abbruch.signal),
       })
       if (zustand.erfolg) {
-        haenge(antwortNachricht(zustand.ergebnis, aufgezeichnet))
+        haenge(antwortNachricht(zustand.ergebnis, aufgezeichnet, frage))
+        if (!aufgezeichnet) setWartezeit(LIVE_PAUSE_S)
         return { ok: true }
       }
       if (zustand.abgebrochen) {
@@ -158,9 +170,14 @@ export function useGespraech() {
     setLive({ strom: false, text: 'Ich suche die Antwort in den Quellen. Das kann bis zu einer Minute dauern.' })
     try {
       const daten = await stelleFrage(frage, { sprache, leichteSprache: leicht })
-      haenge(antwortNachricht(daten, false))
+      haenge(antwortNachricht(daten, false, frage))
+      setWartezeit(LIVE_PAUSE_S)
       return { ok: true }
     } catch (error) {
+      // Fällt Live aus, springt die Anzeige sichtbar auf „Aufgezeichnet“ zurück. Die Eingabe bleibt erhalten.
+      if (error?.name === 'TimeoutError' || error instanceof TypeError || error?.status >= 500 || error?.status === 403 || error?.status === 404) {
+        setzeModus('replay', 'Live war nicht erreichbar. Es läuft die Aufzeichnung.')
+      }
       const text = fehlerMeldung(error)
       haenge(neueNachricht('status', text))
       return { ok: false, fehler: text, behalte: frage }
@@ -170,6 +187,16 @@ export function useGespraech() {
   }
 
   async function freieFrage(frage) {
+    // Aufzeichnung: Unbekannter Text wird nie erfunden und nie an den Server geschickt
+    if (holeModus() === 'replay') {
+      const hatPlan = akteRef.current || briefRef.current
+      haenge(
+        neueNachricht('lotse', 'Diese Frage ist nicht aufgezeichnet. In dieser Vorführung beantworte ich nur die Beispielfragen. Wählen Sie eine davon.', {
+          chips: hatPlan ? [WEITER_CHIP] : START_CHIPS,
+        }),
+      )
+      return { ok: true }
+    }
     // Live auf Abruf: Mit freigeschalteter Demo-Schnittstelle als Strom, sonst die bekannte JSON-Antwort
     if (holeModus() === 'live') {
       const gesundheit = await getHealth().catch(() => null)
@@ -217,7 +244,8 @@ export function useGespraech() {
         ...(erste ? [frageNachricht(erste, 'Dazu habe ich kurze Fragen.')] : []),
       )
     } catch (error) {
-      haenge(neueNachricht('status', beschreibeFehler(error)))
+      // Fehlerleiter: lesbare Meldung, das Gespräch bleibt, derselbe Satz lässt sich noch einmal wählen
+      haenge(neueNachricht('lotse', `${beschreibeFehler(error)} Ihr Gespräch bleibt erhalten. Tippen Sie den Satz noch einmal an.`, { chips: [chip] }))
     } finally {
       setLive(null)
     }
@@ -277,7 +305,7 @@ export function useGespraech() {
       // Grenze zuerst, im Browser: Medizin- und Anspruchsfragen verlassen das Gerät nicht
       const grenze = pruefeGrenze(frage)
       if (grenze) {
-        haenge(neueNachricht('lotse', 'Dabei kann ich Ihnen nicht helfen.', { karten: [{ art: 'grenze', frage, grenze }] }))
+        haenge(grenzeNachricht(frage, grenze))
         return { ok: true }
       }
       return await freieFrage(frage)
@@ -296,6 +324,7 @@ export function useGespraech() {
       if (chip.art === 'start' && chip.id === 'frage-pflegegeld') await streamFrage(chip.label, 'frage-pflegegeld')
       else if (chip.art === 'start') await starteSatz(chip)
       else if (chip.art === 'option') await beantworteFrage(chip)
+      else if (chip.art === 'weiter') weitermachen()
       else if (chip.art === 'brief') await chipBrief(chip)
       else if (chip.art === 'brief-antwort') beantworteBriefChip(chip)
     } finally {
@@ -354,6 +383,16 @@ export function useGespraech() {
   const haengeBriefMitKlammer = () => {
     if (laeuftRef.current) return
     haengeBrief()
+  }
+
+  // „Mit dem Plan weitermachen“: nach der Grenze zurück zur nächsten offenen Frage. Die Akte bleibt, wie sie war.
+  function weitermachen() {
+    const offen = briefRef.current ? offeneBriefFrage() : null
+    if (offen) return haenge(briefFrageNachricht(offen))
+    const weiter = akteRef.current ? naechsteFrage(akteRef.current) : null
+    if (weiter) return haenge(frageNachricht(weiter, 'Weiter mit Ihrem Plan.'))
+    if (akteRef.current || briefRef.current) return haenge(neueNachricht('lotse', 'Ihr Plan ist unverändert. Sie finden ihn in der Akte.'))
+    return haenge(neueNachricht('lotse', 'Gern. Erzählen Sie mir, was Sie brauchen, oder wählen Sie eine Frage.', { chips: START_CHIPS }))
   }
 
   // Auswahlknopf nach den Rückfragen: Brief ja oder später

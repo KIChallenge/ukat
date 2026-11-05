@@ -2251,3 +2251,51 @@ select {
     animation: zitat-streifen 700ms ease-out 200ms backwards;
   }
 }
+
+/* ---- Vorführung (nur mit ?praesentation=1), Wartezeit, Fehlerseite ---- */
+.praesenter {
+  position: fixed;
+  right: 0.75rem;
+  bottom: 4rem;
+  z-index: 25;
+  max-width: calc(100% - 1.5rem);
+  padding: 0 0.75rem 0.5rem;
+  font-size: 0.85rem;
+  background: var(--farbe-flaeche);
+  border: 2px solid var(--farbe-text);
+  border-radius: var(--radius);
+  box-shadow: 0 2px 12px rgba(16, 24, 40, 0.25);
+}
+
+.praesenter__zeile {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0.4rem 0 0;
+}
+
+.praesenter__schritt[aria-current='step'] {
+  color: #fff;
+  background: var(--farbe-marke);
+}
+
+@media (max-width: 899px) {
+  .praesenter {
+    bottom: 6.5rem;
+  }
+}
+
+.composer__warten {
+  margin: 0 0 0.4rem;
+  padding: 0.3rem 0.7rem;
+  font-weight: 600;
+  background: var(--offen-grund);
+  border-radius: var(--radius);
+}
+
+.fehlerseite {
+  display: grid;
+  gap: 1rem;
+  align-content: start;
+  padding-top: 2rem;
+}

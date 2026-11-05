@@ -14,6 +14,7 @@ const REGELN = [
       /\bwas (bedeutet|heißt|heisst) (mein|der|dieser|dieses)\b.*\b(befund|wert|ergebnis|blutbild|röntgen|mrt|ct)\b/i,
       /\b(befund|laborwert|blutwert)e?\b.*\b(deuten|erklär|interpretier|bedeut)/i,
       /\bhabe ich (krebs|diabetes|demenz|eine depression|einen tumor)\b/i,
+      /\bwas (habe|hat) (ich|meine mutter|mein vater|er|sie)\b/i, // „Was habe ich?“, „Was hat meine Mutter?“
     ],
     titel: 'Diagnosen und Befunde deutet dieses Werkzeug nicht',
     text: 'SV-Lotse hilft bei Leistungen, Anträgen und Zuständigkeiten. Eine medizinische Einschätzung, eine Diagnose oder die Deutung eines Befunds gehört zu Ihrer Ärztin oder Ihrem Arzt.',
@@ -31,7 +32,7 @@ const REGELN = [
     ],
     titel: 'Therapie- und Medikamentenrat gibt dieses Werkzeug nicht',
     text: 'Fragen zu Dosierung, Absetzen oder Wechselwirkungen kann nur Ihre Ärztin, Ihr Arzt oder Ihre Apotheke beantworten. Ob ein Medikament erstattet wird, können wir dagegen in den Quellen nachsehen.',
-    verweise: ['Ihre behandelnde Ärztin oder Ihr behandelnder Arzt', 'Ihre Apotheke', NOTFALL],
+    verweise: ['Ihre behandelnde Ärztin oder Ihr behandelnder Arzt', 'Ihre Apotheke', 'Telefonische Gesundheitsberatung 1450', NOTFALL],
   },
   {
     art: 'anspruch',
@@ -47,6 +48,20 @@ const REGELN = [
     verweise: ['Die zuständige Stelle (zum Beispiel Pensionsversicherung, ÖGK oder SVS)', 'Formulieren Sie die Frage allgemein, etwa „Welche Voraussetzungen hat das Pflegegeld?“'],
   },
 ]
+
+// Die Antwort des Servers lautet bei Medizinthemen einfach „nicht belegt“. Für die Person ist das keine Lücke der Quellen,
+// sondern dieselbe Grenze: Ist das Thema medizinisch, zeigen wir die Grenze statt „Dazu finde ich keine belegte Stelle“.
+const MEDIZIN_THEMA = /(medikament|tablette|dosis|dosierung|diagnos|befund|symptom|schmerz|therapie|behandlung|nebenwirkung|krankheit|erkrankung|blutdruck|blutzucker|spritze|impfung)/i
+
+export function grenzeFuerNichtBelegt(frage) {
+  if (!MEDIZIN_THEMA.test(frage)) return null
+  return {
+    art: 'medizin',
+    titel: 'Medizinische Fragen beantwortet dieses Werkzeug nicht',
+    text: 'SV-Lotse hilft bei Leistungen, Anträgen und Zuständigkeiten. Zu Medikamenten, Diagnosen und Behandlungen kann nur Ihre Ärztin oder Ihr Arzt etwas sagen.',
+    verweise: ['Ihre behandelnde Ärztin oder Ihr behandelnder Arzt', 'Telefonische Gesundheitsberatung 1450', NOTFALL],
+  }
+}
 
 export function pruefeGrenze(frage) {
   const text = frage.trim()

@@ -118,8 +118,8 @@ export default function Gespraech({ g, person, onQuellenSuche, onBeleg, onAkteOe
 
       <form className="composer nicht-drucken" onSubmit={absenden}>
         {(eingabeFehler || g.wartezeit > 0) && (
-          <p className="suche__fehler" role="alert">
-            {g.wartezeit > 0 ? `Sie können in ${g.wartezeit} Sekunden erneut senden.` : eingabeFehler}
+          <p className={g.wartezeit > 0 ? 'composer__warten' : 'suche__fehler'} role={g.wartezeit > 0 ? 'status' : 'alert'}>
+            {g.wartezeit > 0 ? `Eine Frage pro Minute: Sie können in ${g.wartezeit} Sekunden wieder senden.` : eingabeFehler}
           </p>
         )}
         <label className="nur-lesen" htmlFor="frage">

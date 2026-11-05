@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { FallProvider, useFall } from '../FallKontext.jsx'
 import { useGespraech } from '../gespraech/useGespraech.js'
 import { istPraesentation } from '../praesentation.js'
@@ -14,6 +14,7 @@ import FallPanel from './FallPanel.jsx'
 import Gespraech from './Gespraech.jsx'
 import Header from './Header.jsx'
 import Icon from './Icon.jsx'
+import Praesenterleiste from './Praesenterleiste.jsx'
 import Rail from './Rail.jsx'
 import Routenlinie from './Routenlinie.jsx'
 import SearchPanel from './SearchPanel.jsx'
@@ -31,7 +32,7 @@ export default function Dashboard({ person, schrift, onSchrift }) {
 
 function Rahmen({ person, schrift, onSchrift }) {
   const praesentation = istPraesentation()
-  const { fall } = useFall()
+  const { fall, zuruecksetzen } = useFall()
   const g = useGespraech()
   const [ansicht, setAnsicht] = useState('akte') // 'akte' | 'brief' | 'fall' | 'suche'
   const [aktenOffen, setAktenOffen] = useState(false) // nur auf kleinen Bildschirmen relevant
@@ -64,7 +65,10 @@ function Rahmen({ person, schrift, onSchrift }) {
     return () => window.removeEventListener('keydown', beiTaste)
   }, [aktenOffen])
 
-  // Präsentationstaste L: zwischen Aufgezeichnet (Standard) und Live wechseln, nicht beim Tippen in Feldern
+  // Vorführung (nur mit ?praesentation=1): L = Live/Aufgezeichnet, R = zurücksetzen, 1 bis 6 = Schritt. Nicht beim Tippen.
+  // Die Funktionen ändern sich bei jedem Zeichnen; der Verweis hält die Tastenbelegung immer aktuell.
+  const vorfuehrung = useRef({})
+  vorfuehrung.current = { reset: zuruecksetzenAlles, schritt: stationWaehlen }
   useEffect(() => {
     if (!praesentation) return undefined
     const beiTaste = (event) => {
@@ -72,6 +76,8 @@ function Rahmen({ person, schrift, onSchrift }) {
       const ziel = event.target
       if (ziel instanceof HTMLElement && (ziel.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(ziel.tagName))) return
       if (event.key === 'l' || event.key === 'L') schalteUm()
+      else if (event.key === 'r' || event.key === 'R') vorfuehrung.current.reset()
+      else if (/^[1-6]$/.test(event.key)) vorfuehrung.current.schritt(Number(event.key) - 1)
     }
     window.addEventListener('keydown', beiTaste)
     return () => window.removeEventListener('keydown', beiTaste)
@@ -83,9 +89,22 @@ function Rahmen({ person, schrift, onSchrift }) {
     setAktenOffen(true)
   }
 
+  // Gespräch, Akte, Brief und „Mein Fall“ leeren (Vorführung). Die Betriebsart bleibt.
+  function zuruecksetzenAlles() {
+    g.loesche()
+    zuruecksetzen()
+    setBeleg(null)
+    setAnsicht('akte')
+    setAktenOffen(false)
+  }
+
   function stationWaehlen(index) {
     const station = ROUTE[index]
-    if (station.ansicht) setAnsicht(station.ansicht)
+    if (station.ansicht) {
+      setAnsicht(station.ansicht)
+      // Klein: die Akte erscheint als Vollbild
+      if (window.matchMedia?.('(max-width: 899px)').matches) setAktenOffen(true)
+    }
     if (station.fokus) {
       // Station wirkt im Gespräch: Akte schließen und das Feld ansteuern
       setAktenOffen(false)
@@ -181,6 +200,7 @@ function Rahmen({ person, schrift, onSchrift }) {
       <Rail beleg={beleg} onSchliessen={belegSchliessen} />
       <Einstellungen offen={einstellungen} onSchliessen={einstellungenSchliessen} schrift={schrift} onSchrift={onSchrift} g={g} />
       {praesentation && <BackendStatus />}
+      {praesentation && <Praesenterleiste aktuell={route.aktuell} onSchritt={stationWaehlen} onZuruecksetzen={zuruecksetzenAlles} />}
     </div>
   )
 }
