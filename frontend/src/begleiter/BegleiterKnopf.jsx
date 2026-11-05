@@ -1,0 +1,314 @@
+import { Eye } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import './begleiter.css'
+import { CODE_GUELTIG_MS, codeAnzeige, neuerCode, oeffneHost } from './kanal.js'
+import { starteSpiegel } from './spiegel.js'
+import { beobachteZeiger, erzeugeLaser, pruefeZeiger } from './zeiger.js'
+
+// Knopf für die Kopfleiste. Ablauf: Knopf -> Einwilligung -> QR-Code zeigen -> Person schaut zu (Leiste „Mitschauen aktiv“).
+// Alles Sichtbare dieser Funktion trägt die Klasse „rr-block“: Es wird der mitschauenden Person nicht gezeigt.
+
+const AKTIV_KLASSE = 'begleiter-aktiv'
+
+// Nur für den Prüfstand (/?bausteine=begleiter): Steckt die Seite in einem iframe, erfährt das Elternfenster den Code.
+function meldeCode(code) {
+  try {
+    if (window.parent !== window) window.parent.postMessage({ begleiter: 'code', code }, window.location.origin)
+  } catch {
+    /* kein Elternfenster erreichbar: nichts zu tun */
+  }
+}
+
+function minutenText(ms) {
+  const s = Math.max(0, Math.ceil(ms / 1000))
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+}
+
+export default function BegleiterKnopf({ klein = false }) {
+  // 'aus' | 'einwilligung' | 'wartet' | 'aktiv' | 'abgelaufen' | 'fehler'
+  const [phase, setPhase] = useState('aus')
+  const [code, setCode] = useState(null)
+  const [bild, setBild] = useState(null)
+  const [restMs, setRestMs] = useState(CODE_GUELTIG_MS)
+  const [meldung, setMeldung] = useState(null)
+  const [kopiert, setKopiert] = useState(false)
+  const sitzung = useRef(null)
+  const startet = useRef(false)
+
+  const link = code ? `${window.location.origin}/?mitschauen=${code}` : ''
+
+  const aufraeumen = useCallback(() => {
+    const s = sitzung.current
+    sitzung.current = null
+    if (!s) return
+    clearInterval(s.uhr)
+    s.stoppSpiegel?.stopp()
+    s.kanal?.schliessen()
+    document.documentElement.classList.remove(AKTIV_KLASSE)
+  }, [])
+
+  // Beim Verlassen der Seite alles sauber schließen
+  useEffect(() => aufraeumen, [aufraeumen])
+
+  function beenden(naechstePhase = 'aus', text = null) {
+    aufraeumen()
+    setCode(null)
+    setBild(null)
+    setMeldung(text)
+    setPhase(naechstePhase)
+    meldeCode(null)
+  }
+
+  async function starten() {
+    if (startet.current || sitzung.current) return
+    startet.current = true
+    setMeldung(null)
+    setKopiert(false)
+    const neu = neuerCode()
+    const gueltigBis = Date.now() + CODE_GUELTIG_MS
+    try {
+      const { kanal, hinweis } = await oeffneHost({ code: neu, gueltigBis })
+      const s = { kanal, hinweis, gueltigBis, stoppSpiegel: null, uhr: 0 }
+      sitzung.current = s
+
+      kanal.onNachricht((body) => {
+        // Die einzige erlaubte Nachricht der mitschauenden Person ist der Zeiger. Alles andere wird verworfen.
+        const zeiger = pruefeZeiger(body)
+        if (zeiger) s.laser?.punkt(zeiger.x, zeiger.y)
+      })
+
+      kanal.onStatus((status, grund) => {
+        if (sitzung.current !== s) return
+        if (status === 'verbunden') {
+          s.stoppSpiegel?.stopp()
+          setMeldung(null)
+          setPhase('aktiv')
+          starteSpiegel({ senden: (body) => kanal.senden(body) }).then((spiegel) => {
+            if (sitzung.current === s && kanal.status() === 'verbunden') s.stoppSpiegel = spiegel
+            else spiegel.stopp()
+          })
+        } else if (status === 'wartet') {
+          s.stoppSpiegel?.stopp()
+          s.stoppSpiegel = null
+          if (Date.now() > s.gueltigBis) {
+            beenden('abgelaufen')
+          } else {
+            setMeldung(
+              grund
+                ? 'Die Verbindung zur anderen Person ist abgebrochen. Sie können den Code noch einmal zeigen.'
+                : null,
+            )
+            setPhase('wartet')
+          }
+        }
+      })
+
+      const { default: QR } = await import('qrcode')
+      const url = `${window.location.origin}/?mitschauen=${neu}`
+      const daten = await QR.toDataURL(url, {
+        errorCorrectionLevel: 'M',
+        margin: 1,
+        width: 280,
+        color: { dark: '#001e50', light: '#ffffff' },
+      })
+
+      setCode(neu)
+      setBild(daten)
+      setRestMs(gueltigBis - Date.now())
+      setPhase('wartet')
+      meldeCode(neu)
+
+      s.uhr = setInterval(() => {
+        const rest = s.gueltigBis - Date.now()
+        setRestMs(rest)
+        if (rest <= 0 && kanal.status() === 'wartet') beenden('abgelaufen')
+      }, 500)
+    } catch {
+      beenden('fehler')
+    } finally {
+      startet.current = false
+    }
+  }
+
+  // Roter Punkt: eigene Bewegungen zeigen und senden, Bewegungen der anderen Person zeichnen
+  const leinwandRef = useRef(null)
+  useEffect(() => {
+    if (phase !== 'aktiv') return undefined
+    const s = sitzung.current
+    const leinwand = leinwandRef.current
+    if (!s || !leinwand) return undefined
+    document.documentElement.classList.add(AKTIV_KLASSE)
+    const laser = erzeugeLaser(leinwand)
+    s.laser = laser
+    const stoppen = beobachteZeiger(window, (x, y) => {
+      laser.punkt(x, y)
+      s.kanal.senden({ type: 'zeiger', x, y, t: Date.now() })
+    })
+    return () => {
+      stoppen()
+      laser.stopp()
+      s.laser = null
+      document.documentElement.classList.remove(AKTIV_KLASSE)
+    }
+  }, [phase])
+
+  // Dialoge: das eingebaute <dialog> (Escape, Fokus, Hintergrund sperren)
+  const dialogRef = useRef(null)
+  const dialogOffen = phase === 'einwilligung' || phase === 'wartet' || phase === 'abgelaufen' || phase === 'fehler'
+  useEffect(() => {
+    const dialog = dialogRef.current
+    if (!dialog) return
+    if (dialogOffen && !dialog.open) dialog.showModal()
+    if (!dialogOffen && dialog.open) dialog.close()
+  }, [dialogOffen, phase])
+
+  async function linkKopieren() {
+    try {
+      await navigator.clipboard.writeText(link)
+      setKopiert(true)
+    } catch {
+      setMeldung('Das Kopieren hat nicht geklappt. Bitte lassen Sie die Person den Code mit der Kamera scannen.')
+    }
+  }
+
+  const schliesseDialog = () => {
+    if (phase === 'wartet') beenden('aus')
+    else if (phase === 'einwilligung' || phase === 'abgelaufen' || phase === 'fehler') beenden('aus')
+  }
+
+  return (
+    <>
+      <button
+        type="button"
+        className={`begleiter-knopf${klein ? ' begleiter-knopf--klein' : ''}`}
+        onClick={() => setPhase('einwilligung')}
+        disabled={phase !== 'aus'}
+        aria-label="Jemanden mitschauen lassen"
+        title="Jemanden mitschauen lassen"
+      >
+        <Eye aria-hidden="true" />
+        <span className="begleiter-knopf__text">Mitschauen</span>
+      </button>
+
+      {createPortal(
+        <>
+          {dialogOffen && (
+            <dialog
+              ref={dialogRef}
+              className="begleiter-dialog rr-block"
+              aria-labelledby="begleiter-titel"
+              onCancel={(e) => {
+                e.preventDefault()
+                schliesseDialog()
+              }}
+            >
+              {phase === 'einwilligung' && (
+                <>
+                  <h2 id="begleiter-titel">Jemanden mitschauen lassen?</h2>
+                  <ul className="begleiter-liste">
+                    <li>
+                      Eine Person, der Sie vertrauen, sieht auf ihrem eigenen Handy oder Computer, was auf Ihrem
+                      Bildschirm steht. Das sind auch Ihre Fragen und die Antworten.
+                    </li>
+                    <li>
+                      Die Person kann <strong>nur zusehen und zeigen</strong>, mit einem roten Punkt. Sie kann nichts
+                      anklicken, eintippen oder ändern.
+                    </li>
+                    <li>Was Sie gerade in ein Eingabefeld schreiben, bleibt für die Person verdeckt.</li>
+                    <li>Es wird nichts gespeichert. Mit „Beenden“ hört das Mitschauen sofort auf.</li>
+                    <li>Nur eine Person kann mitschauen. Der Code gilt 10 Minuten.</li>
+                  </ul>
+                  <div className="begleiter-knoepfe">
+                    <button type="button" className="begleiter-taste begleiter-taste--haupt" onClick={starten}>
+                      Ja, mitschauen erlauben
+                    </button>
+                    <button type="button" className="begleiter-taste" onClick={() => beenden('aus')}>
+                      Nein, abbrechen
+                    </button>
+                  </div>
+                </>
+              )}
+
+              {phase === 'wartet' && (
+                <>
+                  <h2 id="begleiter-titel">Code zeigen</h2>
+                  <p>Bitte scannen Sie den Code mit dem Handy der Person, die mitschauen soll.</p>
+                  {bild ? (
+                    <img className="begleiter-qr" src={bild} width="280" height="280" alt="QR-Code zum Mitschauen" />
+                  ) : (
+                    <p className="begleiter-warten">Einen Moment bitte …</p>
+                  )}
+                  {code && (
+                    <p className="begleiter-code" aria-label={`Code ${code.split('').join(' ')}`}>
+                      {codeAnzeige(code)}
+                    </p>
+                  )}
+                  <p className="begleiter-warten" role="status">
+                    Wir warten auf die Person. Der Code gilt noch {minutenText(restMs)} Minuten.
+                  </p>
+                  {meldung && <p className="begleiter-meldung" role="alert">{meldung}</p>}
+                  <div className="begleiter-knoepfe">
+                    <button type="button" className="begleiter-taste" onClick={linkKopieren}>
+                      {kopiert ? 'Link kopiert' : 'Link kopieren'}
+                    </button>
+                    <button type="button" className="begleiter-taste" onClick={() => beenden('aus')}>
+                      Abbrechen
+                    </button>
+                  </div>
+                </>
+              )}
+
+              {phase === 'abgelaufen' && (
+                <>
+                  <h2 id="begleiter-titel">Der Code ist abgelaufen</h2>
+                  <p>Niemand hat sich innerhalb von 10 Minuten verbunden. Aus Sicherheitsgründen gilt der Code nicht mehr.</p>
+                  <div className="begleiter-knoepfe">
+                    <button type="button" className="begleiter-taste begleiter-taste--haupt" onClick={() => setPhase('einwilligung')}>
+                      Neuen Code erstellen
+                    </button>
+                    <button type="button" className="begleiter-taste" onClick={() => beenden('aus')}>
+                      Schließen
+                    </button>
+                  </div>
+                </>
+              )}
+
+              {phase === 'fehler' && (
+                <>
+                  <h2 id="begleiter-titel">Das hat leider nicht geklappt</h2>
+                  <p>Das Mitschauen konnte nicht gestartet werden. Bitte versuchen Sie es noch einmal.</p>
+                  <div className="begleiter-knoepfe">
+                    <button type="button" className="begleiter-taste begleiter-taste--haupt" onClick={() => setPhase('einwilligung')}>
+                      Noch einmal versuchen
+                    </button>
+                    <button type="button" className="begleiter-taste" onClick={() => beenden('aus')}>
+                      Schließen
+                    </button>
+                  </div>
+                </>
+              )}
+            </dialog>
+          )}
+
+          {phase === 'aktiv' && (
+            <>
+              <div className="begleiter-leiste rr-block" role="status">
+                <span className="begleiter-leiste__text">
+                  <strong>Mitschauen aktiv.</strong>
+                  <span className="begleiter-leiste__lang">Eine Person sieht Ihren Bildschirm. Sie kann nur zusehen und zeigen.</span>
+                  <span className="begleiter-leiste__kurz">Eine Person sieht zu.</span>
+                </span>
+                <button type="button" className="begleiter-taste begleiter-taste--leiste" onClick={() => beenden('aus')}>
+                  Beenden
+                </button>
+              </div>
+              <canvas ref={leinwandRef} className="begleiter-laser rr-block" aria-hidden="true" />
+            </>
+          )}
+        </>,
+        document.body,
+      )}
+    </>
+  )
+}

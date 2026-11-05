@@ -8,10 +8,11 @@ import '@fontsource/roboto-condensed/600.css'
 import '@fontsource/roboto-condensed/700.css'
 import './index.css'
 import App from './App.jsx'
+import BegleiterWeiche from './begleiter/Weiche.jsx'
 
 // Einstiegspunkt: sucht <div id="root"> in index.html und zeichnet dort die App.
 createRoot(document.getElementById('root')).render(
   <StrictMode>
-    <App />
+    <BegleiterWeiche><App /></BegleiterWeiche>
   </StrictMode>,
 )
