@@ -1,0 +1,25 @@
+name: Backend
+on:
+  push:
+    branches: [main, 'codex/**']
+    paths: ['backend/**', 'tests/**', 'pyproject.toml', 'requirements.lock', '.github/workflows/backend.yml']
+  pull_request:
+    paths: ['backend/**', 'tests/**', 'pyproject.toml', 'requirements.lock', '.github/workflows/backend.yml']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ['3.12', '3.14']
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: requirements.lock
+      - run: python -m pip install -r requirements.lock
+      - run: python -m pip install --no-deps -e .
+      - run: python -m pytest -q
