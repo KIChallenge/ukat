@@ -10,7 +10,7 @@ or run standalone for development: `sv-knowledge serve`.
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Body, FastAPI, Header
+from fastapi import APIRouter, Body, FastAPI, File, Form, Header, UploadFile
 from fastapi.responses import JSONResponse, Response
 
 from .tools import KnowledgeService
@@ -39,6 +39,33 @@ def create_router(service: KnowledgeService) -> APIRouter:
         if "error" in result:
             return JSONResponse(result, status_code=HTTP_STATUS.get(result["error"]["code"], 500))
         return result
+
+    def _session(x_session_id: str | None) -> str | None:
+        # Demo session handling: the backend must replace X-Session-Id with its real authentication.
+        return x_session_id if x_session_id and len(x_session_id) >= 16 else None
+
+    @router.post("/v1/documents")
+    async def upload_document(file: UploadFile = File(...), person_id: str | None = Form(default=None),  # noqa: B008
+                              x_session_id: str | None = Header(default=None)):
+        """Upload an ELGA finding / discharge letter (PDF, JPEG, PNG); processed immediately."""
+        session = _session(x_session_id)
+        if not session:
+            return JSONResponse({"error": {"code": "invalid_arguments", "message": "A session is required.",
+                                           "retryable": False}}, status_code=400)
+        data = await file.read()
+        result = service.upload_document(session, file.filename or "dokument", file.content_type or "", data, person_id)
+        if "error" in result:
+            return JSONResponse(result, status_code=HTTP_STATUS.get(result["error"]["code"], 500))
+        return result
+
+    @router.delete("/v1/session")
+    def delete_session(x_session_id: str | None = Header(default=None)):
+        """Delete every private record (documents, profile, drafts) of this session."""
+        session = _session(x_session_id)
+        if not session:
+            return JSONResponse({"error": {"code": "invalid_arguments", "message": "A session is required.",
+                                           "retryable": False}}, status_code=400)
+        return {"deleted": service.private.delete_session(session)}
 
     @router.get("/v1/drafts/{ref}/pdf")
     def download_draft(ref: str, x_session_id: str | None = Header(default=None)):

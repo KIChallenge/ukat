@@ -23,6 +23,20 @@ CREATE TABLE IF NOT EXISTS drafts (
   created_at TEXT NOT NULL, updated_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS drafts_session ON drafts(session);
+CREATE TABLE IF NOT EXISTS persons (
+  session TEXT NOT NULL, person_id TEXT NOT NULL, relationship TEXT NOT NULL, display_name TEXT NOT NULL,
+  updated_at TEXT NOT NULL, PRIMARY KEY (session, person_id)
+);
+CREATE TABLE IF NOT EXISTS profile_values (
+  session TEXT NOT NULL, person_id TEXT NOT NULL, key TEXT NOT NULL, value TEXT NOT NULL, origin TEXT NOT NULL,
+  evidence TEXT, updated_at TEXT NOT NULL, PRIMARY KEY (session, person_id, key)
+);
+CREATE TABLE IF NOT EXISTS documents (
+  document_id TEXT PRIMARY KEY, session TEXT NOT NULL, filename TEXT NOT NULL, mime TEXT NOT NULL, data BLOB NOT NULL,
+  person_id TEXT, status TEXT NOT NULL, document_type TEXT, issued_at TEXT, issuer TEXT, page_count INTEGER,
+  pages TEXT, facts TEXT, extractor TEXT, error TEXT, uploaded_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS documents_session ON documents(session);
 """
 
 
@@ -40,7 +54,9 @@ class PrivateStore:
         self.lock = threading.Lock()
 
     def _purge(self) -> None:
-        self.conn.execute("DELETE FROM drafts WHERE updated_at < ?", ((_now() - self.ttl).isoformat(),))
+        cutoff = (_now() - self.ttl).isoformat()
+        for table in ("drafts", "persons", "profile_values", "documents"):
+            self.conn.execute(f"DELETE FROM {table} WHERE updated_at < ?", (cutoff,))
 
     def get_draft(self, session: str, draft_id: str) -> dict | None:
         with self.lock:
@@ -80,7 +96,103 @@ class PrivateStore:
             return {"draft_id": draft_id, "revision": revision, "file_ref": file_ref}
 
     def delete_session(self, session: str) -> int:
+        """Remove every private record of a session (drafts, persons, profile, documents)."""
         with self.lock:
-            cur = self.conn.execute("DELETE FROM drafts WHERE session=?", (session,))
+            n = 0
+            for table in ("drafts", "persons", "profile_values", "documents"):
+                n += self.conn.execute(f"DELETE FROM {table} WHERE session=?", (session,)).rowcount
             self.conn.commit()
-            return cur.rowcount
+            return n
+
+    # -- persons and profile ----------------------------------------------
+    def persons(self, session: str) -> list[dict]:
+        with self.lock:
+            self._purge()
+            if not self.conn.execute("SELECT 1 FROM persons WHERE session=? AND person_id='self'", (session,)).fetchone():
+                self.conn.execute("INSERT INTO persons VALUES (?,?,?,?,?)", (session, "self", "self", "Ich", _now().isoformat()))
+                self.conn.commit()
+            people = [dict(r) for r in self.conn.execute(
+                "SELECT person_id, relationship, display_name FROM persons WHERE session=? ORDER BY person_id != 'self', updated_at",
+                (session,))]
+            for p in people:
+                p["values"] = [{"key": r["key"], "value": json.loads(r["value"]), "origin": r["origin"],
+                                "updated_at": r["updated_at"]}
+                               for r in self.conn.execute(
+                                   "SELECT * FROM profile_values WHERE session=? AND person_id=? ORDER BY key",
+                                   (session, p["person_id"]))]
+            return people
+
+    def create_person(self, session: str, relationship: str, display_name: str) -> str:
+        with self.lock:
+            person_id = "p_" + secrets.token_hex(6)
+            self.conn.execute("INSERT INTO persons VALUES (?,?,?,?,?)",
+                              (session, person_id, relationship, display_name, _now().isoformat()))
+            self.conn.commit()
+            return person_id
+
+    def person_exists(self, session: str, person_id: str) -> bool:
+        if person_id == "self":
+            return True
+        with self.lock:
+            return bool(self.conn.execute("SELECT 1 FROM persons WHERE session=? AND person_id=?", (session, person_id)).fetchone())
+
+    def set_values(self, session: str, person_id: str, items: list[tuple[str, object, str, dict | None]]) -> None:
+        with self.lock:
+            now = _now().isoformat()
+            self.conn.executemany("INSERT OR REPLACE INTO profile_values VALUES (?,?,?,?,?,?,?)",
+                                  [(session, person_id, k, json.dumps(v, ensure_ascii=False), o,
+                                    json.dumps(e, ensure_ascii=False) if e else None, now) for k, v, o, e in items])
+            self.conn.execute("UPDATE persons SET updated_at=? WHERE session=? AND person_id=?", (now, session, person_id))
+            self.conn.commit()
+
+    def profile_values(self, session: str, person_id: str) -> dict[str, object]:
+        with self.lock:
+            return {r["key"]: json.loads(r["value"]) for r in self.conn.execute(
+                "SELECT key, value FROM profile_values WHERE session=? AND person_id=?", (session, person_id))}
+
+    # -- documents ---------------------------------------------------------
+    def add_document(self, session: str, filename: str, mime: str, data: bytes, person_id: str | None) -> str:
+        with self.lock:
+            self._purge()
+            document_id = "doc_" + secrets.token_hex(8)
+            now = _now().isoformat()
+            self.conn.execute(
+                "INSERT INTO documents (document_id, session, filename, mime, data, person_id, status, uploaded_at, updated_at)"
+                " VALUES (?,?,?,?,?,?,?,?,?)", (document_id, session, filename, mime, data, person_id, "pending", now, now))
+            self.conn.commit()
+            return document_id
+
+    def finish_document(self, document_id: str, result: dict | None, error: str | None = None,
+                        status: str | None = None) -> None:
+        with self.lock:
+            now = _now().isoformat()
+            if result is None:
+                self.conn.execute("UPDATE documents SET status=?, error=?, updated_at=? WHERE document_id=?",
+                                  (status or "failed", error, now, document_id))
+            else:
+                self.conn.execute(
+                    "UPDATE documents SET status='ready', document_type=?, issued_at=?, issuer=?, page_count=?, pages=?,"
+                    " facts=?, extractor=?, updated_at=? WHERE document_id=?",
+                    (result["document_type"], result["issued_at"], result["issuer"], len(result["pages"]),
+                     json.dumps(result["pages"], ensure_ascii=False), json.dumps(result["facts"], ensure_ascii=False),
+                     result["extractor"], now, document_id))
+            self.conn.commit()
+
+    def documents(self, session: str) -> list[dict]:
+        with self.lock:
+            self._purge()
+            return [dict(r) for r in self.conn.execute(
+                "SELECT document_id, filename, document_type, issued_at, issuer, person_id, page_count, status, uploaded_at"
+                " FROM documents WHERE session=? ORDER BY uploaded_at", (session,))]
+
+    def document(self, session: str, document_id: str) -> dict | None:
+        with self.lock:
+            self._purge()
+            row = self.conn.execute("SELECT * FROM documents WHERE session=? AND document_id=?",
+                                    (session, document_id)).fetchone()
+            if row is None:
+                return None
+            d = dict(row)
+            d["pages"] = json.loads(d["pages"]) if d["pages"] else []
+            d["facts"] = json.loads(d["facts"]) if d["facts"] else []
+            return d
