@@ -282,13 +282,17 @@ and end-to-end validation are available. `list_sources` should use a small
 explicit page (e.g. limit 10); its default 50 entries currently exceed the
 8192-byte output budget with the full corpus and return 503.
 
-## No-login demo chat (new backend branch; not yet live)
+## No-login demo chat (deployed on the public domain)
 
 Markus replaced personal username/password accounts with a **synthetic demo
-without login**. The APIs below are implemented on `codex/demo-chat`. They are disabled by default
-(`SV_DEMO_ENABLED=false`). Production is still pinned to the previous release. `/health.demo_enabled`
-indicates whether the demo APIs are activated in a release.
-Do not ship a login screen. Yehor owns the frontend integration.
+without login**. The APIs below are implemented in private `main` and deployed at
+`https://svagent.markusstoeger.com` on revision `2bed597` (5 November 2026).
+The public runtime has `SV_DEMO_ENABLED=true`; `/health.demo_enabled` reports
+activation. The code default remains disabled (`SV_DEMO_ENABLED=false`).
+The local Azure request cap is 30 model calls per minute, approved by Markus.
+Samuel’s separately deployed `feat/chat-ui` still uses JSON `/frage` and
+browser-local chats; its session/stream/upload integration is pending.
+Do not ship a login screen. Samuel/Yehor own the frontend integration.
 
 An anonymous browser session grants access only to that browser's synthetic
 profile, uploaded examples, drafts and history. It does **not** authenticate

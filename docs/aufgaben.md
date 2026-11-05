@@ -275,3 +275,63 @@ Technische Doku docs/chatbot-architecture.md; Frontend-/Knowledge-Dateien unver�
 Unabhängiges Modell-/Graph-Review freigegeben: öffentliche Grenzen, Abbruch,
 Zustandsisolation und unterbundene Trace-/Cache-Speicherung geprüft. Nur unsere
 Änderungen nach privatem main; kein gleichzeitiges Live-Deployment.
+
+
+## Samuels Chat-Oberfläche öffentlich geprüft
+
+Markus hat den gewünschten Branch `feat/chat-ui` genannt: Samuel-Commit
+`45df3dfc700b0675ec8c1e7f8f4ea5a56cbaa180`, auf Basis `66d0f60`.
+Dieser Frontend-Build ersetzt öffentlich den zuvor veröffentlichten
+Yehor-Build `12f26cc`. Keine Zusammenführung der Frontend-Branches nach main.
+Lokaler und Server-Build grün; veröffentlichter JS-Hash entspricht dem lokal
+geprüften Bundle. Browserabnahme öffentlich als Gast: echte Pflegegeldfrage,
+belegte Antwort und zwei aufklappbare Quellen. Quellenleser lokal gegen
+Live-Backend zusätzlich geprüft. Backend bleibt auf `1d51175`.
+Rückweg: `/etc/svagent/backups/20261105T191042Z-frontend/frontend.link`.
+
+Offene Integration in Samuels UI: SSE, Backend-Memory, Dokumentupload und
+Formulare; Chats derzeit nur localStorage, jede Frage einzeln an JSON `/frage`.
+Sprache/leichte Sprache, `erklaerung` und `ablauf` aus Yehors neuerem Branch
+werden hier noch nicht angeboten. Review ohne nachgewiesenen Deploy-Blocker
+gegen den aktuellen Dienst. An Samuel/Yehor zu geben: parallele Tabs können
+beim Speichern gelöschte Chats wiederherstellen; Demo-Namensauswahl ist kein
+Serverkonto, Abmelden löscht den lokalen Verlauf nicht. Nur fiktive Demodaten.
+
+
+## Freigegebenes Demo-Backend-Deployment
+
+Markus hat das öffentliche Deployment von Demo-Sitzung, Streaming und Memory
+bestätigt. Zielrevision `2bed597` aus privatem main; Frontend bleibt separat
+Samuels `feat/chat-ui` (`45df3df`). Vollständige Suite erneut lokal grün:
+245 bestanden, 1 datenabhängiger Test übersprungen. Isolierter Release und
+passender Parser-4-Index auf dem Server aufgebaut; interne und öffentliche
+synthetische End-to-End-Abnahme erfolgreich abgeschlossen. Kein Frontend-Umbau
+im Rahmen dieses Deployments. Demo-Datenbank außerhalb von Releases/Index,
+TLS-Cookie/CSRF, ein Prozess pro eingebettetem Qdrant; koordinierter Rückweg.
+
+
+Demo-Backend öffentlich aktiv: `2bed597`, Index `4fae6ac7a758ae17`, Parser 4,
+27.584 Abschnitte/14.899 Voyage-Vektoren. `/health.demo_enabled=true`;
+alle neuen Demo-/Chat-Endpunkte in öffentlichem OpenAPI verfügbar. Öffentliche
+HTTPS-Abnahme: 154/187 echte Textdeltas in zwei belegten Antworten, erste
+Statusereignisse nach 0,005/0,003 Sekunden; Erklärungen beginnen nach
+6,891/8,499 Sekunden. Drei gespeicherte Chatpaare nach medizinischer Grenzfrage;
+Grenzfrage ohne Modellaufruf und ohne Belege abgewiesen. Verlauf nach Reload,
+zwei Sitzungen, CSRF-Abweisung, synthetischer PDF-Upload/Extraktion, echtes
+Formularfeld Fam.Name im PDF-Entwurf, fremder Zugriff und Löschung geprüft.
+Ein früherer Abnahmelauf wurde zurückgerollt, weil der Test eine erlaubte
+nicht_belegt-Antwort auf eine Rückfrage fälschlich als technischen Fehler wertete;
+Kriterium nach Vertragsprüfung korrigiert. Kein Nachweis, dass jede beliebige
+Rückfrage inhaltlich gelöst wird. Produktionslimit nach Markus’ Freigabe auf
+30 Azure-Modellaufrufe/Minute angehoben. Dienst und Update-Timer aktiv,
+Vorschau gestoppt; exakte Release-Revision weiter festgelegt.
+Rückweg: `/etc/svagent/backups/20261105T193322Z-demo-release` enthält den
+bisherigen Code-Verweis, Revision und geschützte Konfiguration. Abnahmebericht
+ohne Credentials außerhalb Git lokal `.local/demo-live-smoke-2bed597.json`.
+Frontend bleibt `45df3df`: Sitzung/CSRF, SSE, Verlauf und Upload-/Formular-UI
+müssen durch Samuel/Yehor angebunden werden. Keine Frontend- oder Knowledge-
+Dateien in diesem Deployment verändert.
+
+Nach dem Wechsel erneut auf öffentlicher REST-Suche: 14/14 erwartete Quellen
+bei Top6, keine technischen Fehler. Bestehender cookie-freier JSON-Chat
+`/frage` zusätzlich mit belegter Antwort und zwei Quellen geprüft.
