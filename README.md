@@ -40,9 +40,8 @@ python -m uvicorn backend.main:app --host 127.0.0.1 --port 8765
 ```
 
 `--dense off` nutzt Sparse-Suche ohne Embedding-Key; `--dense auto` nutzt bei
-konfiguriertem Voyage-Key zusätzliche Vektoren. Azure als konfigurierbarer
-Embedding-Anbieter bleibt Samuels Aufgabe; aktuell ist das noch kein
-implementierter Standard. Der Index muss zum SQLite-Build passen.
+konfiguriertem Voyage-Key zusätzliche Vektoren. Die abgestimmte Aufteilung nutzt Voyage für Embeddings und Azure für das
+Sprachmodell; ein zweiter Embedding-Anbieter ist nicht geplant. Der Index muss zum SQLite-Build passen.
 Embedded Qdrant erlaubt genau **einen Prozess** pro Verzeichnis. Den Index
 nie parallel zum laufenden Backend am selben Pfad aufbauen.
 

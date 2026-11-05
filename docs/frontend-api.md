@@ -165,3 +165,58 @@ false. The old `indexed_pages` field is not part of the new health contract.
 Local API: `http://127.0.0.1:8765`, interactive schema `/docs`.
 Default CORS: localhost/127.0.0.1 port 5173. Production frontend and API share
 `https://svagent.markusstoeger.com`; configure extra origins server-side.
+
+
+## Model endpoints and server configuration (Samuel)
+
+These are upstream services used by Python on the server or demo laptop.
+The browser calls the SV-Lotse backend and does not receive provider keys.
+
+| Service | Endpoint / configuration | Model |
+| --- | --- | --- |
+| Azure OpenAI | Base URL `https://aif-dvsv-dev-hackathon-01-we-01.services.ai.azure.com/openai/v1`; chat requests use `POST /chat/completions` below that base | Deployment `gpt-5-4-mini` |
+| Voyage | `POST https://api.voyageai.com/v1/embeddings` | `voyage-4-large`, 1024 dimensions |
+
+Azure account name: `aif-dvsv-dev-hackathon-01-we-01`.
+Configure `AZURE_API_KEY`, `AZURE_OPENAI_BASE_URL`, `AZURE_OPENAI_MODEL`
+and `VOYAGE_API_KEY`, `VOYAGE_MODEL`, `VOYAGE_DIMENSION` server-side.
+Actual keys are never included in this document or a public frontend bundle.
+See the root `.env.example` for all configuration names.
+
+The agreed implementation uses Voyage embeddings and a keyword-search
+fallback; a second Azure embedding model is not planned. Semantic search
+also transmits the search query to Voyage. Public source indexing excludes
+uploaded user documents. Optional document extraction/transcription uses
+Azure; private documents do not go into the public vector index.
+Use only synthetic/anonymized challenge examples in the prototype.
+
+Production backend base: `https://svagent.markusstoeger.com`.
+For example, after the new deployment:
+
+```text
+POST https://svagent.markusstoeger.com/api/v1/tools/search_knowledge
+POST https://svagent.markusstoeger.com/api/v1/tools/get_benefit
+POST https://svagent.markusstoeger.com/api/v1/tools/list_forms
+POST https://svagent.markusstoeger.com/api/v1/tools/list_sources
+POST https://svagent.markusstoeger.com/api/v1/frage
+GET  https://svagent.markusstoeger.com/api/v1/statistik
+GET  https://svagent.markusstoeger.com/health
+MCP  https://svagent.markusstoeger.com/mcp
+```
+
+**Deployment status, last checked 5 November:** the live backend still
+reports version `0.1.0` and 61 legacy PDF pages. The new tool inventory and
+statistics endpoints return 404. Full source download has completed;
+the new Knowledge build/index and deployment verification are in progress.
+Do not interpret the paths above as confirmation that they are live.
+
+Frontend currently served: private `Samuelk0nrad/sv-ki-challenge`, branch
+`frontend/start`, explicitly built revision `4f42715`. Frontend publication
+is separate from the backend deployment; pushes are not yet an automatic
+frontend release. The backend branch is `codex/backend-ausbau`.
+
+Approved follow-up work, **not yet part of the implemented request schema**:
+optional `sprache` and `leichte_sprache` on `/api/v1/frage`, technical token
+usage measurement, and subsequently a bounded loop with at most six public
+tool calls. Private public-demo flows remain recorded until separate session
+handling and end-to-end validation are available.

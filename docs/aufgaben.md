@@ -38,7 +38,7 @@ Ergebnisse ausgeben.
 | 3 | Anonymes Protokoll und Statistik | Codex | Nur Toolname, festes Thema, Trefferzahl, UTC-Zeit. Keine Originalfragen, Formularargumente/-werte, Konten oder Tokens. Fehler werden nicht als Wissenslücken gezählt |
 | 4 | Retrieval-Auswertung | Codex + Samuel | Runner gegen `search_knowledge`, YAML mit erwarteten Zitaten und optionalem Textbeleg. Leerer/fehlender Index ist ein Fehler. Starterfragen noch fachlich von Samuel zu bestätigen; keine echte Trefferquote behauptet |
 | 5 | Azure `/api/v1/frage` | Codex | An `search_knowledge` angebunden, nur geprüfte Originalzitate. Zugang vorher direkt und mit altem PDF-Bestand erfolgreich geprüft; neuer Gesamtbestand noch nicht live geprüft |
-| 6 | Embedding-Anbieter | Samuel | Aktuelles Paket nutzt Voyage oder Sparse-Suche ohne Schlüssel. Azure als konfigurierbarer Standard bleibt offen; kein paralleler Anbieter-Code im Backend |
+| 6 | Embedding-Anbieter | Samuel | Abgestimmt: Voyage voyage-4-large/1024, Stichwort-Rückfall. Azure nur LLM/Dokumentverarbeitung; kein zweiter Embedding-Anbieter |
 | 7 | Formulare anbinden | Codex | Lokal geprüft: private Tool-Aufrufe, Upload, Auswertung, PDF-Download und Sitzungs-Löschung. Kontokontext serverseitig; keine allgemeine Benutzeranmeldung |
 | 8 | Installation / API-Dokumentation | Codex | In Arbeit: Lockdatei, Docker, vollständige `.env.example`, OpenAPI und Frontend-Vertrag aktualisieren |
 | 9 | Privates Deployment übernehmen | Codex + Samuel | Privater Read-only Remote auf Server aktiv, Push gesperrt, Sicherung erstellt, Live-Bestand weiter gesund. Markus bestätigt direkten Daten-Download/Indexierung auf Server; in Vorbereitung |
@@ -69,9 +69,9 @@ Ergebnisse ausgeben.
 ## Review-Befund zur Dokumentübernahme
 
 Die unabhängige Prüfung fand einen unvollständigen Wertabgleich für
-Geburtsdatum/Geschlecht aus Dokumentbelegen in Samuels Paket. Vor Freigabe
-privater Dokument-/Profil-/Formularabläufe vollständig korrigieren oder
-diese Übernahmen sperren. Produktive private Funktionen bleiben bis dahin
+Geburtsdatum/Geschlecht aus Dokumentbelegen in Samuels Paket. Samuel hat den vollständigen Wertabgleich in `fix/exact-evidence-checks`
+korrigiert; übernommen und mit Regressionstests geprüft. Private Abläufe
+benötigen weiterhin eine eigene Abnahme. Produktive private Funktionen bleiben bis dahin
 ohne konfigurierten Token gesperrt. Die Löschung wird mit laufenden
 privaten Operationen über denselben Service-Lock serialisiert.
 
@@ -83,3 +83,29 @@ echte Suche nach Rehabilitation (5 Treffer mit PDF-Seite) im Browser
 geprüft. Das Backend bleibt Version 0.1.0 mit 61 PDF-Seiten. Neue
 Tool-/Azure-Quellenformate und Health-Felder müssen von Yahir anhand
 `docs/frontend-api.md` angepasst werden.
+
+## Freigegebener nächster Ausbau nach dem Live-Deploy
+
+Markus hat am 5. November zusätzlich freigegeben:
+
+- `POST /api/v1/frage`: optionale Felder `sprache`, `leichte_sprache`.
+- Technische Tokenmessung pro Antwort; keine Frage-/Formularwerte im Log.
+  Kosten nur mit belegten Preisen berechnen.
+- Danach übernimmt Codex einen minimalen Azure-Agenten-Loop, maximal sechs
+  öffentliche Tool-Aufrufe, mit Zeitrahmen bis zwei Stunden. Private Tools
+  bleiben ausgeschlossen; Ablauf und echte Tokenzahlen als Demo-Beleg sichern.
+
+Samuels neue Abstimmung: Embeddings Voyage `voyage-4-large`, 1024 Dimensionen;
+Rückfall auf Stichwortsuche. Azure für LLM und optionale Dokumentverarbeitung.
+Kein zweiter Embedding-Anbieter. Die frühere Azure-Embedding-Priorität wird
+hierdurch ersetzt.
+
+Download auf Server vollständig: 14.261 Dateien aus Formularen,
+Leistungskatalogen, EKO und Rechtstexten. Build/Indexierung gestartet,
+noch kein Live-Wechsel. Samuels `fix/exact-evidence-checks` ist integriert;
+120 Tests unter Python 3.12/3.14 bestanden, ein datenabhängiger Test lokal
+übersprungen. Private Funktionen bleiben bis zu eigener Abnahme gesperrt.
+
+API-Dokumentation ergänzt: konkrete Modell-/Backend-Endpunkte für Samuel,
+serverseitige Variablennamen, klarer Live-Status und freigegebene nächste
+Erweiterungen. Keine Zugangsschlüssel im Dokument.
