@@ -23,7 +23,7 @@ export default function ChatApp({ konto, onAbmelden, grosseSchrift, onSchriftUms
   const [schublade, setSchublade] = useState(false)
   const feldRef = useRef(null)
 
-  const laeuft = aktiv?.nachrichten.some((nachricht) => nachricht.status === 'laedt') ?? false
+  const { laeuft } = chats
 
   // Nach Chatwechsel oder „Neuer Chat“ gleich weiterschreiben können (nicht auf Touch-Geräten: dort öffnet das die Tastatur)
   useEffect(() => {
@@ -66,7 +66,14 @@ export default function ChatApp({ konto, onAbmelden, grosseSchrift, onSchriftUms
     setSchublade(false)
   }
 
-  const eingabe = <Eingabe feldRef={feldRef} laeuft={laeuft} onSenden={chats.frage} />
+  const eingabe = (
+    <Eingabe
+      feldRef={feldRef}
+      laeuft={laeuft}
+      onSenden={chats.frage}
+      onStopp={chats.kannStoppen ? chats.stoppen : undefined}
+    />
+  )
 
   return (
     <div className={`app${eingeklappt ? ' app--eingeklappt' : ''}${schublade ? ' app--schublade' : ''}`}>
@@ -122,6 +129,8 @@ export default function ChatApp({ konto, onAbmelden, grosseSchrift, onSchriftUms
           <>
             <ChatVerlauf
               chat={aktiv}
+              lauf={chats.lauf}
+              laeuft={laeuft}
               onWiederholen={(nachrichtId, optionen) => chats.wiederholen(aktiv.id, nachrichtId, optionen)}
               onDemoEinschalten={(nachrichtId) => {
                 onDemoChange(true)

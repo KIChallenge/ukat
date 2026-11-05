@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import ChatApp from './components/ChatApp.jsx'
 import LoginScreen from './components/LoginScreen.jsx'
+import { sitzungVerwerfen } from './api/sitzung.js'
 import { leseKonto, schreibeKonto } from './konto.js'
 import { leseSpeicher, schreibeSpeicher } from './storage.js'
 
@@ -21,6 +22,8 @@ export default function App() {
   }
 
   function abmelden() {
+    // Die nächste Person in diesem Browser soll nicht mit dem Gesprächsgedächtnis der vorigen weiterreden
+    sitzungVerwerfen().catch(() => {})
     schreibeKonto(null)
     setKonto(null)
   }

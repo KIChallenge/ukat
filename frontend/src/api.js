@@ -99,6 +99,9 @@ const TEXT_ZU_CODE = {
   deadline_exceeded: 'Die Quellensuche hat zu lange gebraucht. Ihre Eingabe bleibt erhalten, bitte erneut versuchen.',
   result_budget_exceeded: 'Das Ergebnis ist zu umfangreich und kann nicht angezeigt werden.',
   internal_error: 'Das Backend hat ein Problem. Bitte später erneut versuchen.',
+  // Streaming (eigene Codes der Oberfläche)
+  gestoppt: 'Antwort gestoppt.',
+  unterbrochen: 'Die Antwort wurde unterbrochen. Bitte erneut versuchen.',
 }
 
 // Verständliche Fehlermeldung statt technischem Text (siehe docs/frontend-api.md: Zustände und Fehler).
@@ -115,6 +118,12 @@ export function beschreibeFehler(error, bereich = 'backend') {
   }
   if (error?.status === 404) {
     return 'Diese Funktion ist auf dem Server noch nicht verfügbar.'
+  }
+  if (error?.status === 409) {
+    return 'Es läuft bereits eine Antwort. Bitte warten oder die laufende Antwort stoppen.'
+  }
+  if (error?.status === 401) {
+    return 'Die Sitzung ist abgelaufen. Bitte erneut versuchen.'
   }
   if (error?.status === 422) {
     return `Die Eingabe wurde abgelehnt. Bitte ${QUERY_MIN} bis ${QUERY_MAX} Zeichen eingeben.`

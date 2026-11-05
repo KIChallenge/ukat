@@ -760,6 +760,11 @@ mark {
   background: var(--farbe-fehler-grund);
 }
 
+.meldung--neutral {
+  color: var(--farbe-text-leise);
+  background: var(--farbe-seite);
+}
+
 .meldung__icon {
   margin-top: 0.15rem;
   color: var(--farbe-fehler);
@@ -806,6 +811,41 @@ mark {
   background: var(--farbe-seite-aktiv);
 }
 
+
+/* Geprüfte Originalzitate unter einer Erklärung: eigener, ruhiger Bereich */
+.belege {
+  margin: 1rem 0 0;
+  padding: 0.75rem 1rem;
+  font-size: 0.94rem;
+  color: var(--farbe-text-leise);
+  background: var(--farbe-seite);
+  border-left: 3px solid var(--farbe-marke);
+  border-radius: 0 var(--radius) var(--radius) 0;
+}
+
+.belege .md {
+  font-size: inherit;
+  line-height: 1.6;
+}
+
+/* Schreibmarke am Ende des Textes, solange die Antwort hereinströmt */
+.md--streamt > :last-child::after {
+  content: '';
+  display: inline-block;
+  width: 0.5em;
+  height: 1em;
+  margin-left: 0.15em;
+  vertical-align: -0.15em;
+  background: var(--farbe-marke);
+  border-radius: 2px;
+  animation: blinken 1s steps(2, start) infinite;
+}
+
+@keyframes blinken {
+  to {
+    visibility: hidden;
+  }
+}
 
 .aktionen {
   display: flex;
@@ -1173,6 +1213,21 @@ mark {
 
 .senden:hover:not(:disabled) {
   background: var(--farbe-marke-dunkel);
+}
+
+.senden--stopp {
+  color: #fff;
+  background: var(--farbe-text);
+}
+
+.senden--stopp:hover:not(:disabled) {
+  background: var(--farbe-navy);
+}
+
+.senden--stopp .lucide {
+  width: 0.85rem;
+  height: 0.85rem;
+  fill: currentColor;
 }
 
 .senden:disabled {

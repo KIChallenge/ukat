@@ -6,7 +6,9 @@ import QuellenSuche from './QuellenSuche.jsx'
 
 // Eine Antwort des Lotsen: Text als Markdown mit Quellenverweisen, aufklappbare Quellen mit markierten
 // Belegstellen, Aktionen. Ein Abzeichen gibt es nur, wenn die Antwort nicht belegt oder aufgezeichnet ist.
-export default function Antwort({ nachricht, onWiederholen }) {
+// Mit Erklärung (KI-Umschreibung aus dem Stream) steht sie oben; die geprüften Originalzitate bleiben getrennt
+// darunter sichtbar (docs/frontend-api.md: Umschreibung nie mit wörtlichen Zitaten vermischen).
+export default function Antwort({ nachricht, gesperrt = false, onWiederholen }) {
   const { daten, demo } = nachricht
   const belegt = daten.status === 'belegt'
   const quellenIds = daten.quellen.map((quelle) => quelle.id)
@@ -40,7 +42,7 @@ export default function Antwort({ nachricht, onWiederholen }) {
         </p>
       )}
 
-      <Markdown text={daten.antwort} quellenIds={quellenIds} onVerweis={zeigeQuelle} />
+      <AntwortText daten={daten} quellenIds={quellenIds} onVerweis={zeigeQuelle} />
 
       {belegt && daten.quellen.length > 0 && (
         <Quellen
@@ -56,18 +58,35 @@ export default function Antwort({ nachricht, onWiederholen }) {
       {!belegt && <QuellenSuche frage={nachricht.frage} />}
 
       <div className="aktionen">
-        <KopierKnopf text={daten.antwort} />
+        <KopierKnopf text={[daten.erklaerung?.text, daten.antwort].filter(Boolean).join('\n\n')} />
         <button
           type="button"
           className="icon-knopf icon-knopf--klein"
           aria-label="Erneut fragen"
           title="Erneut fragen"
+          disabled={gesperrt}
           onClick={() => onWiederholen()}
         >
           <RotateCcw aria-hidden="true" />
         </button>
       </div>
     </article>
+  )
+}
+
+// Erklärung und geprüfte Zitate; ohne Erklärung nur die Zitate (gleiches Bild wie der Zwischenstand beim Streamen).
+function AntwortText({ daten, quellenIds, onVerweis }) {
+  const erklaerung = daten.erklaerung?.text
+  if (!erklaerung) return <Markdown text={daten.antwort} quellenIds={quellenIds} onVerweis={onVerweis} />
+  return (
+    <>
+      <Markdown text={erklaerung} quellenIds={quellenIds} onVerweis={onVerweis} />
+      {daten.antwort && (
+        <div className="belege">
+          <Markdown text={daten.antwort} quellenIds={quellenIds} onVerweis={onVerweis} />
+        </div>
+      )}
+    </>
   )
 }
 

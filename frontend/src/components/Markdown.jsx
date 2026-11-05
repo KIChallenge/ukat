@@ -5,7 +5,7 @@ import { quellenNummer, verweisAusLink, vorbereiten } from '../markdown.js'
 // Zeigt Antworttext als Markdown (Überschriften, Listen, Tabellen, Fettdruck …). react-markdown baut React-Elemente,
 // HTML im Text wird nicht ausgeführt; dangerouslySetInnerHTML gibt es nicht. Bilder werden nicht geladen (externe
 // Adressen könnten mitlesen). Quellenverweise [Q1] werden zu kleinen Knöpfen, die die Quelle aufklappen.
-export default function Markdown({ text, quellenIds = [], onVerweis }) {
+export default function Markdown({ text, quellenIds = [], onVerweis, streamt = false }) {
   const komponenten = {
     a({ href, children }) {
       const id = verweisAusLink(href)
@@ -38,7 +38,7 @@ export default function Markdown({ text, quellenIds = [], onVerweis }) {
   }
 
   return (
-    <div className="md">
+    <div className={`md${streamt ? ' md--streamt' : ''}`}>
       <ReactMarkdown remarkPlugins={[remarkGfm]} components={komponenten} disallowedElements={['img']} unwrapDisallowed>
         {vorbereiten(text)}
       </ReactMarkdown>

@@ -1,19 +1,39 @@
 import { CircleAlert } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import Antwort from './Antwort.jsx'
+import Markdown from './Markdown.jsx'
 
-// Der Verlauf eines Chats. Neue Nachrichten scrollen nach unten; kommt die Antwort an, bleibt die Ansicht stehen,
-// damit man sie von oben lesen kann.
-export default function ChatVerlauf({ chat, onWiederholen, onDemoEinschalten }) {
+// Eigene Texte je Phase des Streams (die Servertexte richten sich teils an Entwickler)
+const PHASEN = {
+  suche: 'Suche passende Quellen …',
+  belege: 'Prüfe die Zitate …',
+  erklaerung: 'Formuliere die Antwort …',
+}
+
+// Der Verlauf eines Chats. Neue Nachrichten scrollen nach unten. Während eine Antwort hereinströmt, folgt die Ansicht
+// nur, solange man unten ist; wer hochscrollt, um zu lesen, wird nicht zurückgerissen.
+export default function ChatVerlauf({ chat, lauf, laeuft, onWiederholen, onDemoEinschalten }) {
+  const bereichRef = useRef(null)
   const endeRef = useRef(null)
+  const untenRef = useRef(true)
   const anzahl = chat.nachrichten.length
 
   useEffect(() => {
+    untenRef.current = true
     endeRef.current?.scrollIntoView({ block: 'end' })
   }, [chat.id, anzahl])
 
+  useEffect(() => {
+    if (lauf && untenRef.current) endeRef.current?.scrollIntoView({ block: 'end' })
+  }, [lauf])
+
+  function beimScrollen() {
+    const bereich = bereichRef.current
+    if (bereich) untenRef.current = bereich.scrollHeight - bereich.scrollTop - bereich.clientHeight < 80
+  }
+
   return (
-    <div className="verlauf">
+    <div className="verlauf" ref={bereichRef} onScroll={beimScrollen}>
       <div className="verlauf__spalte" role="log" aria-label="Unterhaltung">
         {chat.nachrichten.map((nachricht) =>
           nachricht.rolle === 'nutzer' ? (
@@ -24,6 +44,8 @@ export default function ChatVerlauf({ chat, onWiederholen, onDemoEinschalten }) 
             <div key={nachricht.id} className="nachricht nachricht--lotse">
               <LotseNachricht
                 nachricht={nachricht}
+                lauf={lauf?.nachrichtId === nachricht.id ? lauf : null}
+                gesperrt={laeuft}
                 onWiederholen={(optionen) => onWiederholen(nachricht.id, optionen)}
                 onDemoEinschalten={() => onDemoEinschalten(nachricht.id)}
               />
@@ -36,42 +58,81 @@ export default function ChatVerlauf({ chat, onWiederholen, onDemoEinschalten }) 
   )
 }
 
-function LotseNachricht({ nachricht, onWiederholen, onDemoEinschalten }) {
+function LotseNachricht({ nachricht, lauf, gesperrt, onWiederholen, onDemoEinschalten }) {
   if (nachricht.status === 'laedt') {
-    return (
-      <p className="denkt">
-        <span className="denkt__punkte" aria-hidden="true">
-          <i />
-          <i />
-          <i />
-        </span>
-        Der Lotse durchsucht die Unterlagen …
-      </p>
-    )
+    return lauf ? <Zwischenstand lauf={lauf} /> : <Denkt text="Der Lotse durchsucht die Unterlagen …" />
   }
   if (nachricht.status === 'fehler') {
-    return <Fehler fehler={nachricht.fehler} onWiederholen={onWiederholen} onDemoEinschalten={onDemoEinschalten} />
+    return (
+      <Fehler
+        fehler={nachricht.fehler}
+        gesperrt={gesperrt}
+        onWiederholen={onWiederholen}
+        onDemoEinschalten={onDemoEinschalten}
+      />
+    )
   }
-  return <Antwort nachricht={nachricht} onWiederholen={onWiederholen} />
+  return <Antwort nachricht={nachricht} gesperrt={gesperrt} onWiederholen={onWiederholen} />
 }
 
-function Fehler({ fehler, onWiederholen, onDemoEinschalten }) {
+function Denkt({ text }) {
+  return (
+    <p className="denkt">
+      <span className="denkt__punkte" aria-hidden="true">
+        <i />
+        <i />
+        <i />
+      </span>
+      {text}
+    </p>
+  )
+}
+
+// Was während des Streamens schon feststeht: die geprüften Zitate (sources) und die wachsende Erklärung.
+// Vorläufig: Das Ergebnis (result) ersetzt diesen Stand; bei Abbruch verschwindet er ganz.
+function Zwischenstand({ lauf }) {
+  const zwischen = lauf.zwischen
+  const mitBelegen = zwischen !== null && zwischen.quellen.length > 0
+  const quellenIds = zwischen?.quellen.map((quelle) => quelle.id) ?? []
+
+  return (
+    <article className="antwort antwort--laeuft" aria-busy="true" aria-label="Antwort wird erstellt">
+      {lauf.erklaerung ? (
+        <Markdown text={lauf.erklaerung} quellenIds={quellenIds} streamt />
+      ) : (
+        <Denkt text={PHASEN[lauf.phase] ?? PHASEN.suche} />
+      )}
+      {mitBelegen && (
+        <div className="belege">
+          <Markdown text={zwischen.antwort} quellenIds={quellenIds} />
+        </div>
+      )}
+    </article>
+  )
+}
+
+function Fehler({ fehler, gesperrt, onWiederholen, onDemoEinschalten }) {
   const rest = useRestSekunden(fehler?.wiederAb)
 
   return (
-    <div className="meldung meldung--fehler" role="alert">
-      <CircleAlert aria-hidden="true" className="meldung__icon" />
+    <div className={`meldung ${fehler?.gestoppt ? 'meldung--neutral' : 'meldung--fehler'}`} role="alert">
+      {!fehler?.gestoppt && <CircleAlert aria-hidden="true" className="meldung__icon" />}
       <div>
         <p>{fehler?.message ?? 'Es ist ein Fehler aufgetreten.'}</p>
         {rest > 0 && <p>Erneut möglich in {rest} s.</p>}
         <div className="meldung__knoepfe">
           {fehler?.wiederholbar !== false && (
-            <button type="button" className="knopf knopf--rahmen" disabled={rest > 0} onClick={() => onWiederholen()}>
+            <button
+              type="button"
+              className="knopf knopf--rahmen"
+              disabled={rest > 0 || gesperrt}
+              onClick={() => onWiederholen()}
+            >
               Erneut versuchen
             </button>
           )}
           {fehler?.nichtVerfuegbar && (
-            <button type="button" className="knopf knopf--rahmen" onClick={onDemoEinschalten}>
+            <button type="button" className="knopf knopf--rahmen" disabled={gesperrt} onClick={onDemoEinschalten}>
               Aufgezeichnete Antwort zeigen
             </button>
           )}

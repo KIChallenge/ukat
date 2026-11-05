@@ -108,12 +108,21 @@ function ausAntwortQuelle(quelle) {
   }
 }
 
+// erklaerung: KI-Umschreibung (Stream oder /frage mit sprache/leichte_sprache), getrennt von den geprüften Zitaten
+// in antwort/aussagen. Nur der Text wird angezeigt; null, wenn das Backend keine liefert.
+function ausErklaerung(erklaerung) {
+  return typeof erklaerung?.text === 'string' && erklaerung.text.trim() !== ''
+    ? { text: erklaerung.text, sprache: erklaerung.sprache ?? null, leichteSprache: erklaerung.leichte_sprache === true }
+    : null
+}
+
 export function normalisiereFrage(antwort) {
   return {
     status: antwort?.status,
     antwort: antwort?.antwort ?? '',
     quellen: alsListe(antwort?.quellen).map(ausAntwortQuelle),
     aussagen: alsListe(antwort?.aussagen),
+    erklaerung: ausErklaerung(antwort?.erklaerung),
     modell: antwort?.modell ?? null,
     hinweis: antwort?.hinweis ?? '',
   }
@@ -165,6 +174,8 @@ export function normalisiereHealth(antwort) {
     status: antwort?.status ?? null,
     laufzeitBereit: typeof antwort?.runtime_ready === 'boolean' ? antwort.runtime_ready : null,
     wissenBereit: antwort?.knowledge_ready === true,
+    // Demo-Sitzung mit Gedächtnis und Streaming (/api/v1/chat/stream) ist eingeschaltet
+    demo: antwort?.demo_enabled === true,
     version: antwort?.version ?? null,
     seiten: Number.isFinite(antwort?.indexed_pages) ? antwort.indexed_pages : null,
   }

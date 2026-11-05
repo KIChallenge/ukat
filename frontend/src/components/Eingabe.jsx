@@ -1,4 +1,4 @@
-import { ArrowUp } from 'lucide-react'
+import { ArrowUp, Square } from 'lucide-react'
 import { useLayoutEffect, useState } from 'react'
 import { QUERY_MAX, QUERY_MIN, SUCHE_MAX_BYTES, utf8Bytes } from '../api.js'
 
@@ -6,7 +6,8 @@ const MAX_HOEHE = 200 // px; darüber scrollt das Feld
 
 // Eingabefeld wie in gängigen Chat-Apps: wächst mit dem Text, Enter sendet, Umschalt+Enter macht eine neue Zeile.
 // Während eine Antwort läuft, kann man weiterschreiben, aber nicht senden (keine doppelten Anfragen).
-export default function Eingabe({ feldRef, laeuft, onSenden }) {
+// Bei gestreamten Antworten wird der Senden-Knopf zum Stopp-Knopf (onStopp).
+export default function Eingabe({ feldRef, laeuft, onSenden, onStopp }) {
   const [text, setText] = useState('')
   const [fehler, setFehler] = useState('')
 
@@ -84,15 +85,21 @@ export default function Eingabe({ feldRef, laeuft, onSenden }) {
               {text.length}/{QUERY_MAX}
             </span>
           )}
-          <button
-            type="submit"
-            className="senden"
-            disabled={leer || laeuft}
-            aria-label={laeuft ? 'Antwort wird erstellt' : 'Frage senden'}
-            title={laeuft ? 'Antwort wird erstellt …' : 'Senden (Enter)'}
-          >
-            <ArrowUp aria-hidden="true" />
-          </button>
+          {laeuft && onStopp ? (
+            <button type="button" className="senden senden--stopp" aria-label="Antwort stoppen" title="Stoppen" onClick={onStopp}>
+              <Square aria-hidden="true" />
+            </button>
+          ) : (
+            <button
+              type="submit"
+              className="senden"
+              disabled={leer || laeuft}
+              aria-label={laeuft ? 'Antwort wird erstellt' : 'Frage senden'}
+              title={laeuft ? 'Antwort wird erstellt …' : 'Senden (Enter)'}
+            >
+              <ArrowUp aria-hidden="true" />
+            </button>
+          )}
         </div>
       </div>
     </form>

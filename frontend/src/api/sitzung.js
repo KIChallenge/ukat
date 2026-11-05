@@ -1,0 +1,132 @@
+// Gesprächsgedächtnis und Streaming über die Demo-Sitzung des Backends (ohne Login, siehe docs/frontend-api.md,
+// „No-login demo chat“). Das Backend setzt ein HttpOnly-Cookie; dazu kommt ein CSRF-Token, das NUR hier im Speicher
+// liegt (nie in localStorage, URL oder Logs). Nach dem Neuladen holt GET /api/v1/demo/session ein neues Token.
+//
+// Das Backend kennt genau EIN Gespräch pro Browser. Die Oberfläche hat mehrere Chats; deshalb merken wir uns, welchem
+// Chat die laufende Sitzung gehört. Fragt man in einem anderen Chat, wird die Sitzung geleert und neu gestartet:
+// So bekommt kein Chat den Gesprächsbezug eines anderen. Ein alter Chat startet dabei ohne Gedächtnis neu.
+import { leseSpeicher, schreibeSpeicher } from '../storage.js'
+import { leseEreignisse } from './sse.js'
+import { fehlerAusAntwort, normalisiereHealth } from './normalisieren.js'
+
+const API_BASE = import.meta.env.VITE_API_BASE ?? ''
+const BESITZER = 'sv.sitzung.besitzer'
+
+let csrf = null
+let verfuegbar = null // null = noch nicht geprüft
+
+async function anfrage(path, { method = 'GET', body, mitCsrf = false } = {}) {
+  const headers = {}
+  if (body) headers['Content-Type'] = 'application/json'
+  if (mitCsrf && csrf) headers['X-CSRF-Token'] = csrf
+  const response = await fetch(`${API_BASE}${path}`, {
+    method,
+    headers,
+    body: body ? JSON.stringify(body) : undefined,
+    credentials: 'same-origin',
+    signal: AbortSignal.timeout(15000),
+  })
+  const daten = await response.json().catch(() => null)
+  if (!response.ok) throw fehlerAusAntwort(response.status, daten, response.headers.get('Retry-After'))
+  return daten
+}
+
+// Streaming gibt es nur, wenn der Server die Demo eingeschaltet hat (/health.demo_enabled). Sonst bleibt die App
+// beim zustandslosen POST /api/v1/frage. Ein Fehlschlag der Prüfung wird nicht gemerkt, sondern später wiederholt.
+export async function streamingVerfuegbar() {
+  if (verfuegbar !== null) return verfuegbar
+  try {
+    const response = await fetch(`${API_BASE}/health`, { signal: AbortSignal.timeout(10000) })
+    if (!response.ok) return false
+    verfuegbar = normalisiereHealth(await response.json()).demo
+    return verfuegbar
+  } catch {
+    return false
+  }
+}
+
+export function streamingAbschalten() {
+  verfuegbar = false
+}
+
+async function starteSitzung() {
+  const daten = await anfrage('/api/v1/demo/session', { method: 'POST', body: { synthetic_only: true } })
+  csrf = daten?.csrf_token ?? null
+}
+
+// true = Cookie gültig (CSRF erneuert), false = keine oder abgelaufene Sitzung
+async function ladeSitzung() {
+  try {
+    const daten = await anfrage('/api/v1/demo/session')
+    csrf = daten?.csrf_token ?? null
+    return csrf !== null
+  } catch (fehler) {
+    if (fehler.status === 401) {
+      csrf = null
+      return false
+    }
+    throw fehler
+  }
+}
+
+// Leert das Gedächtnis im Backend (Verlauf, Cookie). Ohne Sitzung ist nichts zu tun.
+async function beendeSitzung() {
+  if (csrf === null && !(await ladeSitzung())) return
+  try {
+    await anfrage('/api/v1/demo/session', { method: 'DELETE', mitCsrf: true })
+  } catch (fehler) {
+    if (fehler.status !== 401) throw fehler
+  } finally {
+    csrf = null
+  }
+}
+
+// Sorgt dafür, dass die Sitzung dem Chat `besitzer` gehört (siehe oben).
+export async function sitzungFuer(besitzer) {
+  const aktiv = csrf !== null || (await ladeSitzung())
+  if (aktiv && leseSpeicher(BESITZER) === besitzer) return
+  if (aktiv) await beendeSitzung()
+  await starteSitzung()
+  schreibeSpeicher(BESITZER, besitzer)
+}
+
+export const besitztSitzung = (besitzer) => leseSpeicher(BESITZER) === besitzer
+
+// Beim Abmelden, Löschen des zugehörigen Chats oder aller Chats: Gedächtnis im Backend löschen.
+export async function sitzungVerwerfen() {
+  schreibeSpeicher(BESITZER, null)
+  if (verfuegbar === false) return
+  await beendeSitzung()
+}
+
+// Startet POST /api/v1/chat/stream und liefert die Ereignisse. Vor dem Streamen: 403 = CSRF veraltet (z. B. anderer
+// Tab hat neu geladen) -> Token neu holen; 401 = Sitzung abgelaufen -> neue Sitzung (ohne Gedächtnis). Je ein Versuch.
+export async function streameFrage(frage, { signal }) {
+  const senden = () =>
+    fetch(`${API_BASE}/api/v1/chat/stream`, {
+      method: 'POST',
+      signal,
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf ?? '' },
+      body: JSON.stringify({ frage }),
+    })
+
+  let response = await senden()
+  if (response.status === 403) {
+    if (!(await ladeSitzung())) await starteSitzung()
+    response = await senden()
+  } else if (response.status === 401) {
+    await starteSitzung()
+    response = await senden()
+  }
+  if (!response.ok) {
+    const daten = await response.json().catch(() => null)
+    throw fehlerAusAntwort(response.status, daten, response.headers.get('Retry-After'))
+  }
+  if (!response.body) {
+    const fehler = new Error('Kein Antwortstrom.')
+    fehler.code = 'unterbrochen'
+    throw fehler
+  }
+  return leseEreignisse(response.body)
+}
