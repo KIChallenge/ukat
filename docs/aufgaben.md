@@ -14,6 +14,13 @@ bleiben außerhalb des Auftrags. Vor jedem Push vollständige Tests. Der
 Server liest bereits aus dem privaten Remote und bleibt bis zum geprüften
 Knowledge-Deploy auf der bisherigen Revision festgelegt; Rückweg gesichert.
 
+Verbindliche Statuskommunikation (Markus): „implementiert“, „getestet“,
+„auf öffentlicher Domain deployed“ und „im Frontend angebunden“ getrennt
+benennen. Nicht deployte Änderungen und offene Frontend-Anbindungen immer
+explizit nennen, bevor etwas als fertig bzw. zur Weitergabe an das Team
+bereit bezeichnet wird. Bei Übergaben konkrete Basis-URL und Live-Status
+angeben; ein Push oder erfolgreicher lokaler Test ist kein Deployment.
+
 Vor jeder Aufgabe lesen und Status pflegen. Maßgeblicher Werkzeugvertrag:
 `knowledge/contracts/sv-lotse-tools.schema.json`, aktuell **14 englische
 Namen**. Alle geplanten Funktionen bleiben im Umfang. Unfertige Funktionen
@@ -335,3 +342,28 @@ Dateien in diesem Deployment verändert.
 Nach dem Wechsel erneut auf öffentlicher REST-Suche: 14/14 erwartete Quellen
 bei Top6, keine technischen Fehler. Bestehender cookie-freier JSON-Chat
 `/frage` zusätzlich mit belegter Antwort und zwei Quellen geprüft.
+
+
+## Gesprächsstil und PR-Workflow
+
+Markus meldet erzeugte Überschriften „Ungeprüfte KI-Paraphrase“ / „Originalzitate“
+und Metasprache statt einer direkten Antwort. Im echten Azure-Lauf mit dem
+synthetischen Angehörigenpflege-Szenario reproduziert. Backend-Promptkorrektur
+auf `codex/chat-wording`: direkte Sie-Ansprache ohne erzeugte Überschriften oder
+wiederholte Zitatlisten, passende belegte Optionen und nächste Schritte,
+Geltungsbereich/Region/Pflegestufe erhalten. Keine API-/Knowledge-/Frontendänderung.
+Echte isolierte Vorschau: Angehörigenpflege mit ausdrücklich Wiener Angebot
+und englischer Reha-Formularfall ohne die gemeldeten Textmuster. Herkunftshinweis
+in den Metadaten und unveränderte Originalbelege bleiben erhalten. Modelltexte
+bleiben probabilistisch; keine umfassende fachliche Freigabe. Suite 245 bestanden,
+1 datenabhängiger Test übersprungen; unabhängiges Review ohne Blocker.
+PR vor Zusammenführung, Push/Merge/Deployment einzeln kommunizieren.
+
+Samuels Streaming-Frontend `a124009` ist durch PR #5 in `main` (`b13357b`),
+öffentlich weiterhin Frontend `45df3df`. Separater Frontend-Deploy vorerst offen:
+Reproduzierter Fehler in `frontend/src/api/sitzung.js` beim Löschen mit veraltetem
+CSRF nach Reload in zweitem Tab: DELETE 403 wird beim Abmelden ignoriert und
+Backend-Verlauf bleibt bestehen. Samuel soll CSRF erneuern, DELETE einmal
+wiederholen und endgültige Fehler sichtbar behandeln. Reproduktion mit zwei
+Instanzen des unveränderten Frontend-Moduls gegen vertragsgetreuen Mock;
+kein vollständiger Browsernachweis. Nicht stillschweigend in Backend-PR fixen.
