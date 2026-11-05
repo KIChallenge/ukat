@@ -30,7 +30,7 @@ async function checkResponse(response) {
 }
 
 /** Caller supplies mitSitzungsToken with automatic 401 renewal disabled for private work. */
-export function createPrivateApi({ base = '', withToken, fetchImpl = fetch } = {}) {
+export function createPrivateApi({ base = '', withToken, fetchImpl = fetch, headers: extraHeaders = {} } = {}) {
   if (typeof withToken !== 'function') throw new TypeError('Die Sitzungsprüfung fehlt.')
   const root = base.replace(/\/$/, '')
 
@@ -39,7 +39,7 @@ export function createPrivateApi({ base = '', withToken, fetchImpl = fetch } = {
     const response = await withToken((tokenHeaders) => {
       bounded.throwIfAborted()
       return fetchImpl(`${root}${path}`, { method, credentials: 'same-origin', signal: bounded,
-        headers: { ...(multipart || body === undefined ? {} : { 'Content-Type': 'application/json' }), ...tokenHeaders },
+        headers: { ...(multipart || body === undefined ? {} : { 'Content-Type': 'application/json' }), ...extraHeaders, ...tokenHeaders },
         ...(body === undefined ? {} : { body: multipart ? body : JSON.stringify(body) }) })
     })
     bounded.throwIfAborted()

@@ -131,6 +131,17 @@ function ausGedaechtnis(gedaechtnis) {
   return gemerkt.length || vergessen.length ? { gemerkt, vergessen } : null
 }
 
+function ausFormular(formular) {
+  if (typeof formular?.titel !== 'string' || typeof formular?.file_ref !== 'string') return null
+  return {
+    titel: formular.titel,
+    ref: formular.file_ref,
+    vollstaendig: formular.vollstaendig === true,
+    ausgefuellt: Number.isInteger(formular.ausgefuellt) ? formular.ausgefuellt : 0,
+    fehlend: Number.isInteger(formular.fehlend) ? formular.fehlend : 0,
+  }
+}
+
 export function normalisiereFrage(antwort) {
   return {
     status: antwort?.status,
@@ -143,6 +154,8 @@ export function normalisiereFrage(antwort) {
     vorschlaege: alsListe(antwort?.vorschlaege).filter((v) => typeof v === 'string' && v.trim() !== '').slice(0, 3),
     // Was sich der Lotse in diesem Zug gemerkt oder vergessen hat (Hinweis „Gedächtnis aktualisiert“)
     gedaechtnis: ausGedaechtnis(antwort?.gedaechtnis),
+    // Im Chat vorbereiteter PDF-Entwurf (Formular)
+    formular: ausFormular(antwort?.formular),
     modell: antwort?.modell ?? null,
     hinweis: antwort?.hinweis ?? '',
   }

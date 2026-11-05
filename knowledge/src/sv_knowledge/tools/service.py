@@ -53,6 +53,9 @@ class KnowledgeService:
         from ..documents.verify import MedicalFilter
 
         self.llm = AzureExtractor.from_env()
+        from ..documents.user_index import UserDocumentIndex
+
+        self.user_index = UserDocumentIndex(self.client, self.embedder, settings.voyage_dimension)
         substances = {r[0].split()[0] for r in self.conn.execute("SELECT name FROM atc WHERE length(code)=7") if r[0]}
         self.medical_filter = MedicalFilter(substances)
         self._medications = None
@@ -132,6 +135,28 @@ class KnowledgeService:
                 return personal.upload_document(self, session, filename, mime, data, person_id)
         except ToolError as e:
             return e.to_dict()
+
+    # -- the signed-in user's own documents (HTTP API and chat context, not model tools) --
+    def _mine(self, operation: str, *args):
+        from . import my_documents
+
+        try:
+            with self.lock:
+                return getattr(my_documents, operation)(self, *args)
+        except ToolError as e:
+            return e.to_dict()
+
+    def upload_user_document(self, owner: str, filename: str, mime: str, data: bytes) -> dict:
+        return self._mine("upload", owner, filename, mime, data)
+
+    def user_documents(self, owner: str) -> dict:
+        return self._mine("documents", owner)
+
+    def user_document_context(self, owner: str, attached: list[str], query: str) -> dict:
+        return self._mine("context", owner, attached, query)
+
+    def link_session_user(self, session: str, owner: str) -> None:
+        self.private.link_user(session, owner)
 
     def form_template(self, form_id: str):
         return self.settings.var_dir / "forms" / f"{form_id}.pdf"
