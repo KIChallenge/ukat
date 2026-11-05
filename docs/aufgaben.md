@@ -24,7 +24,7 @@ Backend-Konfiguration zuerst hier als Abhängigkeit festhalten.
 | Gemeinsame Suche über REST und MCP, PDF-Import | Codex | erledigt | Draft-PR #1, Branch `codex/backend-start`; sechs Tests unter Python 3.12/3.14 geprüft |
 | Backend lokal als Grundlage starten | Codex | erledigt | Port 8765; 61 PDF-Seiten lokal importiert; keine Modellaufrufe und keine privaten Fälle |
 | Laufende Hosting-Arbeiten an Claude abgeben | Codex | erledigt | Eigene Tunnel beendet; nicht committete Hosting-Entwürfe samt Testentwurf unter `.local/hosting-handoff/` gesichert und aus dem aktiven Arbeitsstand genommen; Backend unverändert |
-| Hosting, Deploy-Workflow und echte Connector-Anbindung | Claude | zugewiesen | Eigener Branch/Worktree; Backend über Umgebungsvariablen konfigurieren |
+| Hosting, Deploy-Workflow und echte Connector-Anbindung | Claude | in Arbeit | Live: `https://svagent.markusstoeger.com/mcp`, Auto-Update vom Branch alle 2 min, MCP-Client von außen geprüft; ChatGPT/Claude-Connector folgt. Siehe `docs/betrieb.md` |
 | Azure-Assistent, nächste Backend-Ausbaustufe | Codex | offen | Vorgehensweise gemeinsam besprechen, bevor neue Funktionen umgesetzt werden |
 | Dashboard und Frontend | Person 2 | zugewiesen | API-Vertrag: `docs/frontend-api.md` |
 | Synthesizer | Person 3 | zugewiesen | Ein-/Ausgabe und Freigabeverhalten später gemeinsam abstimmen |
