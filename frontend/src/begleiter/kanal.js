@@ -115,10 +115,12 @@ export function baueHostKanal(leitung, { gueltigBis, jetzt = Date.now }) {
         }
         if (zuschauer && jetztMs - zuschauer.zuletzt <= UEBERNAHME_MS) {
           leitung.senden(quelle, { k: 'besetzt', v: frame.v })
+          leitung.trenne?.(quelle)
           return
         }
         if (jetztMs > gueltigBis) {
           leitung.senden(quelle, { k: 'abgelaufen', v: frame.v })
+          leitung.trenne?.(quelle)
           return
         }
         zuschauer = { id: frame.v, quelle, zuletzt: jetztMs }
@@ -292,14 +294,208 @@ export function baueZuschauerKanal(leitung, { jetzt = Date.now, wartezeitMs = VE
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// Bequeme Einstiegspunkte. Stufe 1: immer BroadcastChannel. (Stufe 2 ergänzt hier den Weg über das Internet.)
+// Leitung Stufe 2: WebRTC-Datenkanal über PeerJS (zwei verschiedene Geräte, kein eigener Server)
+//
+// Genutzt werden zwei öffentliche Hilfsdienste: der PeerJS-Vermittler (0.peerjs.com) lässt die Geräte einander finden,
+// ein öffentlicher STUN-Server von Google hilft bei der Adressfindung. Der Bildschirm selbst läuft verschlüsselt
+// direkt von Gerät zu Gerät. Bewusst KEIN Weiterleitungsserver (TURN): Der Inhalt soll nie über fremde Server gehen.
+// Wo keine direkte Verbindung möglich ist, schlägt der Aufbau fehl und der Rückfall (Stufe 1) greift sichtbar.
 
-export async function oeffneHost({ code, gueltigBis }) {
-  const kanal = baueHostKanal(broadcastLeitung(code), { gueltigBis })
-  return { kanal, hinweis: null }
+const ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] }
+const MAX_FRAME_VOM_ZUSCHAUER = 4096 // Zeiger und Steuerzeichen sind winzig; alles Größere beim Gastgeber ignorieren
+const MAX_FRAME_VOM_HOST = 30 * 1024 * 1024
+
+async function ladePeer() {
+  const modul = await import('peerjs')
+  return modul.Peer ?? modul.default
 }
 
-export async function oeffneZuschauer({ code }) {
-  const kanal = baueZuschauerKanal(broadcastLeitung(code))
-  return { kanal, hinweis: null }
+function lese(daten, maximum) {
+  if (typeof daten !== 'string' || daten.length > maximum) return null
+  try {
+    return JSON.parse(daten)
+  } catch {
+    return null
+  }
+}
+
+function mitZeitlimit(versprechen, ms, aufraeumen) {
+  return new Promise((resolve, reject) => {
+    const uhr = setTimeout(() => reject(new Error('zeitlimit')), ms)
+    versprechen.then(
+      (wert) => {
+        clearTimeout(uhr)
+        resolve(wert)
+      },
+      (fehler) => {
+        clearTimeout(uhr)
+        reject(fehler)
+      },
+    )
+  }).catch((fehler) => {
+    aufraeumen()
+    throw fehler
+  })
+}
+
+export async function peerHostLeitung(code, { zeitlimitMs = VERBINDEN_ZEITLIMIT_MS } = {}) {
+  const Peer = await ladePeer()
+  const peer = new Peer(`svl-${code}`, { config: ICE, debug: 0 })
+  await mitZeitlimit(
+    new Promise((resolve, reject) => {
+      peer.on('open', resolve)
+      peer.on('error', reject)
+    }),
+    zeitlimitMs,
+    () => peer.destroy(),
+  )
+
+  let hoerer = () => {}
+  let getrennt = () => {}
+  const offen = new Set()
+
+  peer.on('connection', (conn) => {
+    if (offen.size >= 5) {
+      conn.close()
+      return
+    }
+    offen.add(conn)
+    conn.on('data', (daten) => {
+      const frame = lese(daten, MAX_FRAME_VOM_ZUSCHAUER)
+      if (frame) hoerer(frame, conn)
+    })
+    const weg = () => {
+      offen.delete(conn)
+      getrennt(conn)
+    }
+    conn.on('close', weg)
+    conn.on('error', weg)
+  })
+  // Nach dem Aufbau sind Fehler Einzelfälle (zum Beispiel ein abgebrochener Anruf): nicht abstürzen
+  peer.on('error', () => {})
+  // Verliert der Vermittler kurz die Verbindung, bestehende Datenkanäle bleiben; neu anmelden, damit der Code gilt
+  peer.on('disconnected', () => {
+    try {
+      peer.reconnect()
+    } catch {
+      /* wird beim nächsten Versuch erneut probiert */
+    }
+  })
+
+  return {
+    art: 'internet',
+    senden(quelle, frame) {
+      try {
+        if (quelle && quelle.open) quelle.send(JSON.stringify(frame))
+      } catch {
+        /* Verbindung gerade weg */
+      }
+    },
+    onFrame(fn) {
+      hoerer = fn
+    },
+    onGetrennt(fn) {
+      getrennt = fn
+    },
+    trenne(quelle) {
+      setTimeout(() => quelle?.close(), 600) // erst die Antwort („besetzt“) ausliefern lassen
+    },
+    schliessen() {
+      offen.clear()
+      peer.destroy()
+    },
+  }
+}
+
+export async function peerZuschauerLeitung(code, { zeitlimitMs = VERBINDEN_ZEITLIMIT_MS } = {}) {
+  const Peer = await ladePeer()
+  const peer = new Peer({ config: ICE, debug: 0 })
+  const conn = await mitZeitlimit(
+    new Promise((resolve, reject) => {
+      peer.on('error', reject)
+      peer.on('open', () => {
+        const c = peer.connect(`svl-${code}`, { reliable: true })
+        c.on('open', () => resolve(c))
+        c.on('error', reject)
+        c.on('close', () => reject(new Error('geschlossen')))
+      })
+    }),
+    zeitlimitMs,
+    () => peer.destroy(),
+  )
+
+  let hoerer = () => {}
+  let getrennt = () => {}
+  conn.on('data', (daten) => {
+    const frame = lese(daten, MAX_FRAME_VOM_HOST)
+    if (frame) hoerer(frame, conn)
+  })
+  conn.on('close', () => getrennt())
+  peer.on('error', () => {})
+
+  return {
+    art: 'internet',
+    senden(_quelle, frame) {
+      try {
+        if (conn.open) conn.send(JSON.stringify(frame))
+      } catch {
+        /* Verbindung gerade weg */
+      }
+    },
+    onFrame(fn) {
+      hoerer = fn
+    },
+    onGetrennt(fn) {
+      getrennt = fn
+    },
+    schliessen() {
+      try {
+        conn.close()
+      } finally {
+        peer.destroy()
+      }
+    },
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Einstiegspunkte. art = "geraet" erzwingt Stufe 1 (nur dieses Gerät, ohne Netz, vorführsicher).
+// Sonst wird zuerst das Internet versucht (8 Sekunden); klappt es nicht, gibt es einen sichtbaren Rückfall auf Stufe 1.
+
+// Adresszusatz &weg=geraet (Gastgeber und Zuschauer): nur dieses Gerät, ganz ohne Internet. Für die Vorführung ohne WLAN.
+export function wegAusAdresse() {
+  try {
+    return new URLSearchParams(window.location.search).get('weg') === 'geraet' ? 'geraet' : 'auto'
+  } catch {
+    return 'auto'
+  }
+}
+
+export const HINWEIS_RUECKFALL_HOST =
+  'Die Verbindung über das Internet hat nicht geklappt. Mitschauen geht jetzt nur in einem zweiten Fenster auf diesem Gerät.'
+export const HINWEIS_RUECKFALL_ZUSCHAUER =
+  'Die Verbindung über das Internet hat nicht geklappt. Wir versuchen es jetzt auf diesem Gerät.'
+
+export async function oeffneHost({ code, gueltigBis, art = 'auto' }) {
+  if (art !== 'geraet') {
+    try {
+      const leitung = await peerHostLeitung(code)
+      return { kanal: baueHostKanal(leitung, { gueltigBis }), hinweis: null }
+    } catch {
+      return { kanal: baueHostKanal(broadcastLeitung(code), { gueltigBis }), hinweis: HINWEIS_RUECKFALL_HOST }
+    }
+  }
+  return { kanal: baueHostKanal(broadcastLeitung(code), { gueltigBis }), hinweis: null }
+}
+
+export async function oeffneZuschauer({ code, art = 'auto' }) {
+  if (art !== 'geraet') {
+    try {
+      const leitung = await peerZuschauerLeitung(code)
+      return { kanal: baueZuschauerKanal(leitung), hinweis: null }
+    } catch {
+      return { kanal: baueZuschauerKanal(broadcastLeitung(code)), hinweis: HINWEIS_RUECKFALL_ZUSCHAUER }
+    }
+  }
+  return { kanal: baueZuschauerKanal(broadcastLeitung(code)), hinweis: null }
 }

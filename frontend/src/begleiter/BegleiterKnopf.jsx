@@ -2,7 +2,7 @@ import { Eye } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import './begleiter.css'
-import { CODE_GUELTIG_MS, codeAnzeige, neuerCode, oeffneHost } from './kanal.js'
+import { CODE_GUELTIG_MS, codeAnzeige, neuerCode, oeffneHost, wegAusAdresse } from './kanal.js'
 import { starteSpiegel } from './spiegel.js'
 import { beobachteZeiger, erzeugeLaser, pruefeZeiger } from './zeiger.js'
 
@@ -36,7 +36,11 @@ export default function BegleiterKnopf({ klein = false }) {
   const sitzung = useRef(null)
   const startet = useRef(false)
 
-  const link = code ? `${window.location.origin}/?mitschauen=${code}` : ''
+  const weg = wegAusAdresse()
+  const zusatz = weg === 'geraet' ? '&weg=geraet' : ''
+  const link = code ? `${window.location.origin}/?mitschauen=${code}${zusatz}` : ''
+  const [verbindungsart, setVerbindungsart] = useState('auto')
+  const [rueckfall, setRueckfall] = useState(null)
 
   const aufraeumen = useCallback(() => {
     const s = sitzung.current
@@ -68,7 +72,9 @@ export default function BegleiterKnopf({ klein = false }) {
     const neu = neuerCode()
     const gueltigBis = Date.now() + CODE_GUELTIG_MS
     try {
-      const { kanal, hinweis } = await oeffneHost({ code: neu, gueltigBis })
+      const { kanal, hinweis } = await oeffneHost({ code: neu, gueltigBis, art: weg })
+      setVerbindungsart(kanal.art)
+      setRueckfall(hinweis)
       const s = { kanal, hinweis, gueltigBis, stoppSpiegel: null, uhr: 0 }
       sitzung.current = s
 
@@ -105,7 +111,7 @@ export default function BegleiterKnopf({ klein = false }) {
       })
 
       const { default: QR } = await import('qrcode')
-      const url = `${window.location.origin}/?mitschauen=${neu}`
+      const url = `${window.location.origin}/?mitschauen=${neu}${zusatz}`
       const daten = await QR.toDataURL(url, {
         errorCorrectionLevel: 'M',
         margin: 1,
@@ -218,6 +224,15 @@ export default function BegleiterKnopf({ klein = false }) {
                     <li>Was Sie gerade in ein Eingabefeld schreiben, bleibt für die Person verdeckt.</li>
                     <li>Es wird nichts gespeichert. Mit „Beenden“ hört das Mitschauen sofort auf.</li>
                     <li>Nur eine Person kann mitschauen. Der Code gilt 10 Minuten.</li>
+                    {weg === 'geraet' ? (
+                      <li>Die Übertragung bleibt auf diesem Gerät. Es geht nichts über das Internet.</li>
+                    ) : (
+                      <li>
+                        Zum Verbinden nutzen wir öffentliche Hilfsdienste im Internet (PeerJS und Google). Diese sehen
+                        nur technische Verbindungsdaten, zum Beispiel die Internetadresse (IP-Adresse) beider Geräte,
+                        aber nicht Ihren Bildschirm. Der Bildschirm geht verschlüsselt direkt von Gerät zu Gerät.
+                      </li>
+                    )}
                   </ul>
                   <div className="begleiter-knoepfe">
                     <button type="button" className="begleiter-taste begleiter-taste--haupt" onClick={starten}>
@@ -233,11 +248,17 @@ export default function BegleiterKnopf({ klein = false }) {
               {phase === 'wartet' && (
                 <>
                   <h2 id="begleiter-titel">Code zeigen</h2>
-                  <p>Bitte scannen Sie den Code mit dem Handy der Person, die mitschauen soll.</p>
-                  {bild ? (
-                    <img className="begleiter-qr" src={bild} width="280" height="280" alt="QR-Code zum Mitschauen" />
+                  {verbindungsart === 'geraet' ? (
+                    <p>Öffnen Sie den Link in einem zweiten Fenster auf diesem Gerät. Ein Handy kann so nicht mitschauen.</p>
                   ) : (
-                    <p className="begleiter-warten">Einen Moment bitte …</p>
+                    <>
+                      <p>Bitte scannen Sie den Code mit dem Handy der Person, die mitschauen soll.</p>
+                      {bild ? (
+                        <img className="begleiter-qr" src={bild} width="280" height="280" alt="QR-Code zum Mitschauen" />
+                      ) : (
+                        <p className="begleiter-warten">Einen Moment bitte …</p>
+                      )}
+                    </>
                   )}
                   {code && (
                     <p className="begleiter-code" aria-label={`Code ${code.split('').join(' ')}`}>
@@ -247,6 +268,10 @@ export default function BegleiterKnopf({ klein = false }) {
                   <p className="begleiter-warten" role="status">
                     Wir warten auf die Person. Der Code gilt noch {minutenText(restMs)} Minuten.
                   </p>
+                  {rueckfall && <p className="begleiter-meldung" role="status">{rueckfall}</p>}
+                  {verbindungsart === 'geraet' && !rueckfall && (
+                    <p className="begleiter-warten">Nur auf diesem Gerät: Die Person öffnet den Link in einem zweiten Fenster.</p>
+                  )}
                   {meldung && <p className="begleiter-meldung" role="alert">{meldung}</p>}
                   <div className="begleiter-knoepfe">
                     <button type="button" className="begleiter-taste" onClick={linkKopieren}>

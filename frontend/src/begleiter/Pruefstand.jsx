@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import './begleiter.css'
-import { normalisiereCode } from './kanal.js'
+import { normalisiereCode, wegAusAdresse } from './kanal.js'
 
 // Prüfstand für Entwicklerinnen und Entwickler: links die echte App als Gastgeber, rechts die Seite der
 // mitschauenden Person. Sobald links ein Code erscheint, öffnet sich rechts automatisch die Zuschauer-Seite.
@@ -17,13 +17,14 @@ export default function Pruefstand() {
     return () => window.removeEventListener('message', beiNachricht)
   }, [])
 
-  const zuschauerAdresse = code ? `/?mitschauen=${code}` : null
+  const zusatz = wegAusAdresse() === 'geraet' ? '&weg=geraet' : ''
+  const zuschauerAdresse = code ? `/?mitschauen=${code}${zusatz}` : null
 
   return (
     <div className="pruefstand">
       <section className="pruefstand__spalte" aria-label="Gastgeber">
         <h2>Links: Gastgeber (die Nutzerin). Melden Sie sich an und klicken Sie oben auf „Mitschauen“.</h2>
-        <iframe title="Gastgeber" src="/" />
+        <iframe title="Gastgeber" src={zusatz ? '/?weg=geraet' : '/'} />
       </section>
       <section className="pruefstand__spalte" aria-label="Zuschauer">
         <h2>

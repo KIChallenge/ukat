@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import './begleiter.css'
-import { normalisiereCode, oeffneZuschauer } from './kanal.js'
+import { normalisiereCode, oeffneZuschauer, wegAusAdresse } from './kanal.js'
 import { beobachteZeiger, erzeugeLaser, pruefeZeiger } from './zeiger.js'
 
 // Seite der mitschauenden Person (Adresse /?mitschauen=CODE).
@@ -100,7 +100,7 @@ export default function Zuschauer({ code: codeVorgabe }) {
         })
         replayer.startLive()
 
-        const verbunden = await oeffneZuschauer({ code })
+        const verbunden = await oeffneZuschauer({ code, art: wegAusAdresse() })
         if (weg) {
           verbunden.kanal.schliessen()
           return
