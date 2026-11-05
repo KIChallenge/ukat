@@ -1,0 +1,12 @@
+.chat-eingabe { width: 100%; max-width: var(--spalte); margin: 0 auto; }
+.arbeitsleiste { display: flex; flex-wrap: wrap; gap: .4rem; margin: 0 0 .45rem; }
+.arbeitsleiste__knopf { display: inline-flex; align-items: center; justify-content: center;
+  gap: .4rem; min-height: 2.75rem; padding: .45rem .7rem; border: 1px solid transparent;
+  border-radius: .65rem; color: var(--farbe-marke-text); background: transparent;
+  font-size: .88rem; line-height: 1.3; }
+.arbeitsleiste__knopf:hover:not(:disabled) { background: var(--farbe-marke-hell); border-color: var(--farbe-rand); }
+.arbeitsleiste__knopf:disabled { color: var(--farbe-text-blass); opacity: .65; }
+.arbeitsleiste__hinweis { margin: 0 0 .5rem; color: var(--farbe-text-leise); font-size: .85rem; }
+@media (max-width: 420px) { .arbeitsleiste { gap: .2rem; }
+  .arbeitsleiste__knopf { padding: .4rem; font-size: .82rem; flex: 1; }
+}

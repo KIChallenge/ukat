@@ -452,3 +452,44 @@ Vorlage/Felder lesen, synthetische Angaben anzeigen und bestätigen lassen,
 prefill_form aufrufen, fehlende/bestätigungsbedürftige/abgelehnte Werte zeigen,
 PDF-Entwurf über den Sitzungs-Cookie herunterladen. Kein neuer Backend-Endpunkt
 erforderlich. Übergabe als Nachricht für Markus vorbereiten; nicht selbst senden.
+
+## Neue Freigabe: Codex übernimmt Formular- und Upload-Oberfläche
+
+Markus hat nach Rücksprache mit Samuel die Umsetzung direkt an Codex übertragen,
+einschließlich Upload etwa eines synthetischen Befunds. Arbeit auf
+`codex/forms-and-uploads`, Basis `d87bd75` mit Samuels gemergtem Quellenleser-Fix.
+Private Upload-/Formular-API unverändert. Geplanter Ablauf: Dokument hochladen,
+erkannte Angaben samt Beleg prüfen, Felder explizit bestätigen, PDF-Entwurf laden.
+Keine automatische Einreichung/Unterschrift und keine echten Patientendaten in
+der öffentlichen synthetischen Demo. Noch nicht implementiert/deployed.
+Design und Abnahmeplan: docs/superpowers/specs/2026-11-05-forms-uploads-design.md
+und docs/superpowers/plans/2026-11-05-forms-uploads.md.
+
+Samuels neuer Rückfrage-/Schnellantwort-Stand aus PR #9 und Quellenleser-Fix aus
+PR #11 sind inzwischen gemeinsam öffentlich: Backend/Frontend `7209b23`.
+293 Tests bestanden/1 übersprungen, CI Python 3.12/3.14 und Frontend-Build grün.
+Öffentlich im Browser geprüft: Lebenslage -> Rückfrage -> Schnellantwort Pflegegeld
+-> belegte Antwort/Folgefragen; Mehr lesen lädt echte Formularabschnitte ohne403.
+Rückweg: `/etc/svagent/backups/20261105T210212Z-chat-dialogue`.
+Unsere Upload-/Formulararbeit bleibt davon getrennt und noch nicht live.
+
+Upload-/Formularoberfläche jetzt lokal implementiert und im echten Browser gegen
+Live-API geprüft: synthetischer PDF-Upload, Fakten mit Seite/Originaltext,
+individuelle Übernahme von Name/Geburtsdatum, Bestätigung, echter PVA-PDF-Download;
+Fam.Name/Vorname/Geburtsdatum im heruntergeladenen PDF korrekt. Bearbeiten entfernt
+Bestätigung und früheren Download. Smartphonebreite390px ohne horizontalen Überlauf
+visuell geprüft. Direkte Bitte „ja kannst du mir den antrag ausfüllen?“ öffnet
+denselben Formular-Arbeitsbereich und zeigt keinen Nichtbelegt-Zustand.
+Informationsfragen/Negation bleiben beim Chat; keine privaten Schreibtools im Agenten.
+
+Markus hat zusätzlich die kleine Knowledge-Fotokorrektur ausdrücklich freigegeben:
+Azure lieferte für ein lesbares Testbild eine Ablehnung statt OCR; diese wurde zuvor
+als ready gespeichert. Strukturierte Transkription, vollständiger Abschluss,
+Ablehnungs-/Leer-/Ungültigkeitsprüfung und Failed-Status mit Regressionen ergänzt.
+Echter isolierter Azure-Lauf der neuen Implementierung:8 belegte Fakten aus dem
+synthetischen PNG (einschließlich Identität), ohne Produktionspatch. Alte Uploads
+werden nicht nachträglich verarbeitet; nach Deploy neu hochladen.
+Geburtsjahr-Sonderfeld des Rehaformulars gezielt korrigiert; Formate der sieben
+verfügbaren Vorlagen anhand tatsächlicher öffentlicher Metadaten geprüft.
+32 Node-Tests grün,311 Python-Tests grün/1 übersprungen; finaler Build/PR/Deploy
+und öffentliche Browserabnahme der Erweiterung noch offen.
