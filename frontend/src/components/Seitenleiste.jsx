@@ -1,4 +1,4 @@
-import { ALargeSmall, Check, ChevronsUpDown, FileText, LogOut, PanelLeftClose, Pencil, SquarePen, Trash2 } from 'lucide-react'
+import { ALargeSmall, Brain, Check, ChevronsUpDown, FileText, LogOut, PanelLeftClose, Pencil, SquarePen, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { gruppiereNachDatum } from '../chats.js'
 import { initialen } from '../konto.js'
@@ -21,6 +21,7 @@ export default function Seitenleiste({
   demo,
   onDemoChange,
   praesentation,
+  onGedaechtnis,
   onAbmelden,
 }) {
   const gruppen = gruppiereNachDatum(chats)
@@ -73,6 +74,7 @@ export default function Seitenleiste({
         {praesentation && <BackendStatus />}
         <KontoMenue
           konto={konto}
+          onGedaechtnis={onGedaechtnis}
           hatChats={chats.length > 0}
           grosseSchrift={grosseSchrift}
           onSchriftUmschalten={onSchriftUmschalten}
@@ -175,6 +177,7 @@ function ChatEintrag({ chat, aktiv, onWaehlen, onUmbenennen, onLoeschen }) {
 
 function KontoMenue({
   konto,
+  onGedaechtnis,
   hatChats,
   grosseSchrift,
   onSchriftUmschalten,
@@ -212,6 +215,17 @@ function KontoMenue({
       {offen && (
         <div className="konto__menue" id="konto-menue">
           {konto.email && <p className="konto__art">{konto.email}</p>}
+          <button
+            type="button"
+            className="menue-eintrag"
+            onClick={() => {
+              setOffen(false)
+              onGedaechtnis()
+            }}
+          >
+            <Brain aria-hidden="true" />
+            Gedächtnis
+          </button>
           <button type="button" className="menue-eintrag" aria-pressed={grosseSchrift} onClick={onSchriftUmschalten}>
             <ALargeSmall aria-hidden="true" />
             Größere Schrift
