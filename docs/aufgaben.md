@@ -1,14 +1,24 @@
 # Gemeinsame Aufgabenliste — Team ukat
 
-## Prioritäten — Stand 14:30, 5. November 2026
+## Aktuelle Umsteuerung — englischer Knowledge-Vertrag
 
-| Reihenfolge | Aufgabe | Verantwortlich | Status | Abnahme |
+Die frühere Priorität 2 ist gestoppt. Die begonnenen deutschen Werkzeuge
+`zustaendigkeit_finden`, `antrag_vorbereiten`, `quellen_auflisten` werden
+nicht weitergebaut und sind keine Merge-Freigabe für PR #3.
+`leistungen_suchen` wird durch `search_knowledge` ersetzt.
+
+| Reihenfolge | Aufgabe | Verantwortlich | Status | Abnahme / Abhängigkeit |
 | --- | --- | --- | --- | --- |
-| 1 | PR #1 merge-fertig machen | Markus + Codex | erledigt | `main` integriert, sechs lokale Tests grün, Draft entfernt; Merge durch Team separat. Weitere Funktionen auf `codex/backend-ausbau` |
-| 2 | `zustaendigkeit_finden`, `antrag_vorbereiten`, `quellen_auflisten` | Markus + Codex | erledigt (lokal) | Quellen je Fundstelle, unbekannte Datenstände explizit; Regressionen für unpassende Formulare und negierte Träger ergänzt; fachliche Prüfung durch Knowledge Base folgt |
-| 3 | Anonymes Abfrageprotokoll und `GET /api/v1/statistik` | Markus + Codex | erledigt (lokal) | REST/MCP sowie Namen/SV-Nummern/Geburtstage im Test geprüft; Vertrag ergänzt. Nur feste Themen-Zusammenfassungen werden gespeichert |
-| 4 | `wissen/testfragen.yaml` und Trefferquoten-Skript | Markus + Codex | erledigt (lokal) | Sechs Starterfragen: 6/6 Quellen-/Seiten-Treffer in Top 5. Kleiner Regressionstest, kein unabhängiger Qualitätsbenchmark |
-| 5 | Azure: `POST /api/v1/frage` | Markus + Codex | Code umgesetzt; Live-Abnahme offen | Quellen-ID und Originalzitat serverseitig geprüft, ehrliches „weiß ich nicht“, gemeinsames Demo-Limit. Echter Azure-Test: HTTP 401 trotz neu eingetragenem Schlüssel; Zugang/Endpoint-Zuordnung noch zu klären |
+| 1 | PR #1 merge-fertig halten | Markus + Codex | erledigt | Tests Python 3.12/3.14 grün; Merge durch Team separat |
+| 2 | `knowledge/` als Bibliothek `sv-knowledge` in Backend einbinden; alle 13 Tools über MCP und REST unter englischen Vertragsnamen registrieren | Markus + Codex | in Arbeit | Samuel: Branch `feat/knowledge-tool-contracts`, Datei `knowledge/contracts/sv-lotse-tools.schema.json`. Branch jetzt verfügbar. Enthält bisher Import/Index und Schema; Tool-Laufzeit folgt laut Knowledge-Doku in Schritt 3. Zuständigkeit/Bibliotheksaufruf angefragt |
+| 3 | Anonymes Abfrageprotokoll und Dashboard-Statistik auf neuen Vertrag umstellen | Markus + Codex | in Arbeit | Ausschließlich Toolname, festes Thema, Trefferzahl und technische UTC-Zeit; niemals Argumente von `prefill_form`, Formularwerte oder Originalfragen speichern |
+| 4 | Testfragen-Runner gegen `search_knowledge` | Markus + Codex + Samuel | in Vorbereitung | `wissen/testfragen.yaml`, erwartete Zitate; Format mit Samuels Knowledge-Paket abstimmen |
+| 5 | Azure `POST /api/v1/frage` | Markus + Codex | lokal erfolgreich getestet | Neue Kombination Account `aif-dvsv-dev-hackathon-01-we-01`: HTTP 200; Backend-Test mit belegtem Zitat aus ÖGK-Ratgeber PDF-Seite 31 und ehrlichem Unbekannt-Fall. Auf Knowledge-Suche umstellen, sobald Bibliothek vorliegt |
+| 6 | Konfigurierbare Embeddings: Azure als Standard, Voyage als Rückfall | Samuel | zugewiesen | Bestandteil von `knowledge/`; kein paralleler Embedding-Code in Backend |
+
+Samuels Vertrag ist maßgeblich für Namen, Eingaben, Ausgaben und Zitate.
+Keine fehlenden Tools oder Schnittstellen erfinden. PR #3 bleibt Entwurf,
+bis die Umsteuerung umgesetzt und geprüft ist.
 
 **Betrieb:** Gepushte Änderungen am verfolgten Branch werden nach etwa zwei
 Minuten auf `svagent.markusstoeger.com` live. Vor **jedem** Push die Tests
@@ -26,15 +36,14 @@ nach Abschluss Ergebnis und verbleibende Einschränkungen eintragen.
 | --- | --- |
 | Markus + Codex | `backend/`: Suche, Azure, Geschäftslogik, MCP-Werkzeuge und Dashboard-API; zugehörige Backend-Tests |
 | Person 2 | Dashboard und Frontend |
-| Person 3 | Knowledge Base: freigegebene Quellen-PDFs unter `wissen/quellen/`, Quellenqualität und fachliche Prüfung |
+| Samuel (Person 3) | Knowledge Base und Paket `sv-knowledge`: freigegebene Quellen-PDFs unter `wissen/quellen/`, Quellenqualität und fachliche Prüfung |
 | Claude | Hosting, Deploy-Workflow und Connector-Anbindung; eigener Branch und eigener Worktree; keine Änderungen an `backend/` |
 
-**Backend-Ausbau:** Branch `codex/backend-ausbau`; noch nicht auf `main`.
-Vier Werkzeuge wurden zusätzlich über den echten MCP-SDK-Client gegen einen
-separaten lokalen Uvicorn-Prozess mit 61 importierten Seiten geprüft.
-Codeprüfung: keine verbleibenden blockierenden Befunde. Die komplette
-Testsuite enthält 21 Tests, lokal unter Python 3.12 und 3.14 grün.
-Vor dem Push wird sie erneut ausgeführt.
+**Backend-Ausbau:** Branch `codex/backend-ausbau`, PR #3; noch nicht auf
+`main`. Frühere Fachwerkzeuge werden durch den neuen Knowledge-Vertrag
+ersetzt. Die Azure-Zitatprüfung berücksichtigt äußere Anführungszeichen
+und PDF-Silbentrennungen zwischen Buchstaben; Zahlenbereiche werden nicht
+zusammengezogen. Neue Regressionstests sichern diese Fälle ab.
 
 Claude konfiguriert das Backend über die Variablen aus `.env.example`,
 insbesondere `SV_MCP_ALLOWED_HOSTS`. Erforderliche zusätzliche
@@ -54,9 +63,9 @@ fehlende Belege bleiben ausdrücklich offen.
 | Backend lokal als Grundlage starten | Codex | erledigt | Port 8765; 61 PDF-Seiten lokal importiert; damaliger Basisstand ohne Modellaufrufe, keine privaten Fälle |
 | Laufende Hosting-Arbeiten an Claude abgeben | Codex | erledigt | Eigene Tunnel beendet; nicht committete Hosting-Entwürfe samt Testentwurf unter `.local/hosting-handoff/` gesichert und aus dem aktiven Arbeitsstand genommen; Backend unverändert |
 | Hosting, Deploy-Workflow und echte Connector-Anbindung | Claude | zugewiesen | Eigener Branch/Worktree; Backend über Umgebungsvariablen konfigurieren |
-| Azure-Assistent | Codex | Code umgesetzt; Zugang offen | Siehe Priorität 5; Mock-Tests für Quellen, unbekannte Antworten, Budget und Fehlerfälle; echter Aufruf bisher HTTP 401 |
+| Azure-Assistent | Codex | lokal erfolgreich getestet | Neuer Zugang HTTP 200, belegte Antwort aus PDF-Seite 31; Konfiguration ausschließlich serverseitig. Integration mit `search_knowledge` folgt |
 | Dashboard und Frontend | Person 2 | zugewiesen | API-Vertrag: `docs/frontend-api.md` |
-| Knowledge Base | Person 3 | zugewiesen | Quellen unter `wissen/quellen/`; erwartete Quelle/Seite für Evaluationsfragen fachlich prüfen |
+| Knowledge Base / `sv-knowledge` | Samuel (Person 3) | zugewiesen | Werkzeugvertrag für 13 englische Tools, Zitatformat und konfigurierbare Embeddings; Branch-Veröffentlichung noch benötigt |
 
 ## Hosting-Erkenntnisse aus den bisherigen Versuchen
 

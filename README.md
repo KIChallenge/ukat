@@ -3,7 +3,13 @@
 KI-Challenge 2026, Use Case 1. Gemeinsames Backend für einen persönlichen
 SV-Lotsen im Dashboard und als MCP-Connector.
 
-**Aktueller Stand:** gemeinsame Suche und drei weitere MCP-Werkzeuge mit
+**Umsteuerung in Arbeit:** Samuels Paket `sv-knowledge` soll die 13 Tools
+unter englischen Vertragsnamen über MCP und REST bereitstellen.
+Die bisherigen deutschen Fachwerkzeuge werden nicht weitergebaut.
+Der Branch `feat/knowledge-tool-contracts` wird für die Integration benötigt;
+aktuellen Status in [docs/aufgaben.md](docs/aufgaben.md) beachten.
+
+**Bisheriger Entwurfsstand:** gemeinsame Suche und drei weitere MCP-Werkzeuge mit
 Quellen, Antrags-Checkliste, anonyme Themenstatistik und ein Azure-Endpunkt
 für belegte Originalzitate. Das Dashboard entwickelt Person 2; die fachliche
 Knowledge Base betreut Person 3. Hosting und Connector-Anbindung liegen bei Claude.

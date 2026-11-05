@@ -5,7 +5,14 @@ Fachfunktionen verwenden freigegebene Unterlagen, ohne Benutzerkonten.
 Abfragen erzeugen ausschließlich anonyme Einträge im lokalen Themenprotokoll.
 Fallverwaltung, Uploads und Formularexport sind noch nicht implementiert.
 
-## Erweiterungen, Stand 14:30
+> Aktuelle Umsteuerung: Die Fachwerkzeuge werden auf Samuels Paket
+> `sv-knowledge` und dessen 13 englische Vertragsnamen umgestellt.
+> `leistungen_suchen` wird durch `search_knowledge` ersetzt. Die unten
+> beschriebenen deutschen Werkzeuge sind der bisherige Entwurfsstand und
+> werden nicht weitergebaut. Verbindlicher neuer Vertrag folgt mit
+> `knowledge/contracts/sv-lotse-tools.schema.json`; siehe `docs/aufgaben.md`.
+
+## Bisheriger Entwurfsstand 14:30
 
 ### Quellen und Vorbereitung
 
@@ -66,6 +73,10 @@ Antwortfelder:
 | `aussagen` | Liste mit `text`, `quellen_id`, `beleg`; `text` entspricht dem technisch geprüften Originalbeleg |
 | `modell` | Konfigurierter Azure-Deployment-Name oder `null`, wenn keine belegte Modellantwort vorliegt |
 | `hinweis` | Grenzen der Orientierung; sichtbar anzeigen |
+
+Bei der Belegprüfung werden Leerraum und PDF-Silbentrennungen zwischen
+Buchstaben vereinheitlicht; Zahlenbereiche bleiben erhalten. Ein zusätzliches
+äußeres Anführungszeichenpaar darf entfallen.
 
 Das Backend veröffentlicht nur überprüfte Zitate, keine frei formulierten
 Modell-Paraphrasen. Ein echtes Zitat garantiert noch keine fachliche

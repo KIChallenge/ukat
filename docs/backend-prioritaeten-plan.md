@@ -1,5 +1,10 @@
 # Backend-Prioritäten — Umsetzung vom 5. November 2026
 
+> Umsteuerung: Punkt 2 dieses ursprünglichen Plans ist gestoppt.
+> Maßgeblich ist jetzt `docs/aufgaben.md`: Samuels Bibliothek `sv-knowledge`
+> mit 13 englischen Werkzeugen, `search_knowledge` statt deutscher Suche.
+> Der Vertrag ist jetzt verfügbar; keine parallelen Fachwerkzeuge weiterbauen.
+
 Grundlage: Markus' freigegebene Prioritäten, Stand 14:30.
 
 1. PR #1 mit aktuellem `main` prüfen, Aufgabenliste aktualisieren, Tests

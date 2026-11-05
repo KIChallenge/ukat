@@ -93,3 +93,49 @@ def test_rejected_azure_credentials_report_server_configuration_error(tmp_path, 
         result = client.post('/api/v1/frage', json={'frage': 'Rehabilitation'})
         assert result.status_code == 503
         assert 'test-secret-not-in-results' not in result.text
+
+
+def test_typographic_quote_wrappers_do_not_reject_real_evidence(tmp_path, monkeypatch):
+    configure(monkeypatch)
+    def handle(request):
+        sources = json.loads(json.loads(request.content)['messages'][1]['content'])['quellen']
+        source_id = next(s['id'] for s in sources if 'Zuständiger Sozialversicherungsträger: ÖGK.' in s['excerpt'])
+        return response({'weiss_ich_nicht': False, 'aussagen': [{
+            'text': 'Freie Modellparaphrase wird nicht veröffentlicht.', 'quellen_id': source_id,
+            'beleg': '„Zuständiger Sozialversicherungsträger: ÖGK.“'}]})
+    with TestClient(create_app(store_with_sources(tmp_path), azure_transport=httpx.MockTransport(handle))) as client:
+        body = client.post('/api/v1/frage', json={'frage':'Rehabilitation'}).json()
+        assert body['status'] == 'belegt'
+        assert body['aussagen'][0]['beleg'] == 'Zuständiger Sozialversicherungsträger: ÖGK.'
+        assert body['aussagen'][0]['text'] == body['aussagen'][0]['beleg']
+        assert 'Freie Modellparaphrase' not in body['antwort']
+
+
+def test_pdf_line_hyphenation_preserves_verified_quote_content(tmp_path, monkeypatch):
+    configure(monkeypatch)
+    store = store_with_sources(tmp_path)
+    store.replace_document(document_id='reha',title='Rehabilitation',filename='reha.pdf',sha256='a'*64,
+        pages=[(1,'Bei vorübergehender Berufsunfähig-\nkeit wird Rehabilitationsgeld ausbezahlt.')])
+    quote = 'Bei vorübergehender Berufsunfähigkeit wird Rehabilitationsgeld ausbezahlt.'
+    def handle(request):
+        return response({'weiss_ich_nicht':False,'aussagen':[{'text':'Ungeprüfte Paraphrase.',
+            'quellen_id':'Q1','beleg':quote}]})
+    with TestClient(create_app(store,azure_transport=httpx.MockTransport(handle))) as client:
+        body=client.post('/api/v1/frage',json={'frage':'Rehabilitation'}).json()
+        assert body['status']=='belegt'
+        assert body['aussagen'][0]['text']==quote
+        assert body['quellen'][0]['source']['page']==1
+
+
+def test_line_break_in_number_range_never_changes_claimed_deadline(tmp_path, monkeypatch):
+    configure(monkeypatch)
+    store = store_with_sources(tmp_path)
+    store.replace_document(document_id='reha',title='Rehabilitation',filename='reha.pdf',sha256='a'*64,
+        pages=[(1,'Die Frist beträgt 1-\n3 Monate.')])
+    def handle(request):
+        return response({'weiss_ich_nicht':False,'aussagen':[{'text':'Die Frist beträgt 13 Monate.',
+            'quellen_id':'Q1','beleg':'Die Frist beträgt 13 Monate.'}]})
+    with TestClient(create_app(store,azure_transport=httpx.MockTransport(handle))) as client:
+        body=client.post('/api/v1/frage',json={'frage':'Rehabilitation'}).json()
+        assert body['status']=='nicht_belegt'
+        assert body['quellen']==[]

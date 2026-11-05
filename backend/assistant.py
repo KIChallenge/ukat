@@ -29,6 +29,9 @@ def unknown(reason: str = 'Dazu finde ich keine ausreichenden Belege in der Wiss
 
 
 def normalize(text: str) -> str:
+    # Ausschließlich PDF-Zeilentrennung innerhalb eines Wortes vereinheitlichen;
+    # sonst keine Wörter, Zahlen oder Interpunktion verändern.
+    text = re.sub(r'(?<=[^\W\d_])-[ \t]*\r?\n[ \t]*(?=[^\W\d_])', '', text)
     return ' '.join(text.split()).casefold()
 
 
@@ -70,7 +73,7 @@ class AzureAssistant:
                 {'role':'system', 'content': (
                     'Du bist ein österreichischer Sozialversicherungs-Lotse für administrative Fragen. '
                     'Nutze ausschließlich die mitgelieferten Quellen. Jede Aussage braucht eine quellen_id '
-                    'und einen wörtlichen Beleg aus deren excerpt (mindestens 12 Zeichen). '
+                    'und einen wörtlichen Beleg aus deren excerpt (mindestens 12 Zeichen, ohne zusätzliche Anführungszeichen). '
                     'Antworte kurz und verständlich auf Deutsch, höchstens drei Aussagen. '
                     'Behaupte nur, was der Beleg tatsächlich stützt. Keine Diagnosen, Befundinterpretation, '
                     'medizinischen Risiken, Therapien oder Medikamente empfehlen. Keine Anspruchszusagen. '
@@ -108,16 +111,27 @@ class AzureAssistant:
             raise HTTPException(502, 'Die KI-Antwort konnte nicht verarbeitet werden.') from None
         if model.weiss_ich_nicht or not model.aussagen or len(model.aussagen) > 3:
             return unknown()
+        checked_claims = []
         for claim in model.aussagen:
             hit = sources.get(claim.quellen_id)
+            quote = claim.beleg.strip()
+            # Modelle setzen bisweilen typografische Anführungszeichen um ein
+            # korrektes Zitat. Nur ein äußeres Paar entfernen; der Inhalt muss
+            # anschließend weiterhin vollständig in derselben Quelle vorkommen.
+            if hit is not None and normalize(quote) not in normalize(hit.excerpt):
+                pairs = {'„': '“', '“': '”', '«': '»', '"': '"', "'": "'"}
+                if len(quote) >= 2 and pairs.get(quote[0]) == quote[-1]:
+                    quote = quote[1:-1].strip()
+            claim = claim.model_copy(update={'beleg': quote})
             if (hit is None or not claim.text.strip() or len(claim.text) > 1500 or len(claim.beleg.strip()) < 12
                     or normalize(claim.beleg) not in normalize(hit.excerpt)):
                 return unknown('Die generierte Antwort konnte nicht vollständig mit den Quellen belegt werden.')
+            checked_claims.append(claim)
         # Eine echte Quellen-ID neben einem echten Zitat beweist noch nicht,
         # dass eine freie Modell-Paraphrase inhaltlich stimmt. Daher veröffentlichen
         # wir in diesem Meilenstein nur die geprüften Originalbelege als Aussagen.
-        verified = [c.model_copy(update={'text': c.beleg}) for c in model.aussagen]
-        used = dict.fromkeys(c.quellen_id for c in model.aussagen)
+        verified = [c.model_copy(update={'text': c.beleg}) for c in checked_claims]
+        used = dict.fromkeys(c.quellen_id for c in checked_claims)
         return AnswerResponse(status='belegt',
             antwort='In den Unterlagen steht:\n\n'+'\n\n'.join(f'„{c.beleg}“ [{c.quellen_id}]' for c in verified),
             quellen=[AnswerSource(id=sid, **sources[sid].model_dump()) for sid in used],
