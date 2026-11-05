@@ -1,0 +1,5 @@
+# Nie committen: installierte Pakete, Build-Ausgabe, lokale Einstellungen/Geheimnisse
+node_modules
+dist
+.env.local
+.env.*.local

@@ -1,0 +1,18 @@
+/* Platzhalter-Styles für Schritt 1. Das echte Design (Farben, Abstände) kommt in Schritt 4. */
+body {
+  margin: 0;
+  font-family: system-ui, 'Segoe UI', sans-serif;
+  line-height: 1.5;
+}
+
+.seite {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 2rem 1rem;
+}
+
+button {
+  font: inherit;
+  padding: 0.5rem 1rem;
+  cursor: pointer;
+}
