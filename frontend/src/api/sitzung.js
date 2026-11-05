@@ -99,6 +99,25 @@ export async function sitzungVerwerfen() {
   await beendeSitzung()
 }
 
+// Für die übrigen POST-Aufrufe (Werkzeuge wie „Mehr lesen“, Suche, Frage): Hat der Browser eine Demo-Sitzung (Cookie),
+// verlangt das Backend bei jedem POST das CSRF-Token. senden(headers) bekommt das Token aus dem Speicher.
+// 403 = Token fehlt oder ist veraltet (z. B. nach Neuladen) -> einmal neu holen und wiederholen. Gibt es gar keine
+// Sitzung, bleibt die ursprüngliche Antwort: Ohne Cookie wird hier nie eine Sitzung angelegt.
+// 401 = Sitzung lief während dieser Seite ab -> neue Sitzung (ohne Gedächtnis), einmal wiederholen.
+export async function mitSitzungsToken(senden) {
+  const kopf = () => (csrf ? { 'X-CSRF-Token': csrf } : {})
+  const hatteToken = csrf !== null
+  let response = await senden(kopf())
+  if (response.status === 403) {
+    if (await ladeSitzung()) response = await senden(kopf())
+  } else if (response.status === 401 && hatteToken) {
+    csrf = null
+    await starteSitzung()
+    response = await senden(kopf())
+  }
+  return response
+}
+
 // Startet POST /api/v1/chat/stream und liefert die Ereignisse. Vor dem Streamen: 403 = CSRF veraltet (z. B. anderer
 // Tab hat neu geladen) -> Token neu holen; 401 = Sitzung abgelaufen -> neue Sitzung (ohne Gedächtnis). Je ein Versuch.
 export async function streameFrage(frage, { signal }) {
