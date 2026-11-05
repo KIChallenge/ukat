@@ -88,12 +88,10 @@ function Denkt({ text }) {
   )
 }
 
-// Was während des Streamens schon feststeht: die geprüften Zitate (sources) und die wachsende Erklärung.
+// Was während des Streamens schon feststeht: die wachsende Erklärung (die Zitate zeigt erst das Ergebnis).
 // Vorläufig: Das Ergebnis (result) ersetzt diesen Stand; bei Abbruch verschwindet er ganz.
 function Zwischenstand({ lauf }) {
-  const zwischen = lauf.zwischen
-  const mitBelegen = zwischen !== null && zwischen.quellen.length > 0
-  const quellenIds = zwischen?.quellen.map((quelle) => quelle.id) ?? []
+  const quellenIds = lauf.zwischen?.quellen.map((quelle) => quelle.id) ?? []
 
   return (
     <article className="antwort antwort--laeuft" aria-busy="true" aria-label="Antwort wird erstellt">
@@ -101,11 +99,6 @@ function Zwischenstand({ lauf }) {
         <Markdown text={lauf.erklaerung} quellenIds={quellenIds} streamt />
       ) : (
         <Denkt text={PHASEN[lauf.phase] ?? PHASEN.suche} />
-      )}
-      {mitBelegen && (
-        <div className="belege">
-          <Markdown text={zwischen.antwort} quellenIds={quellenIds} />
-        </div>
       )}
     </article>
   )

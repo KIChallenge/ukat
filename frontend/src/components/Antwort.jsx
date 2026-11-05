@@ -6,13 +6,14 @@ import QuellenSuche from './QuellenSuche.jsx'
 
 // Eine Antwort des Lotsen: Text als Markdown mit Quellenverweisen, aufklappbare Quellen mit markierten
 // Belegstellen, Aktionen. Ein Abzeichen gibt es nur, wenn die Antwort nicht belegt oder aufgezeichnet ist.
-// Mit Erklärung (KI-Umschreibung aus dem Stream) steht sie oben; die geprüften Originalzitate bleiben getrennt
-// darunter sichtbar (docs/frontend-api.md: Umschreibung nie mit wörtlichen Zitaten vermischen).
+// Mit Erklärung (KI-Umschreibung aus dem Stream) wird nur sie gezeigt; die geprüften Originalzitate bleiben
+// getrennt im Quellen-Bereich sichtbar (docs/frontend-api.md: Umschreibung nie mit wörtlichen Zitaten vermischen).
 export default function Antwort({ nachricht, gesperrt = false, onWiederholen }) {
   const { daten, demo } = nachricht
   const belegt = daten.status === 'belegt'
   const quellenIds = daten.quellen.map((quelle) => quelle.id)
-  const [quellenOffen, setQuellenOffen] = useState(false)
+  // Ohne Erklärung sind die Quellen mit den Zitaten der eigentliche Inhalt, also gleich offen
+  const [quellenOffen, setQuellenOffen] = useState(!daten.erklaerung?.text)
   const [ziel, setZiel] = useState(null) // { id, mal }: mal ändert sich bei jedem Klick, auch auf dieselbe Quelle
 
   const ankerPraefix = `quelle-${nachricht.id}`
@@ -74,20 +75,12 @@ export default function Antwort({ nachricht, gesperrt = false, onWiederholen }) 
   )
 }
 
-// Erklärung und geprüfte Zitate; ohne Erklärung nur die Zitate (gleiches Bild wie der Zwischenstand beim Streamen).
+// Nur die Erklärung als Text; die geprüften Zitate stehen markiert im Quellen-Bereich.
+// Nicht belegte Antworten haben keine Zitate, ihr Hinweistext bleibt sichtbar.
 function AntwortText({ daten, quellenIds, onVerweis }) {
-  const erklaerung = daten.erklaerung?.text
-  if (!erklaerung) return <Markdown text={daten.antwort} quellenIds={quellenIds} onVerweis={onVerweis} />
-  return (
-    <>
-      <Markdown text={erklaerung} quellenIds={quellenIds} onVerweis={onVerweis} />
-      {daten.antwort && (
-        <div className="belege">
-          <Markdown text={daten.antwort} quellenIds={quellenIds} onVerweis={onVerweis} />
-        </div>
-      )}
-    </>
-  )
+  const text = daten.erklaerung?.text || (daten.status === 'belegt' ? '' : daten.antwort)
+  if (!text) return null
+  return <Markdown text={text} quellenIds={quellenIds} onVerweis={onVerweis} />
 }
 
 function KopierKnopf({ text }) {
