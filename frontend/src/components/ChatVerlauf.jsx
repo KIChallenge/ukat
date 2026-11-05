@@ -9,6 +9,7 @@ const PHASEN = {
   suche: 'Suche passende Quellen …',
   belege: 'Prüfe die Zitate …',
   erklaerung: 'Formuliere die Antwort …',
+  plan: 'Aktualisiere Ihren Plan …',
 }
 
 // Der Verlauf eines Chats. Neue Nachrichten scrollen nach unten. Während eine Antwort hereinströmt, folgt die Ansicht

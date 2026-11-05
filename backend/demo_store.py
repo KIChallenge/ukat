@@ -17,6 +17,7 @@ SESSION_SECONDS = 30 * 86400
 MAX_SESSIONS = 500
 MAX_TURNS = 30
 MAX_ANSWER_BYTES = 32 * 1024
+MAX_PLAN_BYTES = 16 * 1024
 
 
 def _now() -> float:
@@ -54,6 +55,10 @@ class DemoStore:
                     frage TEXT NOT NULL, antwort TEXT NOT NULL
                 );
                 CREATE INDEX IF NOT EXISTS demo_turns_principal ON demo_turns(principal, id);
+                CREATE TABLE IF NOT EXISTS demo_plans (
+                    principal TEXT PRIMARY KEY REFERENCES demo_sessions(principal) ON DELETE CASCADE,
+                    plan TEXT NOT NULL
+                );
             ''')
 
     def _purge(self) -> None:
@@ -141,6 +146,31 @@ class DemoStore:
             self.conn.execute('''DELETE FROM demo_turns WHERE principal=? AND id NOT IN (
                 SELECT id FROM demo_turns WHERE principal=? ORDER BY id DESC LIMIT ?
             )''', (principal, principal, MAX_TURNS))
+            return True
+
+    def plan(self, principal: str) -> str | None:
+        if _digest(principal) is None:
+            return None
+        with self.lock, self.conn:
+            self._purge()
+            row = self.conn.execute('SELECT plan FROM demo_plans WHERE principal=?', (principal,)).fetchone()
+            return row['plan'] if row else None
+
+    def save_plan(self, principal: str, plan: dict) -> bool:
+        if _digest(principal) is None or not isinstance(plan, dict):
+            return False
+        try:
+            serialized = json.dumps(plan, ensure_ascii=False, separators=(',', ':'), allow_nan=False)
+        except (TypeError, ValueError, RecursionError):
+            return False
+        if len(serialized.encode('utf-8')) > MAX_PLAN_BYTES:
+            return False
+        with self.lock, self.conn:
+            self._purge()
+            if self.conn.execute('SELECT 1 FROM demo_sessions WHERE principal=?', (principal,)).fetchone() is None:
+                return False
+            self.conn.execute('INSERT INTO demo_plans VALUES (?,?) ON CONFLICT(principal) DO UPDATE SET plan=excluded.plan',
+                              (principal, serialized))
             return True
 
     def revoke(self, token: str) -> str | None:

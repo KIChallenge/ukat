@@ -231,7 +231,6 @@ mark {
   color: var(--farbe-navy);
 }
 
-
 /* Logo der österreichischen Sozialversicherung: Tropfen (Seitenleiste, leerer Chat) und Tropfen mit Schriftzug */
 .markenzeichen {
   display: block;
@@ -423,7 +422,6 @@ mark {
   border-top: 1px solid var(--farbe-rand);
 }
 
-
 .konto {
   position: relative;
 }
@@ -608,7 +606,6 @@ mark {
   color: var(--farbe-text);
 }
 
-
 /* ---------- Leerer Chat ---------- */
 .willkommen {
   display: flex;
@@ -668,7 +665,6 @@ mark {
 .vorschlag:disabled {
   opacity: 0.55;
 }
-
 
 /* ---------- Verlauf ---------- */
 .verlauf {
@@ -800,7 +796,6 @@ mark {
   height: 0.9rem;
 }
 
-
 .abzeichen--offen {
   color: var(--farbe-warn);
   background: var(--farbe-warn-grund);
@@ -810,7 +805,6 @@ mark {
   color: var(--farbe-text-leise);
   background: var(--farbe-seite-aktiv);
 }
-
 
 /* Schreibmarke am Ende des Textes, solange die Antwort hereinströmt */
 .md--streamt > :last-child::after {
@@ -1269,7 +1263,6 @@ mark {
   color: var(--farbe-fehler);
 }
 
-
 /* ---------- Anmeldung ---------- */
 .login {
   display: flex;
@@ -1352,7 +1345,6 @@ mark {
   color: var(--farbe-fehler);
 }
 
-
 .login__trenner {
   display: flex;
   align-items: center;
@@ -1424,7 +1416,6 @@ mark {
   display: flex;
   margin: 1rem auto 0;
 }
-
 
 /* ---------- Schmale Bildschirme: Seitenleiste als Schublade ---------- */
 @media (max-width: 767px) {
@@ -1516,5 +1507,303 @@ mark {
 
   .verlauf {
     overflow: visible;
+  }
+}
+
+/* ---------- Schrittplan (Symbolspalte zwischen Chatliste und Chat) und Sprechblase ---------- */
+:root {
+  --plan-breite: 4rem;
+  --farbe-in-arbeit: #0b5cad;
+  --farbe-in-arbeit-grund: #e8f1fb;
+}
+
+.app--plan {
+  grid-template-columns: var(--leiste-breite) var(--plan-breite) minmax(0, 1fr);
+}
+
+.app--plan.app--eingeklappt {
+  grid-template-columns: var(--plan-breite) minmax(0, 1fr);
+}
+
+.plan {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  height: 100vh;
+  height: 100dvh;
+  overflow-y: auto;
+  padding: 0.75rem 0.5rem;
+  background: var(--farbe-flaeche);
+}
+
+.unsichtbar {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* Schritte als Routenlinie wie im Prototyp: kleine runde Symbole, senkrecht verbunden */
+.plan__schritte {
+  display: flex;
+  flex-direction: column;
+  /* senkrecht mittig; bei vielen Schritten bleibt die Spalte trotzdem von oben scrollbar */
+  margin: auto 0;
+  padding: 0;
+  list-style: none;
+}
+
+.route-schritt {
+  position: relative;
+}
+
+/* Verbindungslinie zum nächsten Punkt */
+.route-schritt:not(:last-child)::before {
+  position: absolute;
+  top: 2.6rem;
+  bottom: -0.35rem;
+  left: calc(50% - 1px);
+  width: 2px;
+  content: '';
+  background: var(--farbe-rand);
+}
+
+.route-schritt--done:not(:last-child)::before {
+  background: var(--farbe-marke);
+}
+
+.route-schritt__knoten {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  min-height: 3rem;
+  padding: 0.35rem;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--farbe-text);
+}
+
+.route-schritt__knoten:hover {
+  background: var(--farbe-seite);
+}
+
+.route-schritt__knoten[aria-expanded='true'] {
+  background: var(--farbe-marke-hell);
+}
+
+.route-schritt__punkt {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 2px solid var(--farbe-marke);
+  border-radius: 50%;
+  background: var(--farbe-flaeche);
+  color: var(--farbe-marke);
+}
+
+.route-schritt__punkt .lucide {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+
+.route-schritt--done .route-schritt__punkt {
+  background: var(--farbe-marke);
+  color: #fff;
+}
+
+.route-schritt--in_progress .route-schritt__punkt {
+  box-shadow:
+    0 0 0 3px var(--farbe-marke-hell),
+    0 0 0 5px var(--farbe-marke);
+}
+
+.route-schritt--skipped .route-schritt__punkt {
+  border-style: dashed;
+  border-color: var(--farbe-text-blass);
+  background: var(--farbe-seite);
+  color: var(--farbe-text-blass);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .route-schritt__punkt {
+    transition:
+      background-color 400ms ease,
+      color 400ms ease,
+      box-shadow 400ms ease;
+  }
+}
+
+.status-chip {
+  flex: none;
+  padding: 0.1rem 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  white-space: nowrap;
+  border-radius: 999px;
+  background: var(--farbe-seite-aktiv);
+  color: var(--farbe-text-leise);
+}
+
+.status-chip--in_progress {
+  background: var(--farbe-in-arbeit-grund);
+  color: var(--farbe-in-arbeit);
+}
+
+.status-chip--done {
+  background: var(--farbe-ok-grund);
+  color: var(--farbe-ok);
+}
+
+/* Sprechblase rechts neben dem gewählten Schritt; --pfeil = Höhe der Pfeilspitze in der Blase */
+.schritt-blase {
+  position: fixed;
+  z-index: 40;
+  width: min(22rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+  padding: 0.9rem 1rem 0.75rem;
+  border: 1px solid var(--farbe-rand-stark);
+  border-radius: 14px;
+  background: var(--farbe-flaeche);
+  box-shadow: var(--schatten-menue);
+  animation: blase-auf 0.14s ease-out;
+}
+
+.schritt-blase:focus {
+  outline: none;
+}
+
+.schritt-blase:not(.schritt-blase--unten)::after {
+  position: absolute;
+  top: calc(var(--pfeil, 28px) - 7px);
+  left: -8px;
+  width: 14px;
+  height: 14px;
+  content: '';
+  border-bottom: 1px solid var(--farbe-rand-stark);
+  border-left: 1px solid var(--farbe-rand-stark);
+  background: var(--farbe-flaeche);
+  transform: rotate(45deg);
+}
+
+.schritt-blase--unten {
+  inset: auto 0 0 0;
+  width: auto;
+  max-height: 75dvh;
+  border-radius: 16px 16px 0 0;
+  animation-name: blatt-auf;
+}
+
+@keyframes blase-auf {
+  from {
+    opacity: 0;
+    transform: translateX(-6px);
+  }
+}
+
+@keyframes blatt-auf {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+.schritt-blase__kopf {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.schritt-blase__titel {
+  flex: 1;
+  margin: 0.2rem 0 0;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--farbe-navy);
+}
+
+.schritt-blase__kopf .status-chip {
+  margin-top: 0.25rem;
+}
+
+.schritt-blase__text {
+  margin: 0.6rem 0 0.75rem;
+  font-size: 0.92rem;
+  line-height: 1.5;
+}
+
+.schritt-blase > :last-child {
+  margin-bottom: 0;
+}
+
+.schritt-blase__dateien {
+  margin: -0.35rem 0 0.75rem;
+  font-size: 0.82rem;
+  color: var(--farbe-text-leise);
+}
+
+.schritt-aktionen__liste {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.schritt-aktion {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 2.5rem;
+  padding: 0.45rem 0.7rem;
+  font-size: 0.88rem;
+  text-align: left;
+  border: 1px solid var(--farbe-rand);
+  border-radius: 8px;
+  background: var(--farbe-flaeche);
+  color: var(--farbe-text);
+}
+
+.schritt-aktion:hover:not(:disabled) {
+  border-color: var(--farbe-marke-text);
+  background: var(--farbe-marke-hell);
+}
+
+.schritt-aktion:disabled {
+  opacity: 0.55;
+}
+
+.schritt-aktion .lucide {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  color: var(--farbe-marke-text);
+}
+
+.schritt-aktionen__fehler {
+  margin: 0.5rem 0 0;
+  font-size: 0.82rem;
+  color: var(--farbe-fehler);
+}
+
+@media (max-width: 767px) {
+  .app--plan,
+  .app--plan.app--eingeklappt {
+    grid-template-columns: var(--plan-breite) minmax(0, 1fr);
+  }
+
+  .plan {
+    padding: 0.5rem 0.25rem;
+  }
+}
+
+@media print {
+  .plan,
+  .schritt-blase {
+    display: none !important;
   }
 }

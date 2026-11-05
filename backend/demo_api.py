@@ -15,6 +15,8 @@ from backend.agent import PublicAgent, RetrievalFailure, evidence_from
 from backend.assistant import medical_request, unknown
 from backend.models import AnswerResponse, Clarification, QuestionRequest, Explanation
 from backend.planner import plan_turn
+from backend.plan import (add_clarification, answer_clarifications, empty_plan, load_templates, parse_stored,
+    referenced, revise_plan, with_artifacts)
 from backend.runtime import DemoExecutor, LibraryRuntime
 from backend.tool_service import ToolService
 from backend.usage import UsageMeter
@@ -83,6 +85,34 @@ class DemoAPI:
             raise HTTPException(401,'Bitte zuerst die Demo starten.')
         return account
 
+    def artifacts(self,principal):
+        lookup=getattr(self.executor,'plan_artifacts',None)
+        if lookup is None:
+            return None
+        try:
+            return lookup(principal)
+        except Exception:
+            logging.getLogger(__name__).warning('Plan artifacts are unavailable.')
+            return None
+
+    def current_plan(self,principal):
+        return parse_stored(self.store.plan(principal)) if principal else empty_plan()
+
+    async def revise(self,principal,frage,answer,meter,lookups=(),plan=None):
+        """Catalogue templates for cited or looked-up benefits/forms, then one bounded model revision.
+
+        Cited sources come first; then entries the agent read with get_benefit/get_form even
+        if the answer quoted another source (search hits alone do not count).
+        """
+        plan=plan if plan is not None else self.current_plan(principal)
+        sources=[*answer.quellen,*({'read':lookup} for lookup in lookups)]
+        templates=await load_templates(self.scoped_service(),
+            referenced(sources,'get_benefit','benefit_id'),referenced(sources,'get_form','form_id'),
+            {s['id'] for s in plan['steps']})
+        messages=[t['frage'] for t in self.store.history(principal)]+[frage]
+        text=(answer.erklaerung.text if answer.erklaerung else '') or answer.antwort
+        return await revise_plan(self.assistant,plan,templates,messages=messages,answer=text,meter=meter)
+
     def scoped_service(self):
         return ToolService(self.service.registry,DemoExecutor(self.executor,active=self.store.is_active),
             self.telemetry,output_bytes=self.service.output_bytes,timeout_seconds=self.service.timeout_seconds)
@@ -94,9 +124,13 @@ class DemoAPI:
         def event(name,data):
             return 'event: '+name+'\ndata: '+json.dumps(data,ensure_ascii=False,separators=(',',':'))+'\n\n'
         try:
-            async with asyncio.timeout(self.settings.agent_timeout_seconds):
+            async with asyncio.timeout(self.settings.agent_timeout_seconds) as budget:
                 gathered=None
                 plan=None
+                planbar=False
+                # This message answers any clarification step still open from the last turn.
+                stored_plan=self.current_plan(principal)
+                steps_plan=answer_clarifications(stored_plan,prompt.frage)
                 memory_update=None
                 question=prompt.frage
                 memories=self.memory.store.list(user) if self.memory is not None and user else []
@@ -124,6 +158,7 @@ class DemoAPI:
                     elif medical_request(question):
                         answer=unknown('Medizinische Diagnosen und Therapieentscheidungen gehören zu den zuständigen Gesundheitsberufen.')
                     else:
+                        planbar=True
                         yield event('status',{'phase':'suche','text':'Ich suche passende Originalquellen.'})
                         service=self.scoped_service()
                         if self.settings.agent_enabled:
@@ -158,12 +193,30 @@ class DemoAPI:
                     answer.erklaerung=explanation
                 if plan is not None and answer.status!='rueckfrage':
                     answer.vorschlaege=plan.follow_ups
+                revision=None
+                # Leave two seconds of the turn budget for saving and sending the answer.
+                left=budget.when()-asyncio.get_running_loop().time()-2
+                if planbar and answer.status in ('belegt','nicht_belegt') and left>=1:
+                    yield event('status',{'phase':'plan','text':'Ich aktualisiere Ihren Plan.'})
+                    try:
+                        async with asyncio.timeout(min(left,15)):
+                            revision=await self.revise(principal,prompt.frage,answer,meter,
+                                gathered.lookups if gathered is not None else (),plan=steps_plan)
+                    except Exception:
+                        # The plan is navigation; its failure never fails the answer.
+                        logging.getLogger(__name__).warning('Plan revision failed.')
                 answer.gedaechtnis=memory_update
                 answer.usage=meter.summary()
                 if await request.is_disconnected():
                     return
                 if not self.store.append(principal,prompt.frage,answer.model_dump()):
                     raise HTTPException(409,'Antwort konnte nicht im Demo-Verlauf gespeichert werden.')
+                if revision is not None:
+                    steps_plan=revision.plan
+                if answer.status=='rueckfrage' and answer.rueckfrage is not None:
+                    steps_plan=add_clarification(steps_plan,answer.rueckfrage.frage)
+                if steps_plan!=stored_plan and self.store.save_plan(principal,steps_plan):
+                    yield event('plan',with_artifacts(steps_plan,self.artifacts(principal)))
                 status=answer.status
                 yield event('result',answer.model_dump())
                 yield event('done',{'ok':True})
@@ -230,6 +283,11 @@ class DemoAPI:
             principal=self.principal(request,required=True)
             return JSONResponse({'turns':self.store.history(principal)},headers=HEADERS)
 
+        @app.get('/api/v1/chat/plan')
+        async def chat_plan(request:Request):
+            principal=self.principal(request,required=True)
+            return JSONResponse(with_artifacts(self.current_plan(principal),self.artifacts(principal)),headers=HEADERS)
+
         @app.delete('/api/v1/demo/session')
         async def clear_demo(request:Request):
             principal=self.principal(request,required=True,write=True)
@@ -251,7 +309,7 @@ class DemoAPI:
 
         @app.post('/api/v1/chat/stream',
             openapi_extra={'requestBody':{'required':True,'content':{'application/json':{'schema':QuestionRequest.model_json_schema()}}}},
-            responses={200:{'content':{'text/event-stream':{'schema':{'type':'string'}}},'description':'SSE status/sources/explanation_delta/result/error/done'}})
+            responses={200:{'content':{'text/event-stream':{'schema':{'type':'string'}}},'description':'SSE status/rueckfrage/sources/explanation_delta/plan/result/error/done'}})
         async def stream_chat(request:Request):
             principal=self.principal(request,required=True,write=True)
             user=None

@@ -10,6 +10,7 @@ import {
   streamingVerfuegbar,
 } from './api/sitzung.js'
 import { ladeChats, neueId, neuesteZuerst, speichereChats, titelAus } from './chats.js'
+import { normalisierePlan } from './plan.js'
 import { isDirectFormRequest } from './forms/intent.js'
 
 // Server-Budget 50 s für die ganze Antwort; wir warten etwas länger (docs/frontend-api.md)
@@ -96,10 +97,11 @@ export function useChats(kontoId, { demo, onFormRequest }) {
         // Demo auf dem Server doch nicht aktiv: diese und weitere Fragen zustandslos beantworten
         if (error?.status !== 404) throw error
         streamingAbschalten()
-        return await stelleFrage(frage)
+        return { daten: await stelleFrage(frage), plan: null }
       }
 
       let ergebnis = null
+      let plan = null
       let fertig = false
       for await (const { event, data } of await streameFrage(frage, { signal: controller.signal, nutzer: kontoId })) {
         if (event === 'status') {
@@ -110,6 +112,9 @@ export function useChats(kontoId, { demo, onFormRequest }) {
         } else if (event === 'explanation_delta') {
           const text = typeof data?.text === 'string' ? data.text : ''
           setLauf((stand) => stand && { ...stand, erklaerung: stand.erklaerung + text })
+        } else if (event === 'plan') {
+          // Gilt erst mit dem erfolgreichen Ende der Antwort, wie das Ergebnis
+          plan = normalisierePlan(data)
         } else if (event === 'result') {
           ergebnis = normalisiereFrage(data)
         } else if (event === 'error') {
@@ -121,7 +126,7 @@ export function useChats(kontoId, { demo, onFormRequest }) {
       }
       // Ende ohne Ergebnis und erfolgreiches done = unterbrochen; nichts davon wird angezeigt
       if (!ergebnis || !fertig) throw streamFehler('unterbrochen')
-      return ergebnis
+      return { daten: ergebnis, plan }
     } catch (error) {
       if (grund === 'stopp') throw streamFehler('gestoppt')
       if (grund === 'zeit') throw Object.assign(new Error('Zeitlimit'), { name: 'TimeoutError' })
@@ -136,11 +141,26 @@ export function useChats(kontoId, { demo, onFormRequest }) {
   // gerade sichtbaren Chat: Wer während des Wartens wechselt, bekommt die Antwort trotzdem an die richtige Stelle.
   async function beantworte(chatId, nachrichtId, frage, mitDemo) {
     try {
-      const daten =
+      const { daten, plan } =
         !mitDemo && (await streamingVerfuegbar())
           ? await beantworteStream(chatId, nachrichtId, frage)
-          : await stelleFrage(frage, { demo: mitDemo })
-      aendereNachricht(chatId, nachrichtId, { status: 'ok', daten, demo: mitDemo, fehler: undefined })
+          : { daten: await stelleFrage(frage, { demo: mitDemo }), plan: null }
+      // Der Plan gehört zum Chat (kommt nur mit, wenn er sich geändert hat)
+      setChats((alle) =>
+        alle.map((chat) =>
+          chat.id !== chatId
+            ? chat
+            : {
+                ...chat,
+                plan: plan ?? chat.plan ?? null,
+                nachrichten: chat.nachrichten.map((nachricht) =>
+                  nachricht.id === nachrichtId
+                    ? { ...nachricht, status: 'ok', daten, demo: mitDemo, fehler: undefined }
+                    : nachricht,
+                ),
+              },
+        ),
+      )
     } catch (error) {
       aendereNachricht(chatId, nachrichtId, { status: 'fehler', daten: undefined, fehler: fehlerInfo(error) })
     } finally {
@@ -170,7 +190,13 @@ export function useChats(kontoId, { demo, onFormRequest }) {
       )
     } else {
       chatId = neueId()
-      const chat = { id: chatId, titel: titelAus(text), erstellt: jetzt, geaendert: jetzt, nachrichten: [nutzer, lotse] }
+      const chat = {
+        id: chatId,
+        titel: titelAus(text),
+        erstellt: jetzt,
+        geaendert: jetzt,
+        nachrichten: [nutzer, lotse],
+      }
       setChats((alle) => [chat, ...alle])
       setAktivId(chatId)
     }

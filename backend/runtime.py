@@ -62,6 +62,16 @@ class LibraryRuntime:
             raise RuntimeUnavailable()
         return self.service.private.get_pdf(account_id,ref)
 
+    def plan_artifacts(self,account_id):
+        """Which files exist for this session: draft and document ids only, no content."""
+        if self.service is None:
+            self.initialize()
+        if self.service is None:
+            raise RuntimeUnavailable()
+        private=self.service.private
+        return {'drafts':[{'draft_id':d['draft_id'],'form_id':d['form_id']} for d in private.drafts(account_id)],
+                'documents':[{'document_id':d['document_id'],'status':d['status']} for d in private.documents(account_id)]}
+
     def upload_document(self,account_id,filename,mime,data,person_id=None):
         if self.service is None:
             self.initialize()
