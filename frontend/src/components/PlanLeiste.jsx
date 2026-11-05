@@ -17,7 +17,7 @@ const ART_ICON = {
 // Der Schrittplan als schmale Spalte zwischen Chatliste und Chat: nur die runden Symbole, sonst nichts. Titel, Status,
 // die Zusammenfassung des Lotsen und ggf. eine Datei-Aktion stehen in der Sprechblase rechts daneben (über dem Chat).
 // Schritte und Status setzt der Lotse. Ohne Plan bleibt die Spalte leer. Schmal: die Sprechblase ist ein Blatt unten.
-export default function PlanLeiste({ plan }) {
+export default function PlanLeiste({ plan, children }) {
   const [gewaehlt, setGewaehlt] = useState(null)
   const knoepfe = useRef(new Map())
   const schritt = plan?.steps.find((s) => s.id === gewaehlt) ?? null
@@ -37,6 +37,7 @@ export default function PlanLeiste({ plan }) {
 
   return (
     <aside className="plan" aria-label="Ihr Plan">
+      {children}
       {plan && (
         <ol className="plan__schritte">
           {plan.steps.map((s) => {

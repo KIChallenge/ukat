@@ -1545,6 +1545,12 @@ mark {
   white-space: nowrap;
 }
 
+/* Knopf „Seitenleiste öffnen“ oben in der Plan-Spalte, auf einer Höhe mit der Kopfleiste */
+.plan > .kopfleiste__leiste {
+  align-self: center;
+  margin-top: -0.25rem;
+}
+
 /* Schritte als Routenlinie wie im Prototyp: kleine runde Symbole, senkrecht verbunden */
 .plan__schritte {
   display: flex;
@@ -1798,6 +1804,10 @@ mark {
 
   .plan {
     padding: 0.5rem 0.25rem;
+  }
+
+  .plan > .kopfleiste__leiste {
+    margin-top: 0;
   }
 }
 

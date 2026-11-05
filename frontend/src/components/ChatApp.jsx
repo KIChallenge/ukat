@@ -58,6 +58,19 @@ export default function ChatApp({ konto, onAbmelden, grosseSchrift, onSchriftUms
     }
   }
 
+  // Mit Plan-Spalte steht der Knopf oben in der Spalte (ganz links), sonst in der Kopfleiste
+  const leisteKnopf = (
+    <button
+      type="button"
+      className="icon-knopf kopfleiste__leiste"
+      aria-label="Seitenleiste öffnen"
+      title="Seitenleiste öffnen"
+      onClick={leisteOeffnen}
+    >
+      <PanelLeftOpen aria-hidden="true" />
+    </button>
+  )
+
   function leisteSchliessen() {
     if (istSchmal()) {
       setSchublade(false)
@@ -138,20 +151,12 @@ export default function ChatApp({ konto, onAbmelden, grosseSchrift, onSchriftUms
       {gedaechtnisOffen && <GedaechtnisDialog konto={konto} onClose={() => setGedaechtnisOffen(false)} />}
       {schublade && <div className="schleier" aria-hidden="true" onClick={() => setSchublade(false)} />}
 
-      {mitPlan && <PlanLeiste plan={plan} />}
+      {mitPlan && <PlanLeiste plan={plan}>{leisteKnopf}</PlanLeiste>}
 
       <main className="haupt" id="inhalt">
         <header className="kopfleiste">
           <div className="kopfleiste__links">
-            <button
-              type="button"
-              className="icon-knopf kopfleiste__leiste"
-              aria-label="Seitenleiste öffnen"
-              title="Seitenleiste öffnen"
-              onClick={leisteOeffnen}
-            >
-              <PanelLeftOpen aria-hidden="true" />
-            </button>
+            {!mitPlan && leisteKnopf}
             <button
               type="button"
               className="icon-knopf kopfleiste__neu"
