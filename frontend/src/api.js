@@ -15,6 +15,7 @@ import {
   normalisiereSuche,
 } from './api/normalisieren.js'
 import { mockFrage } from './mock/frage.js'
+import { mitSitzungsToken } from './api/sitzung.js'
 
 export { SUCHE_MAX_BYTES, darfWiederholen, speicherId, utf8Bytes } from './api/normalisieren.js'
 
@@ -29,13 +30,18 @@ const WERKZEUG_TIMEOUT_MS = 35000
 
 // Gemeinsame Anfrage-Funktion mit Zeitlimit. fetch() wirft bei Netzwerkfehlern, aber NICHT bei
 // HTTP-Fehlern wie 422 oder 500; deshalb prüfen wir response.ok selbst.
+// POST-Aufrufe laufen über mitSitzungsToken: Hat der Browser eine Demo-Sitzung, braucht das Backend das CSRF-Token,
+// sonst antwortet es mit 403 (siehe api/sitzung.js).
 async function anfrage(path, { method = 'GET', body, timeoutMs = 10000 } = {}) {
-  const response = await fetch(`${API_BASE}${path}`, {
-    method,
-    headers: body ? { 'Content-Type': 'application/json' } : undefined,
-    body: body ? JSON.stringify(body) : undefined,
-    signal: AbortSignal.timeout(timeoutMs),
-  })
+  const senden = (extraHeaders = {}) =>
+    fetch(`${API_BASE}${path}`, {
+      method,
+      headers: { ...(body ? { 'Content-Type': 'application/json' } : {}), ...extraHeaders },
+      body: body ? JSON.stringify(body) : undefined,
+      credentials: 'same-origin',
+      signal: AbortSignal.timeout(timeoutMs),
+    })
+  const response = method === 'GET' ? await senden() : await mitSitzungsToken(senden)
   if (!response.ok) {
     const fehlerText = await response.json().catch(() => null)
     throw fehlerAusAntwort(response.status, fehlerText, response.headers.get('Retry-After'))
