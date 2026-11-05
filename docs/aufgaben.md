@@ -438,3 +438,17 @@ geprüft: prefill_form HTTP 200, PDF-Download HTTP 200, echtes Feld Fam.Name
 enthält den Testwert. Sitzung/Entwurf danach gelöscht. Aktuelle Chatoberfläche
 besitzt noch keinen Formularbestätigungs-/Downloadablauf; kein automatisches
 Ausfüllen, Unterschreiben oder Einreichen durch den öffentlichen Chatagenten.
+
+PR #10 gemergt, Frontend `2002bac9c2b0763ccfc3bda8a5bb2ad6e78fe440`
+öffentlich deployed; Backend bleibt `5bcffcf`. Beide vorhandenen Pflege-/
+Dokumenten-Antworten im öffentlichen Browser nach Reload erneut geöffnet:
+keine zusätzlichen Rohzitatblöcke, Quellenchips und zugeklappte Quellenlisten
+weiter vorhanden. Lokaler Build und Review grün, 283 Tests bestanden/1 übersprungen.
+Rückweg: `/etc/svagent/backups/20261105T204203Z-chat-clean-frontend/frontend.link`.
+Browsernachweis außerhalb Git: `.local/chat-clean-public-2002bac.png`.
+
+Markus weist den fehlenden Formularablauf ausdrücklich Samuel zu: vorhandene
+Vorlage/Felder lesen, synthetische Angaben anzeigen und bestätigen lassen,
+prefill_form aufrufen, fehlende/bestätigungsbedürftige/abgelehnte Werte zeigen,
+PDF-Entwurf über den Sitzungs-Cookie herunterladen. Kein neuer Backend-Endpunkt
+erforderlich. Übergabe als Nachricht für Markus vorbereiten; nicht selbst senden.
