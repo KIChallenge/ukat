@@ -79,3 +79,28 @@ The server builds `frontend/` automatically (`npm ci && npm run build`) and serv
 ## Continuing in a new session (prompt template)
 "Read frontend/NOTES.md and frontend/src. Continue with step <N> of the status table. Explain new concepts briefly (I am a
 beginner), verify each step in the browser and with `npm run build`, commit locally, ask before pushing."
+
+## Repositories and submission (important)
+- `origin` = public team repo `KIChallenge/ukat` (everyone can read it). `private` = closed mirror `Samuelk0nrad/sv-ki-challenge`
+  (the team works there for now; branch `frontend/start` already exists there).
+- The organisers require the FINAL results in the assigned public repo `KIChallenge/ukat` (code, config without secrets, docs, README with:
+  solution + approach, how to run, dependencies, configuration steps, known limitations) and `KI-Challenge_UseCase.yaml` with `use_case: uc1` in the root.
+  Plan the last merge/push into `KIChallenge/ukat` well before the end (jury Fri 10:00-11:30, final 12:00). Agree who does it.
+- Other teams' public repos (checked 05.11. ~16:00): most are still empty; only a few have real work. Re-check at 20:00 and Fri 08:00, take ideas, not code.
+
+## Model guidance: Sonnet by default, Opus at checkpoints
+Use a NEW session for Opus (switching inside a long session re-reads the whole context at full price). Start it with
+"Read frontend/NOTES.md ...", ask for review/ideas only, write the decisions back here, then implement with Sonnet.
+| Checkpoint | When | Model / effort |
+| --- | --- | --- |
+| A. Demo storyline + visual concept + screen list | before building step 7 | Opus, Medium |
+| B. Talk track and answers to jury questions (15 min expert jury, 5 min final) | after step 9 | Opus, Medium |
+| C. UI review with screenshots (what looks weak for a jury?) | ~22:00 and 07:00 | Opus, Medium |
+| D. One hard architecture/trade-off decision (only if blocked) | on demand | Opus, High, once |
+Everything else (components, CSS, tests, commits, README, reports): Sonnet.
+
+## Ambition roadmap (value per hour; see status table for done steps)
+Guided flow "Lotse-Pfad" (situation -> responsible office -> forms -> documents -> next steps) / Insights view for the
+Dachverband (statistics, knowledge gaps, source inventory) / form prefill preview with missing-fields dialogue /
+document upload with highlighted explicit recommendations (mock until backend) / personalisation: UI languages,
+simple-language mode, voice in/out / presenter mode (guided tour, replay, reset, QR code to the live URL) / final README.
