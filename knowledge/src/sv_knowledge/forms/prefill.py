@@ -86,13 +86,14 @@ def run(form: dict, key_values: list[dict], field_values: list[dict], has_repres
     res = PrefillResult()
     fields = {f["field_id"]: f for f in form["fields"]}
 
+    # key_values are already resolved and verified upstream (origin: user_stated | profile | document)
     persons: dict[str, dict] = {"applicant": {}, "representative": {}}
+    origins: dict[tuple[str, str], str] = {}
     for kv in key_values:
-        if kv["origin"] != "user_stated":
-            _reject(res, "evidence_not_found", "Document facts are not available yet; ask the user to confirm the value.", key=kv["key"])
-            continue
+        subject = kv.get("subject", "applicant")
         try:
-            persons[kv.get("subject", "applicant")][kv["key"]] = normalize(kv["key"], kv["value"])
+            persons[subject][kv["key"]] = normalize(kv["key"], kv["value"])
+            origins[(subject, kv["key"])] = kv["origin"]
         except InvalidValue as e:
             _reject(res, "invalid_value", f"{kv['key']}: {e}", key=kv["key"])
 
@@ -105,12 +106,10 @@ def run(form: dict, key_values: list[dict], field_values: list[dict], has_repres
             _reject(res, "institution_only", "This field is completed by the physician or institution.", field_id=f["field_id"])
         elif f["policy"] == "signature_only":
             _reject(res, "signature_only", "Signatures are never filled in.", field_id=f["field_id"])
-        elif fv["origin"] != "user_stated":
-            code = "not_applicable" if f["health_related"] else "evidence_not_found"
-            _reject(res, code, "Health-related fields take only the user's own statement." if f["health_related"]
-                    else "Document facts are not available yet; ask the user to confirm the value.", field_id=f["field_id"])
+        elif fv["origin"] != "user_stated" and f["health_related"]:
+            _reject(res, "not_applicable", "Health-related fields take only the user's own statement.", field_id=f["field_id"])
         else:
-            explicit[f["field_id"]] = fv["value"]
+            explicit[f["field_id"]] = (fv["value"], fv["origin"])  # document values were verified upstream
 
     continuation_owner = {f["continues_in"]: f["field_id"] for f in form["fields"] if f.get("continues_in")}
 
@@ -121,11 +120,11 @@ def run(form: dict, key_values: list[dict], field_values: list[dict], has_repres
         subject = f["subject"] if f["subject"] in persons else None
         value, origin = None, None
         if fid in explicit:
-            value, origin = explicit[fid], "user_stated"
+            value, origin = explicit[fid]
         elif subject and f.get("key") and not f["health_related"]:
             v = persons[subject].get(f["key"])
             if v is not None and str(v) not in f.get("skip_values", []):
-                value, origin = v, "user_stated"
+                value, origin = v, origins[(subject, f["key"])]
         if value is None and f.get("compose") and (subject or "{today}" == f["compose"]):
             composed = compose(f["compose"], persons.get(subject or "applicant", {}))
             if composed and (f["compose"] == "{today}" or persons.get(subject or "applicant")):
@@ -156,11 +155,11 @@ def run(form: dict, key_values: list[dict], field_values: list[dict], has_repres
                 if not isinstance(value, bool):
                     raise InvalidValue("expected true or false")
                 pdf_value, shown = value, value
-            elif f["type"] == "date" and origin == "user_stated":
+            elif f["type"] == "date" and origin != "derived":
                 pdf_value = shown = render_date(str(value)) if f.get("key") is None else render(f["key"], value)
             elif f.get("format") == "year":
                 pdf_value = shown = str(value)[:4]
-            elif f.get("key") and origin == "user_stated" and fid not in explicit:
+            elif f.get("key") and origin != "derived" and fid not in explicit:
                 pdf_value = shown = render(f["key"], value)
             else:
                 pdf_value = shown = str(value)
@@ -184,7 +183,7 @@ def run(form: dict, key_values: list[dict], field_values: list[dict], has_repres
 
         res.pdf_values[fid] = pdf_value
         entry = {"field_id": fid, "label": f["label"], "value": shown, "origin": origin}
-        if f["policy"] == "confirm" and origin == "derived":
+        if f["policy"] == "confirm" and origin in ("derived", "profile", "document"):
             res.needs_confirmation.append(entry)
         else:
             res.filled.append(entry)

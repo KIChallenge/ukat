@@ -49,10 +49,16 @@ class KnowledgeService:
         from ..private_store import PrivateStore
 
         self.private = PrivateStore(settings.private_db_path or settings.var_dir / "private.sqlite")
+        from ..documents.llm import AzureExtractor
+        from ..documents.verify import MedicalFilter
+
+        self.llm = AzureExtractor.from_env()
+        substances = {r[0].split()[0] for r in self.conn.execute("SELECT name FROM atc WHERE length(code)=7") if r[0]}
+        self.medical_filter = MedicalFilter(substances)
         self._medications = None
         self._index_info()
 
-        from . import forms, handlers, search  # noqa: PLC0415  (avoid import cycle)
+        from . import forms, handlers, personal, search  # noqa: PLC0415  (avoid import cycle)
 
         self.handlers = {
             "search_knowledge": search.search_knowledge,
@@ -66,7 +72,13 @@ class KnowledgeService:
             "get_form": forms.get_form,
         }
         # private tools additionally receive the caller's session (never chosen by the model)
-        self.private_handlers = {"prefill_form": forms.prefill_form}
+        self.private_handlers = {
+            "prefill_form": forms.prefill_form,
+            "get_profile": personal.get_profile,
+            "update_profile": personal.update_profile,
+            "list_documents": personal.list_documents,
+            "extract_document_facts": personal.extract_document_facts,
+        }
 
     @classmethod
     def from_env(cls) -> KnowledgeService:
@@ -110,6 +122,16 @@ class KnowledgeService:
     # -- public API -------------------------------------------------------
     def tool_names(self) -> list[str]:
         return list(self.handlers) + list(self.private_handlers)
+
+    def upload_document(self, session: str, filename: str, mime: str, data: bytes, person_id: str | None = None) -> dict:
+        """Store + process an uploaded document for a session. Returns the list entry or {"error": …}."""
+        from . import personal
+
+        try:
+            with self.lock:
+                return personal.upload_document(self, session, filename, mime, data, person_id)
+        except ToolError as e:
+            return e.to_dict()
 
     def form_template(self, form_id: str):
         return self.settings.var_dir / "forms" / f"{form_id}.pdf"
