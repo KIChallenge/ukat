@@ -812,22 +812,6 @@ mark {
 }
 
 
-/* Geprüfte Originalzitate unter einer Erklärung: eigener, ruhiger Bereich */
-.belege {
-  margin: 1rem 0 0;
-  padding: 0.75rem 1rem;
-  font-size: 0.94rem;
-  color: var(--farbe-text-leise);
-  background: var(--farbe-seite);
-  border-left: 3px solid var(--farbe-marke);
-  border-radius: 0 var(--radius) var(--radius) 0;
-}
-
-.belege .md {
-  font-size: inherit;
-  line-height: 1.6;
-}
-
 /* Schreibmarke am Ende des Textes, solange die Antwort hereinströmt */
 .md--streamt > :last-child::after {
   content: '';

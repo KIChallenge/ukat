@@ -12,7 +12,8 @@ export default function Antwort({ nachricht, gesperrt = false, onWiederholen }) 
   const { daten, demo } = nachricht
   const belegt = daten.status === 'belegt'
   const quellenIds = daten.quellen.map((quelle) => quelle.id)
-  const [quellenOffen, setQuellenOffen] = useState(false)
+  // Ohne Erklärung sind die Quellen mit den Zitaten der eigentliche Inhalt, also gleich offen
+  const [quellenOffen, setQuellenOffen] = useState(!daten.erklaerung?.text)
   const [ziel, setZiel] = useState(null) // { id, mal }: mal ändert sich bei jedem Klick, auch auf dieselbe Quelle
 
   const ankerPraefix = `quelle-${nachricht.id}`
@@ -74,9 +75,12 @@ export default function Antwort({ nachricht, gesperrt = false, onWiederholen }) 
   )
 }
 
-// Ohne Erklärung bleibt die vorhandene Antwort sichtbar, etwa bei einer ehrlichen Nichtwissen-Antwort.
+// Ohne Erklärung bleibt eine nicht belegte Antwort sichtbar, etwa bei einer ehrlichen Nichtwissen-Antwort.
+// Belegte Zitate zeigen wir nie als eigenen Textblock, nur markiert in den Quellen.
 function AntwortText({ daten, quellenIds, onVerweis }) {
-  return <Markdown text={daten.erklaerung?.text || daten.antwort} quellenIds={quellenIds} onVerweis={onVerweis} />
+  const text = daten.erklaerung?.text || (daten.status === 'belegt' ? '' : daten.antwort)
+  if (!text) return null
+  return <Markdown text={text} quellenIds={quellenIds} onVerweis={onVerweis} />
 }
 
 function KopierKnopf({ text }) {
