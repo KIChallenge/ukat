@@ -22,6 +22,113 @@ button:disabled {
   opacity: 0.5;
 }
 
+/* Suchformular */
+.suche label {
+  display: block;
+  margin-bottom: 0.25rem;
+  font-weight: 600;
+}
+
+.suche__zeile {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.suche input[type='search'] {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #8a94a3;
+  border-radius: 6px;
+}
+
+.suche input[aria-invalid='true'] {
+  border-color: #b00020;
+}
+
+.suche__fehler {
+  margin: 0.4rem 0 0;
+  color: #b00020;
+}
+
+.beispiele {
+  margin: 0.75rem 0 0;
+  color: #4a5361;
+}
+
+.beispiele__knopf {
+  margin: 0 0.25rem 0.25rem 0;
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+}
+
+/* Ergebnisse */
+.ergebnisse {
+  margin-top: 1.25rem;
+}
+
+.ergebnisse__titel {
+  margin: 0 0 0.75rem;
+}
+
+.trefferliste {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.treffer {
+  padding: 0.75rem 1rem;
+  border: 1px solid #c9ced6;
+  border-radius: 6px;
+}
+
+.treffer__titel {
+  margin: 0 0 0.35rem;
+  font-size: 1rem;
+}
+
+.treffer__auszug {
+  margin: 0 0 0.5rem;
+}
+
+.treffer__quelle {
+  margin: 0;
+  font-size: 0.85rem;
+  color: #4a5361;
+}
+
+mark {
+  background: #fff3a3;
+  padding: 0 0.1em;
+}
+
+.meldung {
+  padding: 0.75rem 1rem;
+  border: 1px solid #c9ced6;
+  border-left: 6px solid #8a94a3;
+  border-radius: 6px;
+  background: #f3f4f6;
+}
+
+.meldung--fehler {
+  border-color: #b00020;
+  background: #fdecee;
+}
+
+.meldung p {
+  margin: 0 0 0.5rem;
+}
+
+.hinweis {
+  margin-top: 1rem;
+  font-size: 0.85rem;
+  color: #4a5361;
+}
+
 /* Statusleiste: Zustand erkennt man am Text UND an Farbe/Rand, nie nur an der Farbe. */
 .status {
   display: flex;
