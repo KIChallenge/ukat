@@ -43,9 +43,9 @@ EDIT_SYSTEM = (
     'Ist nichts zu ändern, sage das kurz.')
 
 SUMMARY_SYSTEM = (
-    'Fasse zusammen, was der Sozialversicherungs-Lotse über die Person weiß. Schreibe 2 bis 4 kurze Sätze '
-    'in Sie-Form („Sie wohnen in …“), als Fließtext ohne Liste und ohne Einleitung. Verwende nur die Einträge, '
-    'erfinde nichts.')
+    'Fasse zusammen, was der Sozialversicherungs-Lotse über die Person weiß. Schreibe 1 bis 4 kurze Sätze '
+    'in Sie-Form („Sie wohnen in …“), als Fließtext ohne Liste und ohne Einleitung. Nenne jede Angabe nur '
+    'einmal, ohne Wiederholungen. Verwende nur die Einträge, erfinde nichts.')
 
 
 def user_from(request: Request, *, required=True) -> str | None:
