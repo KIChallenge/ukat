@@ -56,7 +56,7 @@ export async function stelleFrage(frage, { demo = false } = {}) {
 // bereich 'ki' = Fragefunktion mit Azure (eigene Texte für 502/503/504), sonst allgemeines Backend.
 export function beschreibeFehler(error, bereich = 'backend') {
   if (error?.name === 'TimeoutError') {
-    return 'Das Backend antwortet nicht rechtzeitig. Deine Eingabe bleibt erhalten, bitte erneut versuchen.'
+    return 'Das Backend antwortet nicht rechtzeitig. Ihre Eingabe bleibt erhalten, bitte erneut versuchen.'
   }
   if (error instanceof TypeError) {
     return 'Das Backend ist nicht erreichbar. Bitte Verbindung prüfen.'
@@ -79,7 +79,7 @@ export function beschreibeFehler(error, bereich = 'backend') {
     return 'Der KI-Dienst hat eine unvollständige Antwort geliefert. Bitte erneut versuchen.'
   }
   if (bereich === 'ki' && error?.status === 504) {
-    return 'Der KI-Dienst hat zu lange gebraucht. Deine Frage bleibt erhalten, bitte erneut versuchen.'
+    return 'Der KI-Dienst hat zu lange gebraucht. Ihre Frage bleibt erhalten, bitte erneut versuchen.'
   }
   if (error?.status >= 500) {
     return 'Das Backend hat ein Problem. Bitte später erneut versuchen.'

@@ -15,9 +15,8 @@ export default function HitCard({ hit, query }) {
           teil.treffer ? <mark key={index}>{teil.text}</mark> : <span key={index}>{teil.text}</span>,
         )}
       </p>
-      <p className="treffer__quelle">
+      <p className="treffer__quelle" title={`Prüfsumme (SHA-256): ${source.sha256}`}>
         Quelle: {source.filename} · PDF-Seite {source.page}
-        <span title={`SHA-256: ${source.sha256}`}> · Prüfsumme {source.sha256.slice(0, 8)}…</span>
       </p>
       <MerkenKnopf treffer={hit} />
     </li>

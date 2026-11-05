@@ -6,7 +6,7 @@ export default function LoginScreen({ onAnmelden }) {
     <section aria-labelledby="login-titel">
       <h1 id="login-titel">Willkommen beim SV-Lotse</h1>
       <p className="lead">
-        Demo-Anmeldung: Wähle eine fiktive Person und sieh, wie der Lotse zur Situation passende
+        Demo-Anmeldung: Wählen Sie eine fiktive Person und sehen Sie, wie der Lotse zur Situation passende
         Unterlagen und Quellen findet. Es werden keine echten Daten verwendet.
       </p>
 

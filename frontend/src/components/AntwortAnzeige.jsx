@@ -10,7 +10,7 @@ export default function AntwortAnzeige({ daten, demo, onQuellenSuche }) {
     <article className={`antwort antwort--${belegt ? 'belegt' : 'offen'}`} aria-label="Antwort">
       <p className="antwort__status">
         <span className="abzeichen">{belegt ? 'Belegt durch Quellen' : 'Nicht belegt'}</span>
-        {demo && <span className="abzeichen abzeichen--demo">Aufgezeichnete Demo-Antwort, nicht live</span>}
+        {demo && <span className="abzeichen abzeichen--demo">Aufgezeichnete Fundstellen, nicht live</span>}
       </p>
 
       {daten.antwort.split(/\n\s*\n/).map((absatz, index) => (
@@ -75,9 +75,8 @@ function QuellenKarte({ quelle, aussagen }) {
           teil.treffer ? <mark key={index}>{teil.text}</mark> : <span key={index}>{teil.text}</span>,
         )}
       </p>
-      <p className="treffer__quelle">
+      <p className="treffer__quelle" title={`Prüfsumme (SHA-256): ${source.sha256}`}>
         Quelle: {source.filename} · PDF-Seite {source.page}
-        <span title={`SHA-256: ${source.sha256}`}> · Prüfsumme {source.sha256.slice(0, 8)}…</span>
       </p>
       <MerkenKnopf treffer={quelle} />
     </li>

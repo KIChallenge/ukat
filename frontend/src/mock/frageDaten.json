@@ -44,8 +44,8 @@
       "beleg": "y Bezieherinnen und Bezieher von \nRehabilitationsgeld\n y Asylwerberinnen und Asylwerber in \nBundesbetreuung\n y Kriegshinterbliebene\nMeine Mitversicherung\nVom Neugeborenen bis zu Personen \nim höheren Alter. Von Stiefkindern \nbis zu pflegenden Angehörigen. Die \nGruppe der geschützten Personen \nist viel größer als die Gruppe unserer \nVersicherten. Nicht nur Versicherte \nkönnen die"
      }
     ],
-    "modell": "gpt-5-4-mini (aufgezeichnet)",
-    "hinweis": "KI-generierte administrative Orientierung. Belegstellen werden technisch geprüft; fachliche Richtigkeit und Aktualität sind zusätzlich zu prüfen. Keine Diagnose oder Anspruchszusage."
+    "modell": null,
+    "hinweis": "Administrative Orientierung aus aufgezeichneten Fundstellen der Quellen. Belegstellen werden technisch geprüft; fachliche Richtigkeit und Aktualität sind zusätzlich zu prüfen. Keine Diagnose oder Anspruchszusage."
    }
   },
   {
@@ -93,8 +93,8 @@
       "beleg": "Antrag auf Rehabilitations-, \nKur- bzw. Erholungsaufenthalt\nRaum für Posteingangsstempel\nVon dem/der Versicherten (Antragsteller/in) in allen Teilen auszufüllenVon dem/der Versicherten (Antragsteller/in) in allen Teilen auszufüllen\nZutreffende Felder bitte ankreuzen \nZuständiger Sozialversicherungsträger: \nFamilienname Vorname Versicherungsnummer\nPatient(in)\nLfd.Nr. Tag Monat Jahr\nAnschrift\nVersicherte(r"
      }
     ],
-    "modell": "gpt-5-4-mini (aufgezeichnet)",
-    "hinweis": "KI-generierte administrative Orientierung. Belegstellen werden technisch geprüft; fachliche Richtigkeit und Aktualität sind zusätzlich zu prüfen. Keine Diagnose oder Anspruchszusage."
+    "modell": null,
+    "hinweis": "Administrative Orientierung aus aufgezeichneten Fundstellen der Quellen. Belegstellen werden technisch geprüft; fachliche Richtigkeit und Aktualität sind zusätzlich zu prüfen. Keine Diagnose oder Anspruchszusage."
    }
   },
   {
@@ -140,8 +140,8 @@
       "beleg": "Nasen-Ohren-Heilkunde\nInnere Medizin *\nInterdisziplinäre Onkologische Nachsorge-Ambulanz\nJugendlichenuntersuchung\nKardiologie * *\nKinderheilkunde\nKinder- und Jugendpsychotherapie\nLabor *\nLogopädie\nLungenheilkunde *\nNeurologie\nNuklearmedizin\nMutter-Kind-Pass-Stelle\nOrthopädie\nOsteologie-Endokrinologie *\nPsychiatrie\nPsychotherapie\nRadiologie\nRheumatologie\nSchilddrüse * *\nUrologie\nVorsorgeuntersuchung\nWundmanagement\n*Leistungen werden über die Innere Medizin angeboten.\n** Leistungen werden über die Chirurgie angeboten."
      }
     ],
-    "modell": "gpt-5-4-mini (aufgezeichnet)",
-    "hinweis": "KI-generierte administrative Orientierung. Belegstellen werden technisch geprüft; fachliche Richtigkeit und Aktualität sind zusätzlich zu prüfen. Keine Diagnose oder Anspruchszusage."
+    "modell": null,
+    "hinweis": "Administrative Orientierung aus aufgezeichneten Fundstellen der Quellen. Belegstellen werden technisch geprüft; fachliche Richtigkeit und Aktualität sind zusätzlich zu prüfen. Keine Diagnose oder Anspruchszusage."
    }
   }
  ],
@@ -151,6 +151,6 @@
   "quellen": [],
   "aussagen": [],
   "modell": null,
-  "hinweis": "KI-generierte administrative Orientierung. Belegstellen werden technisch geprüft; fachliche Richtigkeit und Aktualität sind zusätzlich zu prüfen. Keine Diagnose oder Anspruchszusage."
+  "hinweis": "Administrative Orientierung aus aufgezeichneten Fundstellen der Quellen. Belegstellen werden technisch geprüft; fachliche Richtigkeit und Aktualität sind zusätzlich zu prüfen. Keine Diagnose oder Anspruchszusage."
  }
 }

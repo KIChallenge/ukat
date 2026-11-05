@@ -33,7 +33,7 @@ The server builds `frontend/` automatically (`npm ci && npm run build`) and serv
 | `text.js` | Pure helpers: `lesbar` (joins PDF hyphenation, maps symbol-font checkboxes to a box), `teileNachTreffern` (highlighting) |
 | `storage.js` | localStorage with try/catch (must work without storage) |
 | `fall.js`, `FallKontext.jsx` | "Mein Fall": pure helpers (load/validate/save, `ausTreffer`) + React context with actions (merken, schritte) |
-| `personas.js` | Demo personas (fictional) + guest; example searches that return hits |
+| `personas.js` | Demo personas (fictional; hero = Lena Berger) + guest; example searches that return hits |
 | `components/` | `Header`, `LoginScreen`, `Dashboard` (switch Frage/Suche), `AskPanel` + `AntwortAnzeige` (ask mode), `SearchPanel`, `HitCard`, `FallPanel`, `MerkenKnopf`, `BackendStatus` |
 | `mock/` | Demo mode: `frageDaten.json` = REAL search excerpts recorded on 05.11.2026 (not live AI answers); the UI always labels them as demo |
 
@@ -61,6 +61,7 @@ The server builds `frontend/` automatically (`npm ci && npm run build`) and serv
 | push | `git push -u origin frontend/start`, then pull request | blocked: GitHub login |
 | 5 | Ask mode (`/frage`): verified quotes, source cards, "nicht belegt", 429/503/504 | done in the UI; `/frage` is not on the server yet (404), so the demo mode with recorded answers is used until it is deployed |
 | 6 | "Mein Fall": saved sources per persona, checklist, print | done (browser-only storage `sv.fall.v1.<person>`, validated on load) |
+| 6b | Truth fixes (DEMO-PLAN rank 1): no model label on recordings, persona Lena Berger, "Sie", dev text only with `?praesentation=1` (`src/praesentation.js`), checksum only as tooltip | done |
 | 7 | Guided flow with `/zustaendigkeit` + `/antrag` | planned |
 | 8 | Insights view: `/statistik` (topics, knowledge gaps), `/quellen` | planned |
 | 9 | Forms and documents (stateless prefill, depends on knowledge tools) | planned |

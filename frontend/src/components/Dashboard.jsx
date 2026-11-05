@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { FallProvider, useFall } from '../FallKontext.jsx'
+import { istPraesentation } from '../praesentation.js'
 import { leseSpeicher, schreibeSpeicher } from '../storage.js'
 import AskPanel from './AskPanel.jsx'
 import BackendStatus from './BackendStatus.jsx'
@@ -19,7 +20,7 @@ export default function Dashboard({ person }) {
 // Begrüßung, Umschalter Fragen / Quellensuche / Mein Fall, Systemstatus.
 // Alle Bereiche bleiben im Speicher (nur ausgeblendet), damit beim Wechsel nichts verloren geht.
 function DashboardInhalt({ person }) {
-  const vorname = person.name.split(' ')[0]
+  const praesentation = istPraesentation()
   const { fall } = useFall()
   const [modus, setModus] = useState('frage') // 'frage' | 'suche' | 'fall'
   const [demo, setDemo] = useState(() => leseSpeicher('sv.demo') === '1')
@@ -38,7 +39,7 @@ function DashboardInhalt({ person }) {
 
   return (
     <>
-      <h1 className="nicht-drucken">{person.id === 'gast' ? 'Willkommen' : `Hallo, ${vorname}`}</h1>
+      <h1 className="nicht-drucken">{person.id === 'gast' ? 'Willkommen' : 'Ihr Überblick'}</h1>
       <p className="lead nicht-drucken">{person.begruessung}</p>
       {person.situation && (
         <p className="situation nicht-drucken">
@@ -67,6 +68,7 @@ function DashboardInhalt({ person }) {
         <AskPanel
           beispiele={person.fragen}
           demo={demo}
+          zeigeDemoSchalter={praesentation}
           onDemoChange={demoAendern}
           onQuellenSuche={inQuellenSuchen}
         />
@@ -78,7 +80,7 @@ function DashboardInhalt({ person }) {
         <FallPanel person={person} />
       </div>
 
-      <BackendStatus />
+      {praesentation && <BackendStatus />}
     </>
   )
 }

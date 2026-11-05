@@ -37,7 +37,7 @@ export default function FallPanel({ person }) {
       </h3>
 
       {fall.schritte.length === 0 ? (
-        <p className="meldung">Noch keine Schritte. Füge einen hinzu oder wähle einen Vorschlag.</p>
+        <p className="meldung">Noch keine Schritte. Fügen Sie einen hinzu oder wählen Sie einen Vorschlag.</p>
       ) : (
         <ul className="schritte">
           {fall.schritte.map((schritt) => (
@@ -97,9 +97,11 @@ export default function FallPanel({ person }) {
             <li key={quelle.id} className="treffer">
               <h4 className="treffer__titel">{quelle.titel}</h4>
               <p className="treffer__auszug">{lesbar(quelle.auszug)}</p>
-              <p className="treffer__quelle">
+              <p
+                className="treffer__quelle"
+                title={quelle.pruefsumme ? `Prüfsumme (SHA-256): ${quelle.pruefsumme}` : undefined}
+              >
                 Quelle: {quelle.datei} · PDF-Seite {quelle.seite}
-                {quelle.pruefsumme && <> · Prüfsumme {quelle.pruefsumme.slice(0, 8)}…</>}
               </p>
               <button type="button" className="knopf--leise nicht-drucken" onClick={() => vergessen(quelle.id)}>
                 Entfernen

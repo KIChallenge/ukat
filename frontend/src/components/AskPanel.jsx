@@ -4,7 +4,7 @@ import AntwortAnzeige from './AntwortAnzeige.jsx'
 
 // Fragefunktion: Frage eingeben -> Antwort mit geprüften Zitaten und Quellen.
 // Zustände: idle, loading, ok (belegt oder nicht belegt), error. Bei 429 läuft eine Wartezeit herunter.
-export default function AskPanel({ beispiele = [], demo, onDemoChange, onQuellenSuche }) {
+export default function AskPanel({ beispiele = [], demo, zeigeDemoSchalter = false, onDemoChange, onQuellenSuche }) {
   const [eingabe, setEingabe] = useState('')
   const [eingabeFehler, setEingabeFehler] = useState('')
   const [state, setState] = useState({ status: 'idle' })
@@ -75,7 +75,7 @@ export default function AskPanel({ beispiele = [], demo, onDemoChange, onQuellen
       <h2 id="frage-titel">Frage stellen</h2>
 
       <form className="suche" onSubmit={beiAbsenden}>
-        <label htmlFor="frage">Deine Frage</label>
+        <label htmlFor="frage">Ihre Frage</label>
         <textarea
           id="frage"
           rows={3}
@@ -89,7 +89,7 @@ export default function AskPanel({ beispiele = [], demo, onDemoChange, onQuellen
         />
         <p id="frage-hilfe" className="hinweis hinweis--eng">
           Nur erfundene Beispiele eingeben, keine echten persönlichen Daten (Namen, Versicherungsnummern, Befunde). Die
-          Frage wird zur Beantwortung an einen KI-Dienst übertragen. Strg+Enter sendet. {eingabe.length}/{QUERY_MAX}
+          Frage wird zur Beantwortung an einen KI-Dienst übertragen. {eingabe.length}/{QUERY_MAX}
         </p>
         {eingabeFehler && (
           <p id="frage-fehler" className="suche__fehler" role="alert">
@@ -116,10 +116,12 @@ export default function AskPanel({ beispiele = [], demo, onDemoChange, onQuellen
         ))}
       </p>
 
-      <label className="demo-schalter">
-        <input type="checkbox" checked={demo} onChange={(event) => onDemoChange(event.target.checked)} /> Demo-Modus:
-        aufgezeichnete Antworten (ohne KI-Dienst, zum Üben und bei Ausfall)
-      </label>
+      {zeigeDemoSchalter && (
+        <label className="demo-schalter">
+          <input type="checkbox" checked={demo} onChange={(event) => onDemoChange(event.target.checked)} /> Demo-Modus:
+          aufgezeichnete Antworten (ohne KI-Dienst, zum Üben und bei Ausfall)
+        </label>
+      )}
 
       <div className="ergebnisse" aria-live="polite">
         {state.status === 'loading' && (
