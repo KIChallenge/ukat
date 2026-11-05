@@ -14,11 +14,11 @@ import time
 import uuid
 from pathlib import Path
 
-from qdrant_client import QdrantClient, models
+from qdrant_client import QdrantClient, models  # noqa: F401
 
 from . import db
 from .chunking import embedding_text
-from .config import Settings
+from .config import Settings, qdrant_client
 from .embed import EmbeddingCache, VoyageEmbedder
 from .model import Chunk, Unit
 from .sparse import Analyzer, document_vector
@@ -74,7 +74,7 @@ def _load(conn) -> tuple[list[tuple[Chunk, Unit]], set[str]]:
 
 
 def index(settings: Settings, dense: str = "auto", dense_tiers: tuple[str, ...] = DEFAULT_DENSE_TIERS,
-          batch_size: int = 256, log=print) -> dict:
+          batch_size: int = 256, log=print, embedder=None) -> dict:
     started = time.time()
     conn = db.connect(settings.db_path)
     build_id = conn.execute("SELECT value FROM meta WHERE key='build_id'").fetchone()[0]
@@ -86,14 +86,14 @@ def index(settings: Settings, dense: str = "auto", dense_tiers: tuple[str, ...] 
     term_lists = [analyzer.terms(t) for t in texts]
     avgdl = sum(map(len, term_lists)) / max(len(term_lists), 1)
 
-    use_dense = dense == "on" or (dense == "auto" and settings.voyage_api_key)
-    if dense == "on" and not settings.voyage_api_key:
+    use_dense = dense == "on" or (dense == "auto" and (settings.voyage_api_key or embedder))
+    if dense == "on" and not (settings.voyage_api_key or embedder):
         raise RuntimeError("--dense on requires VOYAGE_API_KEY")
     vectors: dict[int, list[float]] = {}
     if use_dense:
         wanted = [i for i, (_, u) in enumerate(pairs) if u.source_type != "law" or u.tier in dense_tiers]
-        embedder = VoyageEmbedder(settings.voyage_api_key, settings.voyage_model, settings.voyage_dimension,
-                                  settings.voyage_base_url, EmbeddingCache(settings.embeddings_cache_path))
+        embedder = embedder or VoyageEmbedder(settings.voyage_api_key, settings.voyage_model, settings.voyage_dimension,
+                                              settings.voyage_base_url, EmbeddingCache(settings.embeddings_cache_path))
         log(f"embedding {len(wanted)} chunks with {embedder.profile} (cached vectors are reused)")
         result = embedder.embed([texts[i] for i in wanted], "document",
                                 progress=lambda d, t: log(f"  embedded {d}/{t} new texts"))
@@ -101,7 +101,17 @@ def index(settings: Settings, dense: str = "auto", dense_tiers: tuple[str, ...] 
     else:
         log("dense embeddings skipped (no VOYAGE_API_KEY); sparse-only index")
 
-    client = QdrantClient(url=settings.qdrant_url, timeout=120)
+    client = qdrant_client(settings)
+    try:
+        return _upsert_and_switch(settings, client, build_id, pairs, term_lists, avgdl, vectors, dense_tiers,
+                                  batch_size, started, log)
+    finally:
+        if settings.qdrant_path:
+            client.close()  # release the embedded-mode lock
+
+
+def _upsert_and_switch(settings, client, build_id, pairs, term_lists, avgdl, vectors, dense_tiers, batch_size,
+                       started, log) -> dict:
     name = collection_name(settings, build_id)
     _ensure_collection(client, name, settings.voyage_dimension)
     log(f"upserting into {name}")

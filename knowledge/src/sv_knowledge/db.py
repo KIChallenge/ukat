@@ -44,6 +44,8 @@ CREATE INDEX medications_name ON medications(name_folded);
 CREATE TABLE eko_codes (code TEXT PRIMARY KEY, text TEXT NOT NULL);
 CREATE TABLE atc (code TEXT PRIMARY KEY, name TEXT NOT NULL);
 CREATE TABLE sparse_vocabulary (word TEXT PRIMARY KEY);
+CREATE TABLE benefits (benefit_id TEXT PRIMARY KEY, ordinal INTEGER NOT NULL, data TEXT NOT NULL);
+CREATE TABLE forms (form_id TEXT PRIMARY KEY, data TEXT NOT NULL);
 """
 
 
@@ -59,7 +61,7 @@ def create(path: Path) -> sqlite3.Connection:
 def connect(path: Path) -> sqlite3.Connection:
     if not path.exists():
         raise FileNotFoundError(f"{path} not found; run `sv-knowledge build` first")
-    conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+    conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True, check_same_thread=False)
     conn.row_factory = sqlite3.Row
     return conn
 

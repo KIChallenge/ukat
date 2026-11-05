@@ -8,20 +8,22 @@ import time
 from collections import Counter
 from pathlib import Path
 
-from . import db
+from . import catalog, db
 from .chunking import chunk_unit
 from .model import Reference, Unit
 from .sources import eko, laws, pdfs
 from .sparse import build_vocabulary
 
-PARSER_VERSION = "1"
+PARSER_VERSION = "2"
 
 LAW_DIR = "Rechtstexte"
 EKO_DIR = "Medikamenten Erstattungskodex"
 
 
-def _build_id(data_dir: Path) -> str:
+def _build_id(data_dir: Path, catalog_dir: Path) -> str:
     h = hashlib.sha256(PARSER_VERSION.encode())
+    for p in sorted(catalog_dir.glob("*.yaml")):
+        h.update(p.read_bytes())
     for sub in (LAW_DIR, EKO_DIR, "Leistungskataloge"):
         for p in sorted((data_dir / sub).glob("*")):
             st = p.stat()
@@ -41,7 +43,7 @@ def _insert_units(conn, units: list[Unit]) -> None:
     )
 
 
-def build(data_dir: Path, db_path: Path, var_dir: Path, log=print) -> dict:
+def build(data_dir: Path, db_path: Path, var_dir: Path, catalog_dir: Path, log=print) -> dict:
     started = time.time()
     if not (data_dir / LAW_DIR).is_dir():
         raise FileNotFoundError(f"{data_dir / LAW_DIR} not found; extract the data zips into {data_dir}")
@@ -113,8 +115,19 @@ def build(data_dir: Path, db_path: Path, var_dir: Path, log=print) -> dict:
     _insert_units(conn, eko_units)
     log(f"eko: {len(meds)} medications, {len(eko_units)} searchable rule units, unknown codes: {unknown_codes}")
 
+    # --- curated catalogue (benefits, forms) ---------------------------
+    forms = catalog.load_forms(catalog_dir)
+    resolver = catalog.RefResolver({u.unit_key: (u.citation, u.source_type) for u in law_units + pdf_units}, forms)
+    benefits = catalog.load_benefits(catalog_dir, resolver)  # raises on any unresolved reference
+    conn.executemany("INSERT INTO benefits VALUES (?,?,?)",
+                     [(b["benefit_id"], i, db.dumps(b)) for i, b in enumerate(benefits)])
+    conn.executemany("INSERT INTO forms VALUES (?,?)", [(fid, db.dumps(f)) for fid, f in forms.items()])
+    benefit_units = [catalog.benefit_unit(b) for b in benefits]
+    _insert_units(conn, benefit_units)
+    log(f"catalogue: {len(benefits)} benefits, {len(forms)} forms (all references resolved)")
+
     # --- chunks + vocabulary --------------------------------------------
-    all_units = law_units + pdf_units + eko_units
+    all_units = law_units + pdf_units + eko_units + benefit_units
     chunk_rows = []
     for u in all_units:
         if not u.searchable:
@@ -127,7 +140,7 @@ def build(data_dir: Path, db_path: Path, var_dir: Path, log=print) -> dict:
     vocabulary = build_vocabulary(u.text for u in all_units if u.searchable)
     conn.executemany("INSERT INTO sparse_vocabulary VALUES (?)", [(w,) for w in sorted(vocabulary)])
 
-    build_id = _build_id(data_dir)
+    build_id = _build_id(data_dir, catalog_dir)
     meta = {
         "build_id": build_id,
         "built_at": dt.datetime.now(dt.UTC).isoformat(timespec="seconds"),

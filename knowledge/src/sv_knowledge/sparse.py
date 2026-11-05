@@ -37,6 +37,15 @@ STOPWORDS = frozenset(
     würde würden zu zum zur zwar zwischen abs z lit bzw gemäß sowie""".split()
 )
 
+# Query-only: conversational filler and family words that carry no legal meaning but
+# match unrelated compounds ("Mutter" → "Mutterschaft"). Documents keep them.
+QUERY_STOPWORDS = frozenset(
+    """brauche braucht brauchen machen mache macht muss müssen möchte möchten moechte will wollen kann können
+    bekomme bekommen kriege gibt geben tun soll sollte jetzt eigentlich bitte hallo danke gerne genau einfach
+    meine mein meinen meiner meinem mama papa mutter vater oma opa sohn tochter mann frau eltern
+    ich du er wir ihr sie mir mich dir uns euch was wer wie wo wann warum welche welcher welches""".split()
+)
+
 _TOKEN = re.compile(r"[a-zäöüß0-9]+(?:-[a-zäöüß0-9]+)*")
 _stemmer = snowballstemmer.stemmer("german")
 
@@ -85,9 +94,11 @@ class Analyzer:
         self._split_cache[word] = best
         return best
 
-    def terms(self, text: str) -> list[str]:
+    def terms(self, text: str, query: bool = False) -> list[str]:
         out: list[str] = []
         for tok in surface_tokens(text):
+            if query and tok in QUERY_STOPWORDS:
+                continue
             out.append(stem(tok))
             for part in self.split_compound(tok):
                 out.append(stem(part))

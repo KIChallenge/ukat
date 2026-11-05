@@ -26,6 +26,13 @@
       "description": "Read one page of a public source document (ÖGK service guide, fee schedules) continuing from an offset. Use the `read.args` returned by search_knowledge."
     },
     {
+      "name": "list_sources",
+      "privacy": "public",
+      "request": "#/$defs/list_sources_request",
+      "response": "#/$defs/list_sources_response",
+      "description": "Inventory of the knowledge sources (laws with tier, PDF sources, EKO, benefit catalogue) with their data date. Use it to say which sources the answer is based on or whether a source is covered at all."
+    },
+    {
       "name": "list_benefits",
       "privacy": "public",
       "request": "#/$defs/list_benefits_request",
@@ -108,51 +115,125 @@
     },
     "source_type": {
       "type": "string",
-      "enum": ["benefit", "law", "guide", "fee_schedule", "eko", "form"],
+      "enum": [
+        "benefit",
+        "law",
+        "guide",
+        "fee_schedule",
+        "eko",
+        "form"
+      ],
       "description": "benefit = curated benefit catalogue; law = SozDok legal texts; guide = ÖGK service guide; fee_schedule = Honorarordnungen; eko = Erstattungskodex rules; form = form descriptions."
     },
     "law_tier": {
       "type": "string",
-      "enum": ["core", "context", "specialist"]
+      "enum": [
+        "core",
+        "context",
+        "specialist"
+      ]
     },
     "search_scope": {
       "type": "string",
-      "enum": ["core", "extended", "all"],
+      "enum": [
+        "core",
+        "extended",
+        "all"
+      ],
       "default": "core",
       "description": "Which law tiers are searched. core = core tier only; extended = core + context; all = every tier. Non-law sources are always searched unless excluded via source_types."
     },
     "insurer": {
       "type": "string",
-      "enum": ["oegk", "svs", "bvaeb"],
+      "enum": [
+        "oegk",
+        "svs",
+        "bvaeb"
+      ],
       "description": "The person's health insurer. Matches content specific to that insurer plus content applying to all insurers."
     },
     "region": {
       "type": "string",
-      "enum": ["wien", "niederoesterreich", "oberoesterreich", "salzburg", "tirol", "vorarlberg", "kaernten", "steiermark", "burgenland"],
+      "enum": [
+        "wien",
+        "niederoesterreich",
+        "oberoesterreich",
+        "salzburg",
+        "tirol",
+        "vorarlberg",
+        "kaernten",
+        "steiermark",
+        "burgenland"
+      ],
       "description": "Bundesland. Matches content for that Bundesland plus nationwide content."
     },
     "region_or_nationwide": {
       "type": "string",
-      "enum": ["at", "wien", "niederoesterreich", "oberoesterreich", "salzburg", "tirol", "vorarlberg", "kaernten", "steiermark", "burgenland"],
+      "enum": [
+        "at",
+        "wien",
+        "niederoesterreich",
+        "oberoesterreich",
+        "salzburg",
+        "tirol",
+        "vorarlberg",
+        "kaernten",
+        "steiermark",
+        "burgenland"
+      ],
       "description": "at = nationwide."
     },
     "authority": {
       "type": "string",
-      "enum": ["oegk", "svs", "bvaeb", "pva", "auva", "fsw", "ams", "sozialministeriumservice", "finanzamt", "land", "gemeinde", "krankenanstalt", "aerztin_arzt"],
+      "enum": [
+        "oegk",
+        "svs",
+        "bvaeb",
+        "pva",
+        "auva",
+        "fsw",
+        "ams",
+        "sozialministeriumservice",
+        "finanzamt",
+        "land",
+        "gemeinde",
+        "krankenanstalt",
+        "aerztin_arzt"
+      ],
       "description": "Office or institution responsible for a benefit or receiving a form."
     },
     "benefit_category": {
       "type": "string",
-      "enum": ["vorsorge_praevention", "gesundheitsfoerderung", "behandlung_reha_nachsorge", "pflege_unterstuetzung", "soziale_finanzielle_unterstuetzung", "organisation_administration"],
+      "enum": [
+        "vorsorge_praevention",
+        "gesundheitsfoerderung",
+        "behandlung_reha_nachsorge",
+        "pflege_unterstuetzung",
+        "soziale_finanzielle_unterstuetzung",
+        "organisation_administration"
+      ],
       "description": "Use-case areas A–F."
     },
     "life_situation": {
       "type": "string",
-      "enum": ["pflegebedarf", "nach_krankenhausaufenthalt", "kind_familie", "schwangerschaft", "gesundheit_vorsorge", "chronische_erkrankung", "arbeitsunfall", "geringes_einkommen", "angehoerige_unterstuetzen"]
+      "enum": [
+        "pflegebedarf",
+        "nach_krankenhausaufenthalt",
+        "kind_familie",
+        "schwangerschaft",
+        "gesundheit_vorsorge",
+        "chronische_erkrankung",
+        "arbeitsunfall",
+        "geringes_einkommen",
+        "angehoerige_unterstuetzen"
+      ]
     },
     "view": {
       "type": "string",
-      "enum": ["summary", "details"],
+      "enum": [
+        "summary",
+        "details"
+      ],
       "default": "summary"
     },
     "read_ref": {
@@ -162,32 +243,75 @@
       "properties": {
         "tool": {
           "type": "string",
-          "enum": ["read_law_section", "read_source_page", "get_benefit", "lookup_medication", "get_form"]
+          "enum": [
+            "read_law_section",
+            "read_source_page",
+            "get_benefit",
+            "lookup_medication",
+            "get_form"
+          ]
         },
-        "args": { "type": "object" }
+        "args": {
+          "type": "object"
+        }
       },
-      "required": ["tool", "args"]
+      "required": [
+        "tool",
+        "args"
+      ]
     },
     "legal_ref": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "citation": { "type": "string", "minLength": 1, "examples": ["§ 4 Abs. 1 BPGG"] },
-        "read": { "$ref": "#/$defs/read_ref" }
+        "citation": {
+          "type": "string",
+          "minLength": 1,
+          "examples": [
+            "§ 4 Abs. 1 BPGG"
+          ]
+        },
+        "read": {
+          "$ref": "#/$defs/read_ref"
+        }
       },
-      "required": ["citation"]
+      "required": [
+        "citation"
+      ]
     },
     "text_window": {
       "type": "object",
       "description": "Contiguous source substring. Offsets count Unicode characters within the native read unit.",
       "properties": {
-        "content": { "type": "string" },
-        "offset": { "type": "integer", "minimum": 0 },
-        "next_offset": { "type": ["integer", "null"], "minimum": 1 },
-        "total_chars": { "type": "integer", "minimum": 0 },
-        "content_complete": { "type": "boolean" }
+        "content": {
+          "type": "string"
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "next_offset": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        },
+        "total_chars": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "content_complete": {
+          "type": "boolean"
+        }
       },
-      "required": ["content", "offset", "next_offset", "total_chars", "content_complete"]
+      "required": [
+        "content",
+        "offset",
+        "next_offset",
+        "total_chars",
+        "content_complete"
+      ]
     },
     "reader_limit": {
       "type": "integer",
@@ -200,69 +324,180 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "state": { "type": "string", "enum": ["searched", "skipped", "not_indexed", "unavailable"] },
-        "mode": { "type": "string", "enum": ["hybrid", "keyword", "semantic", "none"] },
-        "degraded": { "type": "boolean" }
+        "state": {
+          "type": "string",
+          "enum": [
+            "searched",
+            "skipped",
+            "not_indexed",
+            "unavailable"
+          ]
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "hybrid",
+            "keyword",
+            "semantic",
+            "none"
+          ]
+        },
+        "degraded": {
+          "type": "boolean"
+        }
       },
-      "required": ["state", "mode", "degraded"]
+      "required": [
+        "state",
+        "mode",
+        "degraded"
+      ]
     },
     "evidence": {
       "type": "object",
       "additionalProperties": false,
       "description": "Verbatim proof inside one of the user's documents.",
       "properties": {
-        "document_id": { "type": "string", "minLength": 1 },
-        "page": { "type": "integer", "minimum": 1 },
-        "quote": { "type": "string", "minLength": 1, "maxLength": 400 }
+        "document_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "page": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "quote": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 400
+        }
       },
-      "required": ["document_id", "page", "quote"]
+      "required": [
+        "document_id",
+        "page",
+        "quote"
+      ]
     },
     "canonical_key": {
       "type": "string",
       "description": "Shared personal-data vocabulary. Every form field that holds personal data maps to one of these keys, so one profile fills every form.",
       "enum": [
-        "person.family_name", "person.given_name", "person.title", "person.former_names",
-        "person.birth_date", "person.sex", "person.svnr", "person.citizenship", "person.birth_country",
-        "person.marital_status", "person.marital_status_since", "person.phone", "person.email",
-        "address.street", "address.house_number", "address.stair", "address.door",
-        "address.postal_code", "address.city", "address.country",
-        "insurance.health_insurer", "insurance.pension_insurer", "insurance.employer",
-        "care.pflegegeld_level", "care.pflegegeld_authority", "care.uses_wheelchair",
-        "bank.account_holder", "bank.iban",
+        "person.family_name",
+        "person.given_name",
+        "person.title",
+        "person.former_names",
+        "person.birth_date",
+        "person.sex",
+        "person.svnr",
+        "person.citizenship",
+        "person.birth_country",
+        "person.marital_status",
+        "person.marital_status_since",
+        "person.phone",
+        "person.email",
+        "address.street",
+        "address.house_number",
+        "address.stair",
+        "address.door",
+        "address.postal_code",
+        "address.city",
+        "address.country",
+        "insurance.health_insurer",
+        "insurance.pension_insurer",
+        "insurance.employer",
+        "care.pflegegeld_level",
+        "care.pflegegeld_authority",
+        "care.uses_wheelchair",
+        "bank.account_holder",
+        "bank.iban",
         "fsw.customer_number"
       ]
     },
     "scalar_value": {
-      "type": ["string", "boolean", "integer"],
+      "type": [
+        "string",
+        "boolean",
+        "integer"
+      ],
       "description": "Dates as YYYY-MM-DD, booleans for checkboxes, option values for choices. Rendering into form formats happens server-side."
     },
     "input_origin": {
       "type": "string",
-      "enum": ["user_stated", "document"],
+      "enum": [
+        "user_stated",
+        "document"
+      ],
       "description": "Origins the agent may claim. user_stated = the user said or confirmed it in this conversation; document = explicitly contained in an uploaded document (evidence required)."
     },
     "value_origin": {
       "type": "string",
-      "enum": ["user_stated", "document", "profile", "derived"],
+      "enum": [
+        "user_stated",
+        "document",
+        "profile",
+        "derived"
+      ],
       "description": "Origins reported by the server. derived = deterministic server transformation of another value (e.g. splitting a street and house number)."
     },
     "value_input": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "key": { "$ref": "#/$defs/canonical_key" },
-        "field_id": { "type": "string", "minLength": 1, "description": "Form-specific field without a canonical key." },
-        "value": { "$ref": "#/$defs/scalar_value" },
-        "origin": { "$ref": "#/$defs/input_origin" },
-        "evidence": { "$ref": "#/$defs/evidence" }
+        "key": {
+          "$ref": "#/$defs/canonical_key"
+        },
+        "field_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Form-specific field without a canonical key."
+        },
+        "value": {
+          "$ref": "#/$defs/scalar_value"
+        },
+        "origin": {
+          "$ref": "#/$defs/input_origin"
+        },
+        "evidence": {
+          "$ref": "#/$defs/evidence"
+        }
       },
-      "required": ["value", "origin"],
-      "oneOf": [
-        { "required": ["key"], "not": { "required": ["field_id"] } },
-        { "required": ["field_id"], "not": { "required": ["key"] } }
+      "required": [
+        "value",
+        "origin"
       ],
-      "if": { "properties": { "origin": { "const": "document" } } },
-      "then": { "required": ["evidence"] }
+      "oneOf": [
+        {
+          "required": [
+            "key"
+          ],
+          "not": {
+            "required": [
+              "field_id"
+            ]
+          }
+        },
+        {
+          "required": [
+            "field_id"
+          ],
+          "not": {
+            "required": [
+              "key"
+            ]
+          }
+        }
+      ],
+      "if": {
+        "properties": {
+          "origin": {
+            "const": "document"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "evidence"
+        ]
+      }
     },
     "person_id": {
       "type": "string",
@@ -271,7 +506,19 @@
     },
     "relationship": {
       "type": "string",
-      "enum": ["self", "mother", "father", "parent_in_law", "child", "partner", "sibling", "grandparent", "other_relative", "client", "other"]
+      "enum": [
+        "self",
+        "mother",
+        "father",
+        "parent_in_law",
+        "child",
+        "partner",
+        "sibling",
+        "grandparent",
+        "other_relative",
+        "client",
+        "other"
+      ]
     },
     "error": {
       "type": "object",
@@ -283,236 +530,643 @@
           "properties": {
             "code": {
               "type": "string",
-              "enum": ["invalid_arguments", "not_found", "search_unavailable", "deadline_exceeded", "result_budget_exceeded", "extraction_pending", "extraction_failed", "unsupported_document", "internal_error"]
+              "enum": [
+                "invalid_arguments",
+                "not_found",
+                "search_unavailable",
+                "deadline_exceeded",
+                "result_budget_exceeded",
+                "extraction_pending",
+                "extraction_failed",
+                "unsupported_document",
+                "internal_error"
+              ]
             },
-            "message": { "type": "string", "maxLength": 300, "description": "Sanitized; no credentials, provider bodies, endpoints, collection names or database diagnostics." },
-            "retryable": { "type": "boolean" }
+            "message": {
+              "type": "string",
+              "maxLength": 300,
+              "description": "Sanitized; no credentials, provider bodies, endpoints, collection names or database diagnostics."
+            },
+            "retryable": {
+              "type": "boolean"
+            }
           },
-          "required": ["code", "message", "retryable"]
+          "required": [
+            "code",
+            "message",
+            "retryable"
+          ]
         }
       },
-      "required": ["error"]
+      "required": [
+        "error"
+      ]
     },
-
     "search_knowledge_request": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "query": { "$ref": "#/$defs/query_text" },
+        "query": {
+          "$ref": "#/$defs/query_text"
+        },
         "source_types": {
           "type": "array",
-          "items": { "$ref": "#/$defs/source_type" },
+          "items": {
+            "$ref": "#/$defs/source_type"
+          },
           "minItems": 1,
           "uniqueItems": true,
           "description": "Omit to search every public source."
         },
-        "scope": { "$ref": "#/$defs/search_scope" },
-        "insurer": { "$ref": "#/$defs/insurer" },
-        "region": { "$ref": "#/$defs/region" },
-        "limit": { "type": "integer", "minimum": 1, "maximum": 10, "default": 6 }
+        "scope": {
+          "$ref": "#/$defs/search_scope"
+        },
+        "insurer": {
+          "$ref": "#/$defs/insurer"
+        },
+        "region": {
+          "$ref": "#/$defs/region"
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10,
+          "default": 6
+        }
       },
-      "required": ["query"]
+      "required": [
+        "query"
+      ]
     },
     "passage": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "source_type": { "$ref": "#/$defs/source_type" },
-        "title": { "type": "string" },
-        "citation": { "type": "string", "description": "Human-readable source reference, e.g. '§ 4 BPGG' or 'ÖGK Serviceratgeber 2026, S. 48–49'." },
-        "tier": { "$ref": "#/$defs/law_tier" },
-        "in_force_from": { "type": "string", "format": "date" },
-        "region": { "$ref": "#/$defs/region_or_nationwide" },
-        "insurers": { "type": "array", "items": { "$ref": "#/$defs/insurer" }, "uniqueItems": true, "description": "Empty = applies to all insurers." },
-        "content": { "type": "string" },
-        "offset": { "type": "integer", "minimum": 0 },
-        "next_offset": { "type": ["integer", "null"], "minimum": 1 },
-        "total_chars": { "type": "integer", "minimum": 0 },
-        "content_complete": { "type": "boolean" },
-        "match": { "type": "string", "enum": ["keyword", "semantic", "hybrid"], "description": "Retrieval channel; not a confidence." },
-        "read": { "$ref": "#/$defs/read_ref" }
+        "source_type": {
+          "$ref": "#/$defs/source_type"
+        },
+        "title": {
+          "type": "string"
+        },
+        "citation": {
+          "type": "string",
+          "description": "Human-readable source reference, e.g. '§ 4 BPGG' or 'ÖGK Serviceratgeber 2026, S. 48–49'."
+        },
+        "tier": {
+          "$ref": "#/$defs/law_tier"
+        },
+        "in_force_from": {
+          "type": "string",
+          "format": "date"
+        },
+        "region": {
+          "$ref": "#/$defs/region_or_nationwide"
+        },
+        "insurers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/insurer"
+          },
+          "uniqueItems": true,
+          "description": "Empty = applies to all insurers."
+        },
+        "content": {
+          "type": "string"
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "next_offset": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        },
+        "total_chars": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "content_complete": {
+          "type": "boolean"
+        },
+        "match": {
+          "type": "string",
+          "enum": [
+            "keyword",
+            "semantic",
+            "hybrid"
+          ],
+          "description": "Retrieval channel; not a confidence."
+        },
+        "read": {
+          "$ref": "#/$defs/read_ref"
+        }
       },
-      "required": ["source_type", "title", "citation", "region", "insurers", "content", "offset", "next_offset", "total_chars", "content_complete", "match", "read"]
+      "required": [
+        "source_type",
+        "title",
+        "citation",
+        "region",
+        "insurers",
+        "content",
+        "offset",
+        "next_offset",
+        "total_chars",
+        "content_complete",
+        "match",
+        "read"
+      ]
     },
     "search_knowledge_response": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "version": { "const": 1 },
-        "results": { "type": "array", "items": { "$ref": "#/$defs/passage" } },
+        "version": {
+          "const": 1
+        },
+        "results": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/passage"
+          }
+        },
         "limits": {
           "type": "object",
           "additionalProperties": false,
-          "properties": { "results": { "type": "integer", "minimum": 1, "maximum": 10 } },
-          "required": ["results"]
+          "properties": {
+            "results": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10
+            }
+          },
+          "required": [
+            "results"
+          ]
         },
         "applied_filters": {
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "source_types": { "type": "array", "items": { "$ref": "#/$defs/source_type" } },
-            "scope": { "$ref": "#/$defs/search_scope" },
-            "insurer": { "$ref": "#/$defs/insurer" },
-            "region": { "$ref": "#/$defs/region" }
+            "source_types": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/source_type"
+              }
+            },
+            "scope": {
+              "$ref": "#/$defs/search_scope"
+            },
+            "insurer": {
+              "$ref": "#/$defs/insurer"
+            },
+            "region": {
+              "$ref": "#/$defs/region"
+            }
           },
-          "required": ["source_types", "scope"]
+          "required": [
+            "source_types",
+            "scope"
+          ]
         },
         "source_status": {
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "benefit": { "$ref": "#/$defs/source_state" },
-            "law": { "$ref": "#/$defs/source_state" },
-            "guide": { "$ref": "#/$defs/source_state" },
-            "fee_schedule": { "$ref": "#/$defs/source_state" },
-            "eko": { "$ref": "#/$defs/source_state" },
-            "form": { "$ref": "#/$defs/source_state" }
+            "benefit": {
+              "$ref": "#/$defs/source_state"
+            },
+            "law": {
+              "$ref": "#/$defs/source_state"
+            },
+            "guide": {
+              "$ref": "#/$defs/source_state"
+            },
+            "fee_schedule": {
+              "$ref": "#/$defs/source_state"
+            },
+            "eko": {
+              "$ref": "#/$defs/source_state"
+            },
+            "form": {
+              "$ref": "#/$defs/source_state"
+            }
           },
-          "required": ["benefit", "law", "guide", "fee_schedule", "eko", "form"]
+          "required": [
+            "benefit",
+            "law",
+            "guide",
+            "fee_schedule",
+            "eko",
+            "form"
+          ]
         },
-        "partial": { "type": "boolean" },
-        "truncated": { "type": "boolean" }
+        "partial": {
+          "type": "boolean"
+        },
+        "truncated": {
+          "type": "boolean"
+        }
       },
-      "required": ["version", "results", "limits", "applied_filters", "source_status", "partial", "truncated"]
+      "required": [
+        "version",
+        "results",
+        "limits",
+        "applied_filters",
+        "source_status",
+        "partial",
+        "truncated"
+      ]
     },
-
     "read_law_section_request": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "law_id": { "type": "string", "minLength": 1, "maxLength": 120, "description": "Law identifier as returned in read refs, e.g. 'BPGG', 'ASVG', 'Satzung_OEGK_2025'." },
-        "unit": { "type": "string", "enum": ["PARA", "ART", "ANL", "ANH", "ZIFF", "OTHER"], "default": "PARA" },
-        "number": { "type": "string", "minLength": 1, "maxLength": 32, "examples": ["4", "48b", "II"] },
-        "offset": { "type": "integer", "minimum": 0, "default": 0 },
-        "limit": { "$ref": "#/$defs/reader_limit" }
+        "law_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Law identifier as returned in read refs, e.g. 'BPGG', 'ASVG', 'Satzung_OEGK_2025'."
+        },
+        "unit": {
+          "type": "string",
+          "enum": [
+            "PARA",
+            "ART",
+            "ANL",
+            "ANH",
+            "ZIFF",
+            "OTHER"
+          ],
+          "default": "PARA"
+        },
+        "number": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "examples": [
+            "4",
+            "48b",
+            "II"
+          ]
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 0
+        },
+        "limit": {
+          "$ref": "#/$defs/reader_limit"
+        }
       },
-      "required": ["law_id", "number"]
+      "required": [
+        "law_id",
+        "number"
+      ]
     },
     "read_law_section_response": {
-      "allOf": [{ "$ref": "#/$defs/text_window" }],
+      "allOf": [
+        {
+          "$ref": "#/$defs/text_window"
+        }
+      ],
       "type": "object",
       "properties": {
-        "law_id": { "type": "string" },
-        "law_title": { "type": "string" },
-        "citation": { "type": "string" },
-        "heading": { "type": "string" },
-        "in_force_from": { "type": "string", "format": "date" },
-        "published_in": { "type": "string", "examples": ["BGBl. I Nr. 12/2015"] },
-        "tier": { "$ref": "#/$defs/law_tier" },
-        "content": true, "offset": true, "next_offset": true, "total_chars": true, "content_complete": true,
-        "references": { "type": "array", "items": { "$ref": "#/$defs/legal_ref" }, "maxItems": 20, "description": "Sections this text explicitly refers to (from the source markup)." },
-        "previous": { "$ref": "#/$defs/read_ref" },
-        "next": { "$ref": "#/$defs/read_ref" }
+        "law_id": {
+          "type": "string"
+        },
+        "law_title": {
+          "type": "string"
+        },
+        "citation": {
+          "type": "string"
+        },
+        "heading": {
+          "type": "string"
+        },
+        "in_force_from": {
+          "type": "string",
+          "format": "date"
+        },
+        "published_in": {
+          "type": "string",
+          "examples": [
+            "BGBl. I Nr. 12/2015"
+          ]
+        },
+        "tier": {
+          "$ref": "#/$defs/law_tier"
+        },
+        "content": true,
+        "offset": true,
+        "next_offset": true,
+        "total_chars": true,
+        "content_complete": true,
+        "references": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/legal_ref"
+          },
+          "maxItems": 20,
+          "description": "Sections this text explicitly refers to (from the source markup)."
+        },
+        "previous": {
+          "$ref": "#/$defs/read_ref"
+        },
+        "next": {
+          "$ref": "#/$defs/read_ref"
+        }
       },
-      "required": ["law_id", "law_title", "citation", "in_force_from", "tier", "references"],
+      "required": [
+        "law_id",
+        "law_title",
+        "citation",
+        "in_force_from",
+        "tier",
+        "references"
+      ],
       "unevaluatedProperties": false
     },
-
     "read_source_page_request": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "source_id": { "type": "string", "enum": ["oegk_serviceratgeber_2026", "oegk_honorarordnung_stmk_2025", "zahnaerzte_honorarordnung_2026"] },
-        "page": { "type": "integer", "minimum": 1, "description": "PDF page number (not the printed page number)." },
-        "offset": { "type": "integer", "minimum": 0, "default": 0 },
-        "limit": { "$ref": "#/$defs/reader_limit" }
+        "source_id": {
+          "type": "string",
+          "enum": [
+            "oegk_serviceratgeber_2026",
+            "oegk_honorarordnung_stmk_2025",
+            "zahnaerzte_honorarordnung_2026"
+          ]
+        },
+        "page": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "PDF page number (not the printed page number)."
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 0
+        },
+        "limit": {
+          "$ref": "#/$defs/reader_limit"
+        }
       },
-      "required": ["source_id", "page"]
+      "required": [
+        "source_id",
+        "page"
+      ]
     },
     "read_source_page_response": {
-      "allOf": [{ "$ref": "#/$defs/text_window" }],
+      "allOf": [
+        {
+          "$ref": "#/$defs/text_window"
+        }
+      ],
       "type": "object",
       "properties": {
-        "source_id": { "type": "string" },
-        "title": { "type": "string" },
-        "page": { "type": "integer", "minimum": 1 },
-        "page_count": { "type": "integer", "minimum": 1 },
-        "printed_pages": { "type": "string", "description": "Printed page label(s) on this PDF page, e.g. '48–49' for a two-page spread." },
-        "as_of": { "type": "string", "format": "date" },
-        "content": true, "offset": true, "next_offset": true, "total_chars": true, "content_complete": true
+        "source_id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "page": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "page_count": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "printed_pages": {
+          "type": "string",
+          "description": "Printed page label(s) on this PDF page, e.g. '48–49' for a two-page spread."
+        },
+        "as_of": {
+          "type": "string",
+          "format": "date"
+        },
+        "content": true,
+        "offset": true,
+        "next_offset": true,
+        "total_chars": true,
+        "content_complete": true
       },
-      "required": ["source_id", "title", "page", "page_count", "as_of"],
+      "required": [
+        "source_id",
+        "title",
+        "page",
+        "page_count",
+        "as_of"
+      ],
       "unevaluatedProperties": false
     },
-
     "list_benefits_request": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "category": { "$ref": "#/$defs/benefit_category" },
-        "life_situation": { "$ref": "#/$defs/life_situation" },
-        "insurer": { "$ref": "#/$defs/insurer" },
-        "region": { "$ref": "#/$defs/region" }
+        "category": {
+          "$ref": "#/$defs/benefit_category"
+        },
+        "life_situation": {
+          "$ref": "#/$defs/life_situation"
+        },
+        "insurer": {
+          "$ref": "#/$defs/insurer"
+        },
+        "region": {
+          "$ref": "#/$defs/region"
+        }
       }
     },
     "benefit_card": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "benefit_id": { "type": "string", "pattern": "^[a-z0-9_]{2,64}$" },
-        "name": { "type": "string" },
-        "category": { "$ref": "#/$defs/benefit_category" },
-        "summary": { "type": "string", "maxLength": 240 },
-        "authorities": { "type": "array", "items": { "$ref": "#/$defs/authority" }, "uniqueItems": true },
-        "life_situations": { "type": "array", "items": { "$ref": "#/$defs/life_situation" }, "uniqueItems": true },
-        "has_form": { "type": "boolean" }
+        "benefit_id": {
+          "type": "string",
+          "pattern": "^[a-z0-9_]{2,64}$"
+        },
+        "name": {
+          "type": "string"
+        },
+        "category": {
+          "$ref": "#/$defs/benefit_category"
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "authorities": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/authority"
+          },
+          "uniqueItems": true
+        },
+        "life_situations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/life_situation"
+          },
+          "uniqueItems": true
+        },
+        "has_form": {
+          "type": "boolean"
+        }
       },
-      "required": ["benefit_id", "name", "category", "summary", "authorities", "life_situations", "has_form"]
+      "required": [
+        "benefit_id",
+        "name",
+        "category",
+        "summary",
+        "authorities",
+        "life_situations",
+        "has_form"
+      ]
     },
     "list_benefits_response": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "benefits": { "type": "array", "items": { "$ref": "#/$defs/benefit_card" } },
-        "total": { "type": "integer", "minimum": 0 },
-        "truncated": { "type": "boolean" }
+        "benefits": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/benefit_card"
+          }
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "truncated": {
+          "type": "boolean"
+        }
       },
-      "required": ["benefits", "total", "truncated"]
+      "required": [
+        "benefits",
+        "total",
+        "truncated"
+      ]
     },
-
     "get_benefit_request": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "benefit_id": { "type": "string", "pattern": "^[a-z0-9_]{2,64}$" },
-        "view": { "$ref": "#/$defs/view" }
+        "benefit_id": {
+          "type": "string",
+          "pattern": "^[a-z0-9_]{2,64}$"
+        },
+        "view": {
+          "$ref": "#/$defs/view"
+        }
       },
-      "required": ["benefit_id"]
+      "required": [
+        "benefit_id"
+      ]
     },
     "condition": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "text": { "type": "string" },
-        "basis": { "$ref": "#/$defs/legal_ref" }
+        "text": {
+          "type": "string"
+        },
+        "basis": {
+          "$ref": "#/$defs/legal_ref"
+        }
       },
-      "required": ["text"]
+      "required": [
+        "text"
+      ]
     },
     "authority_rule": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "authority": { "$ref": "#/$defs/authority" },
-        "applies_when": { "type": "string", "description": "Plain condition for when this office is responsible." }
+        "authority": {
+          "$ref": "#/$defs/authority"
+        },
+        "applies_when": {
+          "type": "string",
+          "description": "Plain condition for when this office is responsible."
+        }
       },
-      "required": ["authority", "applies_when"]
+      "required": [
+        "authority",
+        "applies_when"
+      ]
     },
     "get_benefit_response": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "benefit_id": { "type": "string" },
-        "name": { "type": "string" },
-        "category": { "$ref": "#/$defs/benefit_category" },
-        "view": { "$ref": "#/$defs/view" },
-        "summary": { "type": "string", "maxLength": 600 },
-        "key_conditions": { "type": "array", "items": { "$ref": "#/$defs/condition" }, "maxItems": 5 },
-        "responsible": { "type": "array", "items": { "$ref": "#/$defs/authority_rule" } },
-        "how_to_apply": { "type": "array", "items": { "type": "string" }, "maxItems": 8 },
-        "forms": { "type": "array", "items": { "type": "string" }, "description": "form_ids usable with get_form/prefill_form." },
-        "required_documents": { "type": "array", "items": { "type": "string" } },
-        "legal_basis": { "type": "array", "items": { "$ref": "#/$defs/legal_ref" } },
-        "conditions": { "type": "array", "items": { "$ref": "#/$defs/condition" }, "description": "details view only: complete condition list." },
+        "benefit_id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "category": {
+          "$ref": "#/$defs/benefit_category"
+        },
+        "view": {
+          "$ref": "#/$defs/view"
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "key_conditions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/condition"
+          },
+          "maxItems": 5
+        },
+        "responsible": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/authority_rule"
+          }
+        },
+        "how_to_apply": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 8
+        },
+        "forms": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "form_ids usable with get_form/prefill_form."
+        },
+        "required_documents": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "legal_basis": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/legal_ref"
+          }
+        },
+        "conditions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/condition"
+          },
+          "description": "details view only: complete condition list."
+        },
         "amounts": {
           "type": "array",
           "description": "details view only.",
@@ -520,264 +1174,720 @@
             "type": "object",
             "additionalProperties": false,
             "properties": {
-              "label": { "type": "string" },
-              "value": { "type": "string" },
-              "as_of": { "type": "string", "format": "date" },
-              "basis": { "$ref": "#/$defs/legal_ref" }
+              "label": {
+                "type": "string"
+              },
+              "value": {
+                "type": "string"
+              },
+              "as_of": {
+                "type": "string",
+                "format": "date"
+              },
+              "basis": {
+                "$ref": "#/$defs/legal_ref"
+              }
             },
-            "required": ["label", "value", "as_of"]
+            "required": [
+              "label",
+              "value",
+              "as_of"
+            ]
           }
         },
-        "related_benefits": { "type": "array", "items": { "type": "string" } },
-        "sources": { "type": "array", "items": { "$ref": "#/$defs/legal_ref" }, "description": "details view only: non-legal sources (guide pages)." },
-        "unknowns": { "type": "array", "items": { "type": "string" }, "description": "Known gaps the agent must not fill by guessing." },
-        "as_of": { "type": "string", "format": "date" }
+        "related_benefits": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/legal_ref"
+          },
+          "description": "details view only: non-legal sources (guide pages)."
+        },
+        "unknowns": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Known gaps the agent must not fill by guessing."
+        },
+        "as_of": {
+          "type": "string",
+          "format": "date"
+        }
       },
-      "required": ["benefit_id", "name", "category", "view", "summary", "key_conditions", "responsible", "how_to_apply", "forms", "required_documents", "legal_basis", "as_of"]
+      "required": [
+        "benefit_id",
+        "name",
+        "category",
+        "view",
+        "summary",
+        "key_conditions",
+        "responsible",
+        "how_to_apply",
+        "forms",
+        "required_documents",
+        "legal_basis",
+        "as_of"
+      ]
     },
-
     "lookup_medication_request": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "query": { "type": "string", "minLength": 2, "maxLength": 120, "description": "Medicine name as written on the package or prescription." },
-        "pharma_nr": { "type": "string", "pattern": "^[0-9]{7}$" },
-        "limit": { "type": "integer", "minimum": 1, "maximum": 10, "default": 5 }
+        "query": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120,
+          "description": "Medicine name as written on the package or prescription."
+        },
+        "pharma_nr": {
+          "type": "string",
+          "pattern": "^[0-9]{7}$"
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10,
+          "default": 5
+        }
       },
       "oneOf": [
-        { "required": ["query"], "not": { "required": ["pharma_nr"] } },
-        { "required": ["pharma_nr"], "not": { "required": ["query"] } }
+        {
+          "required": [
+            "query"
+          ],
+          "not": {
+            "required": [
+              "pharma_nr"
+            ]
+          }
+        },
+        {
+          "required": [
+            "pharma_nr"
+          ],
+          "not": {
+            "required": [
+              "query"
+            ]
+          }
+        }
       ]
     },
     "medication_item": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "pharma_nr": { "type": "string", "pattern": "^[0-9]{7}$" },
-        "name": { "type": "string" },
-        "pack_size": { "type": "string" },
-        "box": { "type": "string", "enum": ["green", "yellow", "red", "unknown"], "description": "EKO box (Grüner/Gelber/Roter Bereich)." },
-        "approval": { "type": "string", "enum": ["none_required", "prior_approval", "subsequent_control", "unknown"], "description": "prior_approval = RE1, subsequent_control = RE2." },
+        "pharma_nr": {
+          "type": "string",
+          "pattern": "^[0-9]{7}$"
+        },
+        "name": {
+          "type": "string"
+        },
+        "pack_size": {
+          "type": "string"
+        },
+        "box": {
+          "type": "string",
+          "enum": [
+            "green",
+            "yellow",
+            "red",
+            "unknown"
+          ],
+          "description": "EKO box (Grüner/Gelber/Roter Bereich)."
+        },
+        "approval": {
+          "type": "string",
+          "enum": [
+            "none_required",
+            "prior_approval",
+            "subsequent_control",
+            "unknown"
+          ],
+          "description": "prior_approval = RE1, subsequent_control = RE2."
+        },
         "restrictions": {
           "type": "array",
           "items": {
             "type": "object",
             "additionalProperties": false,
             "properties": {
-              "code": { "type": "string", "examples": ["IND", "F14", "N", "L3"] },
-              "text": { "type": "string" }
+              "code": {
+                "type": "string",
+                "examples": [
+                  "IND",
+                  "F14",
+                  "N",
+                  "L3"
+                ]
+              },
+              "text": {
+                "type": "string"
+              }
             },
-            "required": ["code", "text"]
+            "required": [
+              "code",
+              "text"
+            ]
           }
         },
-        "kvp_eur": { "type": "number", "minimum": 0, "description": "Kassenverkaufspreis excl. VAT; not what the insured person pays." },
-        "as_of": { "type": "string", "format": "date" }
+        "kvp_eur": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Kassenverkaufspreis excl. VAT; not what the insured person pays."
+        },
+        "as_of": {
+          "type": "string",
+          "format": "date"
+        }
       },
-      "required": ["pharma_nr", "name", "pack_size", "box", "approval", "restrictions", "as_of"]
+      "required": [
+        "pharma_nr",
+        "name",
+        "pack_size",
+        "box",
+        "approval",
+        "restrictions",
+        "as_of"
+      ]
     },
     "lookup_medication_response": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "items": { "type": "array", "items": { "$ref": "#/$defs/medication_item" } },
-        "total_matches": { "type": "integer", "minimum": 0 },
-        "truncated": { "type": "boolean" }
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/medication_item"
+          }
+        },
+        "total_matches": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "truncated": {
+          "type": "boolean"
+        }
       },
-      "required": ["items", "total_matches", "truncated"]
+      "required": [
+        "items",
+        "total_matches",
+        "truncated"
+      ]
     },
-
     "list_forms_request": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "benefit_id": { "type": "string", "pattern": "^[a-z0-9_]{2,64}$" },
-        "authority": { "$ref": "#/$defs/authority" }
+        "benefit_id": {
+          "type": "string",
+          "pattern": "^[a-z0-9_]{2,64}$"
+        },
+        "authority": {
+          "$ref": "#/$defs/authority"
+        }
       }
     },
     "form_card": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "form_id": { "type": "string", "pattern": "^[a-z0-9_]{2,64}$" },
-        "title": { "type": "string" },
-        "authority": { "$ref": "#/$defs/authority" },
-        "purpose": { "type": "string", "maxLength": 300 },
-        "benefit_ids": { "type": "array", "items": { "type": "string" } },
-        "region": { "$ref": "#/$defs/region_or_nationwide" },
-        "page_count": { "type": "integer", "minimum": 1 },
-        "field_count": { "type": "integer", "minimum": 0 },
-        "filled_by": { "type": "array", "items": { "$ref": "#/$defs/filled_by" }, "uniqueItems": true }
+        "form_id": {
+          "type": "string",
+          "pattern": "^[a-z0-9_]{2,64}$"
+        },
+        "title": {
+          "type": "string"
+        },
+        "authority": {
+          "$ref": "#/$defs/authority"
+        },
+        "purpose": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "benefit_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "region": {
+          "$ref": "#/$defs/region_or_nationwide"
+        },
+        "page_count": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "field_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "filled_by": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/filled_by"
+          },
+          "uniqueItems": true
+        }
       },
-      "required": ["form_id", "title", "authority", "purpose", "benefit_ids", "region", "page_count", "field_count", "filled_by"]
+      "required": [
+        "form_id",
+        "title",
+        "authority",
+        "purpose",
+        "benefit_ids",
+        "region",
+        "page_count",
+        "field_count",
+        "filled_by"
+      ]
     },
     "filled_by": {
       "type": "string",
-      "enum": ["applicant", "physician", "institution"],
+      "enum": [
+        "applicant",
+        "physician",
+        "institution"
+      ],
       "description": "Who completes a section. The assistant only fills applicant sections."
     },
     "list_forms_response": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "forms": { "type": "array", "items": { "$ref": "#/$defs/form_card" } }
+        "forms": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/form_card"
+          }
+        }
       },
-      "required": ["forms"]
+      "required": [
+        "forms"
+      ]
     },
-
     "get_form_request": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "form_id": { "type": "string", "pattern": "^[a-z0-9_]{2,64}$" },
-        "view": { "type": "string", "enum": ["summary", "fields"], "default": "summary" },
-        "section_id": { "type": "string", "description": "Required for view=fields." },
-        "field_offset": { "type": "integer", "minimum": 0, "default": 0 }
+        "form_id": {
+          "type": "string",
+          "pattern": "^[a-z0-9_]{2,64}$"
+        },
+        "view": {
+          "type": "string",
+          "enum": [
+            "summary",
+            "fields"
+          ],
+          "default": "summary"
+        },
+        "section_id": {
+          "type": "string",
+          "description": "Required for view=fields."
+        },
+        "field_offset": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 0
+        }
       },
-      "required": ["form_id"],
-      "if": { "properties": { "view": { "const": "fields" } }, "required": ["view"] },
-      "then": { "required": ["section_id"] }
+      "required": [
+        "form_id"
+      ],
+      "if": {
+        "properties": {
+          "view": {
+            "const": "fields"
+          }
+        },
+        "required": [
+          "view"
+        ]
+      },
+      "then": {
+        "required": [
+          "section_id"
+        ]
+      }
     },
     "form_field": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "field_id": { "type": "string" },
-        "label": { "type": "string" },
-        "page": { "type": "integer", "minimum": 1 },
-        "type": { "type": "string", "enum": ["text", "multiline", "date", "checkbox", "choice", "signature"] },
+        "field_id": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "page": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "text",
+            "multiline",
+            "date",
+            "checkbox",
+            "choice",
+            "signature"
+          ]
+        },
         "options": {
           "type": "array",
           "items": {
             "type": "object",
             "additionalProperties": false,
             "properties": {
-              "value": { "type": "string" },
-              "label": { "type": "string" }
+              "value": {
+                "type": "string"
+              },
+              "label": {
+                "type": "string"
+              }
             },
-            "required": ["value", "label"]
+            "required": [
+              "value",
+              "label"
+            ]
           }
         },
-        "required": { "type": "boolean" },
-        "canonical_key": { "$ref": "#/$defs/canonical_key" },
+        "required": {
+          "type": "boolean"
+        },
+        "canonical_key": {
+          "$ref": "#/$defs/canonical_key"
+        },
         "fill_policy": {
           "type": "string",
-          "enum": ["auto", "confirm", "institution_only", "signature_only"],
+          "enum": [
+            "auto",
+            "confirm",
+            "institution_only",
+            "signature_only"
+          ],
           "description": "auto = may be filled from profile/documents; confirm = needs the user's explicit statement or confirmation in this conversation; institution_only = physician/institution section, never filled; signature_only = handwritten, never filled."
         },
-        "format_hint": { "type": "string" },
-        "max_length": { "type": "integer", "minimum": 1 }
+        "format_hint": {
+          "type": "string"
+        },
+        "max_length": {
+          "type": "integer",
+          "minimum": 1
+        }
       },
-      "required": ["field_id", "label", "page", "type", "required", "fill_policy"]
+      "required": [
+        "field_id",
+        "label",
+        "page",
+        "type",
+        "required",
+        "fill_policy"
+      ]
     },
     "form_section": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "section_id": { "type": "string" },
-        "title": { "type": "string" },
-        "filled_by": { "$ref": "#/$defs/filled_by" },
-        "field_count": { "type": "integer", "minimum": 0 },
-        "condition": { "type": "string", "description": "When the section applies, e.g. 'only if someone else fills in the form'." }
+        "section_id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "filled_by": {
+          "$ref": "#/$defs/filled_by"
+        },
+        "field_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "condition": {
+          "type": "string",
+          "description": "When the section applies, e.g. 'only if someone else fills in the form'."
+        }
       },
-      "required": ["section_id", "title", "filled_by", "field_count"]
+      "required": [
+        "section_id",
+        "title",
+        "filled_by",
+        "field_count"
+      ]
     },
     "get_form_response": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "form_id": { "type": "string" },
-        "title": { "type": "string" },
-        "view": { "type": "string", "enum": ["summary", "fields"] },
-        "authority": { "$ref": "#/$defs/authority" },
-        "purpose": { "type": "string" },
+        "form_id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "view": {
+          "type": "string",
+          "enum": [
+            "summary",
+            "fields"
+          ]
+        },
+        "authority": {
+          "$ref": "#/$defs/authority"
+        },
+        "purpose": {
+          "type": "string"
+        },
         "submission": {
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "channels": { "type": "array", "items": { "type": "string", "enum": ["post", "email", "fax", "online", "in_person", "via_physician", "via_hospital"] }, "uniqueItems": true },
-            "address": { "type": "string" },
-            "notes": { "type": "string" }
+            "channels": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "post",
+                  "email",
+                  "fax",
+                  "online",
+                  "in_person",
+                  "via_physician",
+                  "via_hospital"
+                ]
+              },
+              "uniqueItems": true
+            },
+            "address": {
+              "type": "string"
+            },
+            "notes": {
+              "type": "string"
+            }
           },
-          "required": ["channels"]
+          "required": [
+            "channels"
+          ]
         },
-        "attachments": { "type": "array", "items": { "type": "string" } },
-        "sections": { "type": "array", "items": { "$ref": "#/$defs/form_section" } },
-        "section_id": { "type": "string" },
-        "fields": { "type": "array", "items": { "$ref": "#/$defs/form_field" } },
-        "next_field_offset": { "type": ["integer", "null"], "minimum": 1 }
+        "attachments": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "sections": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/form_section"
+          }
+        },
+        "section_id": {
+          "type": "string"
+        },
+        "fields": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/form_field"
+          }
+        },
+        "next_field_offset": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        }
       },
-      "required": ["form_id", "title", "view"]
+      "required": [
+        "form_id",
+        "title",
+        "view"
+      ]
     },
-
     "prefill_form_request": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "form_id": { "type": "string", "pattern": "^[a-z0-9_]{2,64}$" },
-        "draft_id": { "type": "string", "pattern": "^d_[a-z0-9]{6,32}$", "description": "Update an existing draft instead of creating a new one." },
-        "applicant_person_id": { "$ref": "#/$defs/person_id", "default": "self" },
-        "representative_person_id": { "$ref": "#/$defs/person_id", "description": "Person filling in or representing (e.g. the user filling in for their mother)." },
-        "use_profile": { "type": "boolean", "default": true },
-        "document_ids": { "type": "array", "items": { "type": "string" }, "maxItems": 10, "uniqueItems": true },
-        "values": { "type": "array", "items": { "$ref": "#/$defs/value_input" }, "maxItems": 200 }
+        "form_id": {
+          "type": "string",
+          "pattern": "^[a-z0-9_]{2,64}$"
+        },
+        "draft_id": {
+          "type": "string",
+          "pattern": "^d_[a-z0-9]{6,32}$",
+          "description": "Update an existing draft instead of creating a new one."
+        },
+        "applicant_person_id": {
+          "$ref": "#/$defs/person_id",
+          "default": "self"
+        },
+        "representative_person_id": {
+          "$ref": "#/$defs/person_id",
+          "description": "Person filling in or representing (e.g. the user filling in for their mother)."
+        },
+        "use_profile": {
+          "type": "boolean",
+          "default": true
+        },
+        "document_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 10,
+          "uniqueItems": true
+        },
+        "values": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/value_input"
+          },
+          "maxItems": 200
+        }
       },
-      "required": ["form_id"]
+      "required": [
+        "form_id"
+      ]
     },
     "filled_value": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "field_id": { "type": "string" },
-        "label": { "type": "string" },
-        "value": { "$ref": "#/$defs/scalar_value" },
-        "origin": { "$ref": "#/$defs/value_origin" }
+        "field_id": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/scalar_value"
+        },
+        "origin": {
+          "$ref": "#/$defs/value_origin"
+        }
       },
-      "required": ["field_id", "label", "value", "origin"]
+      "required": [
+        "field_id",
+        "label",
+        "value",
+        "origin"
+      ]
     },
     "prefill_form_response": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "draft_id": { "type": "string" },
-        "revision": { "type": "integer", "minimum": 1 },
-        "form_id": { "type": "string" },
-        "status": { "type": "string", "enum": ["incomplete", "ready_for_review"], "description": "ready_for_review = every required applicant field is filled; the user must still review, sign and submit." },
-        "filled": { "type": "array", "items": { "$ref": "#/$defs/filled_value" } },
+        "draft_id": {
+          "type": "string"
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "form_id": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "incomplete",
+            "ready_for_review"
+          ],
+          "description": "ready_for_review = every required applicant field is filled; the user must still review, sign and submit."
+        },
+        "filled": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/filled_value"
+          }
+        },
         "missing_required": {
           "type": "array",
           "items": {
             "type": "object",
             "additionalProperties": false,
             "properties": {
-              "field_id": { "type": "string" },
-              "label": { "type": "string" },
-              "canonical_key": { "$ref": "#/$defs/canonical_key" },
-              "ask": { "type": "string", "description": "Suggested plain-language question for the user." }
+              "field_id": {
+                "type": "string"
+              },
+              "label": {
+                "type": "string"
+              },
+              "canonical_key": {
+                "$ref": "#/$defs/canonical_key"
+              },
+              "ask": {
+                "type": "string",
+                "description": "Suggested plain-language question for the user."
+              }
             },
-            "required": ["field_id", "label", "ask"]
+            "required": [
+              "field_id",
+              "label",
+              "ask"
+            ]
           }
         },
-        "needs_confirmation": { "type": "array", "items": { "allOf": [{ "$ref": "#/$defs/filled_value" }], "type": "object" }, "description": "Filled from profile/document into a confirm-policy field; the PDF already contains the value but the user must confirm." },
+        "needs_confirmation": {
+          "type": "array",
+          "items": {
+            "allOf": [
+              {
+                "$ref": "#/$defs/filled_value"
+              }
+            ],
+            "type": "object"
+          },
+          "description": "Filled from profile/document into a confirm-policy field; the PDF already contains the value but the user must confirm."
+        },
         "conflicts": {
           "type": "array",
           "items": {
             "type": "object",
             "additionalProperties": false,
             "properties": {
-              "field_id": { "type": "string" },
-              "label": { "type": "string" },
+              "field_id": {
+                "type": "string"
+              },
+              "label": {
+                "type": "string"
+              },
               "candidates": {
                 "type": "array",
                 "minItems": 2,
                 "items": {
                   "type": "object",
                   "additionalProperties": false,
-                  "properties": { "value": { "$ref": "#/$defs/scalar_value" }, "origin": { "$ref": "#/$defs/value_origin" } },
-                  "required": ["value", "origin"]
+                  "properties": {
+                    "value": {
+                      "$ref": "#/$defs/scalar_value"
+                    },
+                    "origin": {
+                      "$ref": "#/$defs/value_origin"
+                    }
+                  },
+                  "required": [
+                    "value",
+                    "origin"
+                  ]
                 }
               }
             },
-            "required": ["field_id", "label", "candidates"]
+            "required": [
+              "field_id",
+              "label",
+              "candidates"
+            ]
           },
           "description": "Conflicting sources; the field is left empty until the user decides."
         },
@@ -787,12 +1897,32 @@
             "type": "object",
             "additionalProperties": false,
             "properties": {
-              "key": { "$ref": "#/$defs/canonical_key" },
-              "field_id": { "type": "string" },
-              "code": { "type": "string", "enum": ["unknown_field", "invalid_value", "institution_only", "signature_only", "evidence_required", "evidence_not_found", "not_applicable"] },
-              "message": { "type": "string" }
+              "key": {
+                "$ref": "#/$defs/canonical_key"
+              },
+              "field_id": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string",
+                "enum": [
+                  "unknown_field",
+                  "invalid_value",
+                  "institution_only",
+                  "signature_only",
+                  "evidence_required",
+                  "evidence_not_found",
+                  "not_applicable"
+                ]
+              },
+              "message": {
+                "type": "string"
+              }
             },
-            "required": ["code", "message"]
+            "required": [
+              "code",
+              "message"
+            ]
           }
         },
         "left_for_others": {
@@ -801,126 +1931,265 @@
             "type": "object",
             "additionalProperties": false,
             "properties": {
-              "section_id": { "type": "string" },
-              "title": { "type": "string" },
-              "filled_by": { "$ref": "#/$defs/filled_by" }
+              "section_id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "filled_by": {
+                "$ref": "#/$defs/filled_by"
+              }
             },
-            "required": ["section_id", "title", "filled_by"]
+            "required": [
+              "section_id",
+              "title",
+              "filled_by"
+            ]
           }
         },
         "file": {
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "file_ref": { "type": "string", "description": "Opaque reference; the app downloads the PDF via the HTTP API. Never shown as a URL to the user by the agent." },
-            "filename": { "type": "string" },
-            "bytes": { "type": "integer", "minimum": 1 }
+            "file_ref": {
+              "type": "string",
+              "description": "Opaque reference; the app downloads the PDF via the HTTP API. Never shown as a URL to the user by the agent."
+            },
+            "filename": {
+              "type": "string"
+            },
+            "bytes": {
+              "type": "integer",
+              "minimum": 1
+            }
           },
-          "required": ["file_ref", "filename", "bytes"]
+          "required": [
+            "file_ref",
+            "filename",
+            "bytes"
+          ]
         }
       },
-      "required": ["draft_id", "revision", "form_id", "status", "filled", "missing_required", "needs_confirmation", "conflicts", "rejected", "left_for_others", "file"]
+      "required": [
+        "draft_id",
+        "revision",
+        "form_id",
+        "status",
+        "filled",
+        "missing_required",
+        "needs_confirmation",
+        "conflicts",
+        "rejected",
+        "left_for_others",
+        "file"
+      ]
     },
-
     "get_profile_request": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "person_id": { "$ref": "#/$defs/person_id" }
+        "person_id": {
+          "$ref": "#/$defs/person_id"
+        }
       }
     },
     "profile_value": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "key": { "$ref": "#/$defs/canonical_key" },
-        "value": { "$ref": "#/$defs/scalar_value" },
-        "origin": { "$ref": "#/$defs/value_origin" },
-        "updated_at": { "type": "string", "format": "date-time" }
+        "key": {
+          "$ref": "#/$defs/canonical_key"
+        },
+        "value": {
+          "$ref": "#/$defs/scalar_value"
+        },
+        "origin": {
+          "$ref": "#/$defs/value_origin"
+        },
+        "updated_at": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
-      "required": ["key", "value", "origin", "updated_at"]
+      "required": [
+        "key",
+        "value",
+        "origin",
+        "updated_at"
+      ]
     },
     "profile_person": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "person_id": { "$ref": "#/$defs/person_id" },
-        "relationship": { "$ref": "#/$defs/relationship" },
-        "display_name": { "type": "string" },
-        "values": { "type": "array", "items": { "$ref": "#/$defs/profile_value" } }
+        "person_id": {
+          "$ref": "#/$defs/person_id"
+        },
+        "relationship": {
+          "$ref": "#/$defs/relationship"
+        },
+        "display_name": {
+          "type": "string"
+        },
+        "values": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/profile_value"
+          }
+        }
       },
-      "required": ["person_id", "relationship", "display_name", "values"]
+      "required": [
+        "person_id",
+        "relationship",
+        "display_name",
+        "values"
+      ]
     },
     "get_profile_response": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "persons": { "type": "array", "items": { "$ref": "#/$defs/profile_person" } }
+        "persons": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/profile_person"
+          }
+        }
       },
-      "required": ["persons"]
+      "required": [
+        "persons"
+      ]
     },
-
     "update_profile_request": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "person_id": { "$ref": "#/$defs/person_id" },
+        "person_id": {
+          "$ref": "#/$defs/person_id"
+        },
         "create_person": {
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "relationship": { "$ref": "#/$defs/relationship" },
-            "display_name": { "type": "string", "minLength": 1, "maxLength": 80 }
+            "relationship": {
+              "$ref": "#/$defs/relationship"
+            },
+            "display_name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            }
           },
-          "required": ["relationship"]
+          "required": [
+            "relationship"
+          ]
         },
         "values": {
           "type": "array",
           "maxItems": 50,
           "items": {
-            "allOf": [{ "$ref": "#/$defs/value_input" }],
-            "required": ["key"]
+            "allOf": [
+              {
+                "$ref": "#/$defs/value_input"
+              }
+            ],
+            "required": [
+              "key"
+            ]
           }
         }
       },
       "oneOf": [
-        { "required": ["person_id"], "not": { "required": ["create_person"] } },
-        { "required": ["create_person"], "not": { "required": ["person_id"] } }
+        {
+          "required": [
+            "person_id"
+          ],
+          "not": {
+            "required": [
+              "create_person"
+            ]
+          }
+        },
+        {
+          "required": [
+            "create_person"
+          ],
+          "not": {
+            "required": [
+              "person_id"
+            ]
+          }
+        }
       ]
     },
     "update_profile_response": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "person_id": { "$ref": "#/$defs/person_id" },
-        "updated": { "type": "array", "items": { "$ref": "#/$defs/canonical_key" } },
+        "person_id": {
+          "$ref": "#/$defs/person_id"
+        },
+        "updated": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/canonical_key"
+          }
+        },
         "rejected": {
           "type": "array",
           "items": {
             "type": "object",
             "additionalProperties": false,
             "properties": {
-              "key": { "$ref": "#/$defs/canonical_key" },
-              "code": { "type": "string", "enum": ["invalid_value", "evidence_required", "evidence_not_found"] },
-              "message": { "type": "string" }
+              "key": {
+                "$ref": "#/$defs/canonical_key"
+              },
+              "code": {
+                "type": "string",
+                "enum": [
+                  "invalid_value",
+                  "evidence_required",
+                  "evidence_not_found"
+                ]
+              },
+              "message": {
+                "type": "string"
+              }
             },
-            "required": ["key", "code", "message"]
+            "required": [
+              "key",
+              "code",
+              "message"
+            ]
           }
         }
       },
-      "required": ["person_id", "updated", "rejected"]
+      "required": [
+        "person_id",
+        "updated",
+        "rejected"
+      ]
     },
-
     "list_documents_request": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "person_id": { "$ref": "#/$defs/person_id" }
+        "person_id": {
+          "$ref": "#/$defs/person_id"
+        }
       }
     },
     "document_type": {
       "type": "string",
-      "enum": ["entlassungsbrief", "arztbrief", "befund_bildgebung", "laborbefund", "impfpass", "sonstiges"]
+      "enum": [
+        "entlassungsbrief",
+        "arztbrief",
+        "befund_bildgebung",
+        "laborbefund",
+        "impfpass",
+        "sonstiges"
+      ]
     },
     "list_documents_response": {
       "type": "object",
@@ -932,83 +2201,371 @@
             "type": "object",
             "additionalProperties": false,
             "properties": {
-              "document_id": { "type": "string" },
-              "filename": { "type": "string" },
-              "document_type": { "$ref": "#/$defs/document_type" },
-              "issued_at": { "type": "string", "format": "date" },
-              "issuer": { "type": "string" },
-              "person_id": { "$ref": "#/$defs/person_id" },
-              "page_count": { "type": "integer", "minimum": 1 },
-              "extraction_status": { "type": "string", "enum": ["pending", "ready", "failed", "unsupported"] },
-              "uploaded_at": { "type": "string", "format": "date-time" }
+              "document_id": {
+                "type": "string"
+              },
+              "filename": {
+                "type": "string"
+              },
+              "document_type": {
+                "$ref": "#/$defs/document_type"
+              },
+              "issued_at": {
+                "type": "string",
+                "format": "date"
+              },
+              "issuer": {
+                "type": "string"
+              },
+              "person_id": {
+                "$ref": "#/$defs/person_id"
+              },
+              "page_count": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "extraction_status": {
+                "type": "string",
+                "enum": [
+                  "pending",
+                  "ready",
+                  "failed",
+                  "unsupported"
+                ]
+              },
+              "uploaded_at": {
+                "type": "string",
+                "format": "date-time"
+              }
             },
-            "required": ["document_id", "filename", "document_type", "page_count", "extraction_status", "uploaded_at"]
+            "required": [
+              "document_id",
+              "filename",
+              "document_type",
+              "page_count",
+              "extraction_status",
+              "uploaded_at"
+            ]
           }
         }
       },
-      "required": ["documents"]
+      "required": [
+        "documents"
+      ]
     },
-
     "extract_document_facts_request": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "document_id": { "type": "string", "minLength": 1 },
-        "fact_types": { "type": "array", "items": { "$ref": "#/$defs/fact_type" }, "minItems": 1, "uniqueItems": true }
+        "document_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "fact_types": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/fact_type"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        }
       },
-      "required": ["document_id"]
+      "required": [
+        "document_id"
+      ]
     },
     "fact_type": {
       "type": "string",
-      "enum": ["identity", "recommendation", "open_task", "support_need", "vaccination_entry", "appointment"]
+      "enum": [
+        "identity",
+        "recommendation",
+        "open_task",
+        "support_need",
+        "vaccination_entry",
+        "appointment"
+      ]
     },
     "recommendation_category": {
       "type": "string",
-      "enum": ["rehabilitation", "kur", "pflegegeld", "mobile_pflege", "hauskrankenpflege", "hausarzt_kontrolle", "facharzt_kontrolle", "behandlungstermine", "ernaehrungsberatung", "heilbehelf_hilfsmittel", "krankentransport", "fahrtkosten", "rezeptgebuehrenbefreiung", "sozialberatung", "wohnraum_sicherheit", "psychosoziale_unterstuetzung", "sonstiges"]
+      "enum": [
+        "rehabilitation",
+        "kur",
+        "pflegegeld",
+        "mobile_pflege",
+        "hauskrankenpflege",
+        "hausarzt_kontrolle",
+        "facharzt_kontrolle",
+        "behandlungstermine",
+        "ernaehrungsberatung",
+        "heilbehelf_hilfsmittel",
+        "krankentransport",
+        "fahrtkosten",
+        "rezeptgebuehrenbefreiung",
+        "sozialberatung",
+        "wohnraum_sicherheit",
+        "psychosoziale_unterstuetzung",
+        "sonstiges"
+      ]
     },
     "support_area": {
       "type": "string",
-      "enum": ["koerperpflege", "haushalt", "einkauf", "essen", "mobilitaet", "medikamente", "organisation", "transport", "sonstiges"]
+      "enum": [
+        "koerperpflege",
+        "haushalt",
+        "einkauf",
+        "essen",
+        "mobilitaet",
+        "medikamente",
+        "organisation",
+        "transport",
+        "sonstiges"
+      ]
     },
     "document_fact": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "fact_id": { "type": "string" },
-        "type": { "$ref": "#/$defs/fact_type" },
-        "sensitivity": { "type": "string", "enum": ["identity", "administrative", "health"], "description": "For downstream filtering (e.g. the later MCP layer)." },
-        "key": { "$ref": "#/$defs/canonical_key", "description": "identity facts only." },
-        "value": { "$ref": "#/$defs/scalar_value", "description": "identity facts only." },
-        "category": { "$ref": "#/$defs/recommendation_category", "description": "recommendation and open_task facts only." },
-        "setting": { "type": "string", "enum": ["stationaer", "ambulant", "zu_hause", "unbestimmt"] },
+        "fact_id": {
+          "type": "string"
+        },
+        "type": {
+          "$ref": "#/$defs/fact_type"
+        },
+        "sensitivity": {
+          "type": "string",
+          "enum": [
+            "identity",
+            "administrative",
+            "health"
+          ],
+          "description": "For downstream filtering (e.g. the later MCP layer)."
+        },
+        "key": {
+          "$ref": "#/$defs/canonical_key",
+          "description": "identity facts only."
+        },
+        "value": {
+          "$ref": "#/$defs/scalar_value",
+          "description": "identity facts only."
+        },
+        "category": {
+          "$ref": "#/$defs/recommendation_category",
+          "description": "recommendation and open_task facts only."
+        },
+        "setting": {
+          "type": "string",
+          "enum": [
+            "stationaer",
+            "ambulant",
+            "zu_hause",
+            "unbestimmt"
+          ]
+        },
         "rehab_field": {
           "type": "string",
-          "enum": ["atemwege", "herz_kreislauf", "bewegungs_stuetzapparat", "neurologie", "rheumatologie", "stoffwechsel", "haut", "onkologie", "psychiatrie", "sonstige"],
+          "enum": [
+            "atemwege",
+            "herz_kreislauf",
+            "bewegungs_stuetzapparat",
+            "neurologie",
+            "rheumatologie",
+            "stoffwechsel",
+            "haut",
+            "onkologie",
+            "psychiatrie",
+            "sonstige"
+          ],
           "description": "rehabilitation/kur facts only, and only when the document names the field explicitly. Used to find a suitable facility; never explained or interpreted. Forces sensitivity=health."
         },
-        "status": { "type": "string", "enum": ["empfohlen", "zu_pruefen", "geplant", "organisiert"], "description": "As written in the document." },
-        "area": { "$ref": "#/$defs/support_area", "description": "support_need facts only." },
-        "summary": { "type": "string", "maxLength": 200, "description": "Short administrative restatement without diagnosis or medical reasoning." },
-        "timing_text": { "type": "string", "maxLength": 120 },
-        "responsible_text": { "type": "string", "maxLength": 120 },
-        "date": { "type": "string", "format": "date", "description": "vaccination_entry and appointment facts." },
-        "evidence": { "$ref": "#/$defs/evidence" }
+        "status": {
+          "type": "string",
+          "enum": [
+            "empfohlen",
+            "zu_pruefen",
+            "geplant",
+            "organisiert"
+          ],
+          "description": "As written in the document."
+        },
+        "area": {
+          "$ref": "#/$defs/support_area",
+          "description": "support_need facts only."
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Short administrative restatement without diagnosis or medical reasoning."
+        },
+        "timing_text": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "responsible_text": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "date": {
+          "type": "string",
+          "format": "date",
+          "description": "vaccination_entry and appointment facts."
+        },
+        "evidence": {
+          "$ref": "#/$defs/evidence"
+        }
       },
-      "required": ["fact_id", "type", "sensitivity", "evidence"]
+      "required": [
+        "fact_id",
+        "type",
+        "sensitivity",
+        "evidence"
+      ]
     },
     "extract_document_facts_response": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "document_id": { "type": "string" },
-        "document_type": { "$ref": "#/$defs/document_type" },
-        "issued_at": { "type": "string", "format": "date" },
-        "issuer": { "type": "string" },
-        "facts": { "type": "array", "items": { "$ref": "#/$defs/document_fact" } },
-        "medical_content_excluded": { "const": true, "description": "Always true: diagnoses, findings, medication and medical reasoning are never extracted." },
-        "truncated": { "type": "boolean" }
+        "document_id": {
+          "type": "string"
+        },
+        "document_type": {
+          "$ref": "#/$defs/document_type"
+        },
+        "issued_at": {
+          "type": "string",
+          "format": "date"
+        },
+        "issuer": {
+          "type": "string"
+        },
+        "facts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/document_fact"
+          }
+        },
+        "medical_content_excluded": {
+          "const": true,
+          "description": "Always true: diagnoses, findings, medication and medical reasoning are never extracted."
+        },
+        "truncated": {
+          "type": "boolean"
+        }
       },
-      "required": ["document_id", "document_type", "facts", "medical_content_excluded", "truncated"]
+      "required": [
+        "document_id",
+        "document_type",
+        "facts",
+        "medical_content_excluded",
+        "truncated"
+      ]
+    },
+    "list_sources_request": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "source_type": {
+          "type": "string",
+          "enum": [
+            "law",
+            "guide",
+            "fee_schedule",
+            "eko",
+            "benefit",
+            "form"
+          ]
+        },
+        "tier": {
+          "$ref": "#/$defs/law_tier",
+          "description": "Laws only."
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "default": 50
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 0
+        }
+      }
+    },
+    "list_sources_response": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "source_id": {
+                "type": "string"
+              },
+              "source_type": {
+                "type": "string",
+                "enum": [
+                  "law",
+                  "guide",
+                  "fee_schedule",
+                  "eko",
+                  "benefit",
+                  "form"
+                ]
+              },
+              "title": {
+                "type": "string"
+              },
+              "abbreviation": {
+                "type": "string"
+              },
+              "tier": {
+                "$ref": "#/$defs/law_tier"
+              },
+              "unit_count": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Sections, pages or entries."
+              },
+              "as_of": {
+                "type": "string",
+                "description": "Data date (in-force date of the newest unit, PDF data date or EKO export date)."
+              },
+              "searchable": {
+                "type": "boolean",
+                "description": "Indexed for search_knowledge."
+              }
+            },
+            "required": [
+              "source_id",
+              "source_type",
+              "title",
+              "unit_count",
+              "searchable"
+            ]
+          }
+        }
+      },
+      "required": [
+        "total",
+        "limit",
+        "offset",
+        "sources"
+      ]
     }
   }
 }

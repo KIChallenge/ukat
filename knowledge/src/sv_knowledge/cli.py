@@ -14,7 +14,7 @@ def _cmd_build(args, settings) -> int:
     from .build import build
 
     data_dir = Path(args.data) if args.data else settings.data_dir
-    print(json.dumps(build(data_dir, settings.db_path, settings.var_dir), indent=2, ensure_ascii=False))
+    print(json.dumps(build(data_dir, settings.db_path, settings.var_dir, settings.catalog_dir), indent=2, ensure_ascii=False))
     return 0
 
 
@@ -47,6 +47,7 @@ def _cmd_probe(args, settings) -> int:
 
     from . import db
     from .embed import EmbeddingCache, VoyageEmbedder
+    from .config import qdrant_client
     from .qdrant_index import DENSE, SPARSE
     from .sparse import Analyzer, query_vector
 
@@ -62,7 +63,7 @@ def _cmd_probe(args, settings) -> int:
         emb = VoyageEmbedder(settings.voyage_api_key, settings.voyage_model, settings.voyage_dimension,
                              settings.voyage_base_url, EmbeddingCache(settings.embeddings_cache_path))
         prefetch.append(models.Prefetch(query=emb.embed([args.query], "query")[0], using=DENSE, limit=40, filter=flt))
-    client = QdrantClient(url=settings.qdrant_url)
+    client = qdrant_client(settings)
     res = client.query_points(settings.collection_alias, prefetch=prefetch,
                               query=models.FusionQuery(fusion=models.Fusion.RRF), limit=args.limit, with_payload=True)
     print(f"query terms: {analyzer.terms(args.query)}  channels: {len(prefetch)}")
@@ -70,6 +71,24 @@ def _cmd_probe(args, settings) -> int:
         u = conn.execute("SELECT citation, heading, tier, text FROM units WHERE unit_key=?", (p.payload["unit_key"],)).fetchone()
         snippet = u["text"][p.payload["start"]:p.payload["end"]].replace("\n", " ")[:140]
         print(f"{p.score:.4f}  [{p.payload['source_type']}/{u['tier'] or '-'}] {u['citation']} – {u['heading'][:50]}\n         {snippet}")
+    return 0
+
+
+def _cmd_call(args, settings) -> int:
+    from .tools import KnowledgeService
+
+    result = KnowledgeService(settings).call(args.tool, json.loads(args.args))
+    print(json.dumps(result, indent=2, ensure_ascii=False))
+    return 1 if "error" in result else 0
+
+
+def _cmd_serve(args, settings) -> int:
+    import uvicorn
+
+    from .api import create_app
+    from .tools import KnowledgeService
+
+    uvicorn.run(create_app(KnowledgeService(settings)), host=args.host, port=args.port)
     return 0
 
 
@@ -87,9 +106,16 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--limit", type=int, default=8)
     p.add_argument("--tiers", help="comma-separated law tiers to restrict to")
     p.add_argument("--keyword-only", action="store_true")
+    c = sub.add_parser("call", help="call a tool with JSON arguments")
+    c.add_argument("tool")
+    c.add_argument("args", nargs="?", default="{}")
+    sv = sub.add_parser("serve", help="serve the tools over HTTP (development)")
+    sv.add_argument("--host", default="127.0.0.1")
+    sv.add_argument("--port", type=int, default=8770)
     args = parser.parse_args(argv)
     settings = load_settings()
-    handlers = {"build": _cmd_build, "index": _cmd_index, "stats": _cmd_stats, "probe": _cmd_probe}
+    handlers = {"build": _cmd_build, "index": _cmd_index, "stats": _cmd_stats, "probe": _cmd_probe,
+                "call": _cmd_call, "serve": _cmd_serve}
     return handlers[args.cmd](args, settings)
 
 

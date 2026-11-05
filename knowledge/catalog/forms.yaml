@@ -1,0 +1,38 @@
+# Form registry (minimal in step 3: identity, title, file, authority).
+# Step 4 adds sections, fields, canonical-key mapping and fill policies.
+
+- form_id: pva_pflegegeld
+  title: Antrag auf Pflegegeld nach dem Bundespflegegeldgesetz (BPGG)
+  file: Anträge und Formulare/PAL080_0125_Mpfl_052026.pdf
+  authority: pva
+  region: at
+- form_id: sv_reha_kur_antrag
+  title: Antrag auf Rehabilitations-, Kur- bzw. Erholungsaufenthalt
+  file: Anträge und Formulare/Antrag Kur und Reha.pdf
+  authority: oegk
+  region: at
+- form_id: reha_nach_unfall
+  title: Antrag auf Anschlussheilverfahren oder Rehabilitation nach Unfall
+  file: Anträge und Formulare/Reha_n_Unfall_052026.pdf
+  authority: krankenanstalt
+  region: at
+- form_id: oegk_fahrtkostenzuschuss_wien
+  title: Antrag auf Zuschuss zu Fahrtkosten für Versicherte mit Rezeptgebührenbefreiung (ÖGK Wien)
+  file: Anträge und Formulare/Antrag-auf-Zuschuss-zu-Fahrtkosten_Wien.pdf
+  authority: oegk
+  region: wien
+- form_id: fsw_foerderung_leistungen
+  title: FSW – Antrag auf Förderung von Leistungen
+  file: Anträge und Formulare/fsw-antrag-auf-foerderung-von-leistungen.1779095804.pdf
+  authority: fsw
+  region: wien
+- form_id: fsw_einrichtungswunsch
+  title: FSW – Beilage Einrichtungswunsch für Wohn- und Pflegehäuser
+  file: Anträge und Formulare/FSW-Antrag-Beilage-Einrichtungswunsch.1779345450.pdf
+  authority: fsw
+  region: wien
+- form_id: fsw_wg_bedarfsmeldung
+  title: FSW – Bedarfsmeldung Senior:innen-Wohngemeinschaften (Basispaket)
+  file: Anträge und Formulare/Bedarfsmeldung-Senior_innen-Wohngemeinschaft_Basispaket.1736522017.pdf
+  authority: fsw
+  region: wien

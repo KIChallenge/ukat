@@ -33,6 +33,10 @@ class Settings:
     voyage_model: str
     voyage_dimension: int
     voyage_base_url: str
+    qdrant_path: Path | None = None  # embedded Qdrant (no server); takes precedence over qdrant_url
+    catalog_dir: Path = PACKAGE_ROOT / "catalog"
+    contracts_dir: Path = PACKAGE_ROOT / "contracts"
+    tool_output_budget: int = 8192
 
     @property
     def embedding_profile(self) -> str:
@@ -53,4 +57,16 @@ def load_settings() -> Settings:
         voyage_model=os.environ.get("VOYAGE_MODEL", "voyage-4-large"),
         voyage_dimension=int(os.environ.get("VOYAGE_DIMENSION", "1024")),
         voyage_base_url=os.environ.get("VOYAGE_BASE_URL", "https://api.voyageai.com/v1"),
+        qdrant_path=Path(os.environ["QDRANT_PATH"]) if os.environ.get("QDRANT_PATH") else None,
+        tool_output_budget=min(max(int(os.environ.get("SV_TOOL_OUTPUT_BUDGET", "8192")), 2048), 65536),
     )
+
+
+def qdrant_client(settings: Settings):
+    """Qdrant server (QDRANT_URL) or embedded mode (QDRANT_PATH, single process, no Docker)."""
+    from qdrant_client import QdrantClient
+
+    if settings.qdrant_path:
+        settings.qdrant_path.mkdir(parents=True, exist_ok=True)
+        return QdrantClient(path=str(settings.qdrant_path))
+    return QdrantClient(url=settings.qdrant_url, timeout=120)
