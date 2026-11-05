@@ -116,7 +116,50 @@ export function normalisiereFrage(antwort) {
     aussagen: alsListe(antwort?.aussagen),
     modell: antwort?.modell ?? null,
     hinweis: antwort?.hinweis ?? '',
+    erklaerung: normalisiereErklaerung(antwort?.erklaerung),
+    modus: antwort?.modus ?? null,
+    ablauf: alsListe(antwort?.ablauf).map((schritt) => ({
+      werkzeug: schritt?.tool_name ?? null,
+      status: schritt?.status ?? '',
+      trefferzahl: alsZahl(schritt?.trefferzahl),
+    })),
+    abbruch: antwort?.abbruch ?? null,
+    modellAufrufe: Number.isFinite(antwort?.usage?.model_calls) ? antwort.usage.model_calls : null,
   }
+}
+
+// Freie KI-Paraphrase in einer anderen Sprache oder einfacher Sprache: kein Zitat, immer getrennt und gekennzeichnet.
+// Der Kennzeichnungstext kommt vom Backend; fehlt er, setzen wir einen eigenen.
+function normalisiereErklaerung(erklaerung) {
+  if (!erklaerung || typeof erklaerung.text !== 'string' || erklaerung.text.trim() === '') return null
+  return {
+    text: erklaerung.text,
+    sprache: erklaerung.sprache ?? 'de',
+    leichteSprache: erklaerung.leichte_sprache === true,
+    hinweis:
+      typeof erklaerung.hinweis === 'string' && erklaerung.hinweis
+        ? erklaerung.hinweis
+        : 'KI-Erklärung: freie Paraphrase, kein Originalzitat. Maßgeblich sind die Originalquellen.',
+  }
+}
+
+// Sprachen, die /frage laut Vertrag annimmt (Codes und Anzeigenamen).
+export const SPRACHEN = [
+  { code: 'de', name: 'Deutsch' },
+  { code: 'en', name: 'English' },
+  { code: 'uk', name: 'Українська' },
+  { code: 'tr', name: 'Türkçe' },
+  { code: 'bs', name: 'Bosanski' },
+  { code: 'hr', name: 'Hrvatski' },
+  { code: 'sr', name: 'Srpski' },
+]
+
+// Nur Abweichungen vom Standard senden: ohne Sprachwunsch bleibt die Anfrage wie vorher.
+export function frageKoerper(frage, { sprache = 'de', leichteSprache = false } = {}) {
+  const koerper = { frage }
+  if (sprache !== 'de' && SPRACHEN.some((s) => s.code === sprache)) koerper.sprache = sprache
+  if (leichteSprache === true) koerper.leichte_sprache = true
+  return koerper
 }
 
 // read.args kann auf den Anfang des gezeigten Auszugs zeigen (so baut es das Backend) oder dahinter (so zeigt es die

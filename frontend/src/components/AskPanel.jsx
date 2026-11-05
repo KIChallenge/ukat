@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { QUERY_MAX, QUERY_MIN, SUCHE_MAX_BYTES, beschreibeFehler, darfWiederholen, stelleFrage, utf8Bytes } from '../api.js'
+import { QUERY_MAX, QUERY_MIN, SPRACHEN, SUCHE_MAX_BYTES, beschreibeFehler, darfWiederholen, stelleFrage, utf8Bytes } from '../api.js'
+import { leseSpeicher, schreibeSpeicher } from '../storage.js'
 import { pruefeGrenze } from '../grenze.js'
 import AntwortAnzeige from './AntwortAnzeige.jsx'
 import GrenzeKarte from './GrenzeKarte.jsx'
@@ -10,6 +11,12 @@ export default function AskPanel({ beispiele = [], demo, zeigeDemoSchalter = fal
   const [eingabe, setEingabe] = useState('')
   const [eingabeFehler, setEingabeFehler] = useState('')
   const [state, setState] = useState({ status: 'idle' })
+  // Sprachwunsch für die zusätzliche, gekennzeichnete Erklärung (Zitate bleiben immer deutsch)
+  const [sprache, setSprache] = useState(() => {
+    const gemerkt = leseSpeicher('sv.sprache')
+    return SPRACHEN.some((s) => s.code === gemerkt) ? gemerkt : 'de'
+  })
+  const [leicht, setLeicht] = useState(() => leseSpeicher('sv.leicht') === '1')
   const [wartezeit, setWartezeit] = useState(0) // Sekunden bis „Erneut versuchen“ wieder geht (429)
 
   // Sekundentakt nur solange eine Wartezeit läuft; die Aufräumfunktion stoppt den Timer sicher
@@ -43,8 +50,8 @@ export default function AskPanel({ beispiele = [], demo, zeigeDemoSchalter = fal
     }
     setState({ status: 'loading', frage })
     try {
-      const daten = await stelleFrage(frage, { demo })
-      setState({ status: 'ok', frage, daten, demo })
+      const daten = await stelleFrage(frage, { demo, sprache, leichteSprache: leicht })
+      setState({ status: 'ok', frage, daten, demo, erklaerungGewuenscht: sprache !== 'de' || leicht })
     } catch (error) {
       setWartezeit(error.status === 429 ? (error.retryAfter ?? 60) : 0)
       setState({
@@ -110,6 +117,37 @@ export default function AskPanel({ beispiele = [], demo, zeigeDemoSchalter = fal
             {eingabeFehler}
           </p>
         )}
+        <div className="sprache">
+          <label htmlFor="sprache">Erklärung zusätzlich in</label>
+          <select
+            id="sprache"
+            value={sprache}
+            onChange={(event) => {
+              setSprache(event.target.value)
+              schreibeSpeicher('sv.sprache', event.target.value)
+            }}
+          >
+            {SPRACHEN.map((s) => (
+              <option key={s.code} value={s.code} lang={s.code}>
+                {s.code === 'de' ? 'Deutsch (keine zusätzliche Erklärung)' : s.name}
+              </option>
+            ))}
+          </select>
+          <label className="sprache__leicht">
+            <input
+              type="checkbox"
+              checked={leicht}
+              onChange={(event) => {
+                setLeicht(event.target.checked)
+                schreibeSpeicher('sv.leicht', event.target.checked ? '1' : '0')
+              }}
+            />{' '}
+            Einfache Sprache
+          </label>
+        </div>
+        {demo && (sprache !== 'de' || leicht) && (
+          <p className="hinweis hinweis--eng">Im Demo-Modus gibt es die Erklärung nicht, nur die aufgezeichnete deutsche Antwort.</p>
+        )}
         <button type="submit" disabled={laeuft}>
           {laeuft ? 'Antwort wird erstellt …' : 'Frage stellen'}
         </button>
@@ -168,7 +206,11 @@ export default function AskPanel({ beispiele = [], demo, zeigeDemoSchalter = fal
         )}
 
         {state.status === 'ok' && (
-          <AntwortAnzeige daten={state.daten} demo={state.demo} onQuellenSuche={() => onQuellenSuche(state.frage)} />
+          <AntwortAnzeige
+            daten={state.daten}
+            demo={state.demo}
+            erklaerungGewuenscht={state.erklaerungGewuenscht}
+            onQuellenSuche={() => onQuellenSuche(state.frage)} />
         )}
       </div>
     </section>

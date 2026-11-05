@@ -1,10 +1,12 @@
+import { SPRACHEN } from '../api.js'
+import { istPraesentation } from '../praesentation.js'
 import { lesbar, markiereBelege } from '../text.js'
 import MehrLesen from './MehrLesen.jsx'
 import MerkenKnopf from './MerkenKnopf.jsx'
 
 // Zeigt die Antwort des Assistenten: Text mit Quellenverweisen [Q1], darunter die Quellenkarten.
 // Alles wird als Text bzw. React-Element gerendert, nie als HTML.
-export default function AntwortAnzeige({ daten, demo, onQuellenSuche }) {
+export default function AntwortAnzeige({ daten, demo, erklaerungGewuenscht = false, onQuellenSuche }) {
   const belegt = daten.status === 'belegt'
 
   return (
@@ -19,6 +21,13 @@ export default function AntwortAnzeige({ daten, demo, onQuellenSuche }) {
           {mitQuellenVerweisen(lesbar(absatz))}
         </p>
       ))}
+
+      {daten.erklaerung && <Erklaerung erklaerung={daten.erklaerung} />}
+      {!daten.erklaerung && erklaerungGewuenscht && !demo && belegt && (
+        <p className="hinweis hinweis--eng">
+          Die gewünschte Erklärung konnte diesmal nicht erstellt werden. Die belegten Originalzitate sind unverändert.
+        </p>
+      )}
 
       {!belegt && (
         <>
@@ -45,11 +54,47 @@ export default function AntwortAnzeige({ daten, demo, onQuellenSuche }) {
         </section>
       )}
 
+      {istPraesentation() && !demo && daten.modus && <Ablauf daten={daten} />}
+
       <p className="hinweis">
         {daten.hinweis}
         {daten.modell && <> Modell: {daten.modell}.</>}
       </p>
     </article>
+  )
+}
+
+// Freie KI-Paraphrase: getrennt vom belegten Text, mit Kennzeichnung, nie als Zitat. lang= hilft Screenreadern.
+function Erklaerung({ erklaerung }) {
+  const name = SPRACHEN.find((s) => s.code === erklaerung.sprache)?.name ?? erklaerung.sprache
+  return (
+    <section className="erklaerung" aria-label="KI-Erklärung">
+      <p className="antwort__status">
+        <span className="abzeichen">KI-Erklärung, kein Zitat</span>
+        <span className="abzeichen">
+          {name}
+          {erklaerung.leichteSprache ? ', einfache Sprache' : ''}
+        </span>
+      </p>
+      <p className="antwort__text" lang={erklaerung.sprache}>
+        {erklaerung.text}
+      </p>
+      <p className="hinweis hinweis--eng">{erklaerung.hinweis}</p>
+    </section>
+  )
+}
+
+// Nur im Präsentationsmodus: was das Backend getan hat (Agent-Ablauf, Modellaufrufe).
+function Ablauf({ daten }) {
+  return (
+    <p className="hinweis hinweis--eng">
+      Ablauf ({daten.modus}):{' '}
+      {daten.ablauf.length === 0
+        ? 'keine Werkzeugaufrufe'
+        : daten.ablauf.map((s) => `${s.werkzeug ?? 'unbekannt'} (${s.status}, ${s.trefferzahl} Treffer)`).join(' → ')}
+      {daten.modellAufrufe !== null && ` · ${daten.modellAufrufe} Modellaufrufe`}
+      {daten.abbruch && ` · Abbruch: ${daten.abbruch}`}
+    </p>
   )
 }
 

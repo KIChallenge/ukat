@@ -525,6 +525,30 @@ button:disabled {
   padding-left: 1.25rem;
 }
 
+.sprache {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  margin: 0 0 0.75rem;
+}
+
+.sprache label {
+  margin: 0;
+}
+
+.erklaerung {
+  margin: 1rem 0;
+  padding: 0.75rem 1rem;
+  background: var(--farbe-marke-hell);
+  border: 1px dashed var(--farbe-marke);
+  border-radius: var(--radius);
+}
+
+.erklaerung .antwort__text {
+  margin: 0.25rem 0;
+}
+
 .brief__schritte {
   display: flex;
   flex-wrap: wrap;
