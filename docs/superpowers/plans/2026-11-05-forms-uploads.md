@@ -37,9 +37,9 @@ No new runtime dependencies.
 - [x] 3. Integration: native dialog toolbar and useChats ensure-active-chat helper
   reuse the exact chat-owner format. Clear transient private state on chat changes,
   suppress stale responses and prevent overlapping mutations. Review boundaries.
-- [ ] 4. Verify: node tests, full Python suite, frontend build, actual browser
+- [x] 4. Verify: node tests, full Python suite, frontend build, actual browser
   synthetic upload/form/PDF and conversational regression; desktop and narrow UI.
-- [ ] 5. PR and deploy exact reviewed frontend revision with rollback; confirm
+- [x] 5. PR and deploy exact reviewed frontend revision with rollback; confirm
   public assets/backend health and real public UI. Update shared tasks/status.
 
 Approved follow-up: direct affirmative chat requests to fill a form navigate to
@@ -48,5 +48,30 @@ submit data by themselves. Photo OCR correction in Knowledge was separately
 approved after a real provider refusal was falsely stored as successfully read.
 New structured transcription rejects incomplete/refused/unreadable results. The
 existing index/parser, API contracts, credentials and private-store schema remain
-unchanged. Local actual PDF flow and390px layout pass; real changed-code Azure PNG
-probe extracts8verified facts. Public feature acceptance remains pending.
+unchanged. Local actual PDF flow and 390px layout passed; the isolated changed-code
+Azure PNG probe extracted eight verified facts.
+
+## Public completion — 5 November 2026
+
+PR #14 passed CI and was merged. Exact backend/frontend release
+`4c985d07e04ea068fc08f9c3bc6224922248c059` is publicly active at
+https://svagent.markusstoeger.com/. Release verification: 32 Node tests passed,
+311 Python tests passed with one data-dependent skip, frontend build green.
+
+Actual public browser acceptance: a fresh synthetic PNG upload produced documented
+facts with page/quote evidence. The exact direct request to fill the application
+opened the PVA workflow. Individual identity suggestions, including the birth
+date, were adopted, then all explicitly entered values reviewed and confirmed
+to create and download a Pflegegeld draft. pypdf inspection confirmed
+`Fam.Name=Muster`, `Vorname=Erna`, `Geburtsdatum=02.05.1940` in the downloaded PDF.
+Six mandatory values were deliberately omitted and clearly shown as missing;
+the draft remained labelled incomplete. Metadata for all seven available forms
+was checked; the full PDF workflow was tested only for PVA Pflegegeld.
+
+The deployment guard returned
+`PUBLIC_FORMS_UPLOAD_ACCEPTED 4c985d07e04ea068fc08f9c3bc6224922248c059` and exited 0.
+Service and update timer are active; parser/index, environment and API contracts
+remain unchanged. Rollback:
+`/etc/svagent/backups/20261105T213558Z-forms-upload-release`.
+Old photo records are not reprocessed automatically; upload again after the
+correction to replace an earlier refused/empty extraction.

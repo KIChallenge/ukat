@@ -493,3 +493,37 @@ Geburtsjahr-Sonderfeld des Rehaformulars gezielt korrigiert; Formate der sieben
 verfügbaren Vorlagen anhand tatsächlicher öffentlicher Metadaten geprüft.
 32 Node-Tests grün,311 Python-Tests grün/1 übersprungen; finaler Build/PR/Deploy
 und öffentliche Browserabnahme der Erweiterung noch offen.
+
+### Uploads und Formularentwürfe öffentlich abgenommen
+
+PR #14 nach grüner CI gemergt. Backend und Frontend auf der öffentlichen Domain
+https://svagent.markusstoeger.com/ sind jetzt gemeinsam auf
+`4c985d07e04ea068fc08f9c3bc6224922248c059` aktiv. Die zuvor lokal geprüfte
+Upload-/Formularoberfläche und die gesondert freigegebene Knowledge-Fotokorrektur
+sind damit veröffentlicht. 32 Node-Tests bestanden, 311 Python-Tests bestanden/
+ein datenabhängiger Test übersprungen; Frontend-Build grün.
+
+Echte öffentliche Browserabnahme: frischer synthetischer PNG-Upload mit
+erkannten Fakten samt Seite/Originaltext. Die direkte Bitte
+„ja kannst du mir den antrag ausfüllen?“ öffnet den PVA-Arbeitsbereich. Einzelne
+Identitätsangaben einschließlich Geburtsdatum übernommen, alle ausdrücklich
+eingetragenen Werte geprüft und bestätigt, Entwurf erstellt
+und PDF heruntergeladen. Mit pypdf im tatsächlichen Download geprüft:
+`Fam.Name=Muster`, `Vorname=Erna`, `Geburtsdatum=02.05.1940` aus dem synthetischen
+Beispiel. Sechs Pflichtangaben wurden absichtlich ausgelassen und klar als
+fehlend angezeigt; der herunterladbare Entwurf blieb als unvollständig markiert.
+
+Metadaten aller sieben verfügbaren Formulare geprüft; der vollständige Ablauf
+bis zum heruntergeladenen und ausgelesenen PDF ist **nur für PVA Pflegegeld**
+abgenommen. Keine automatische Einreichung, Unterschrift oder allgemeine
+fachliche Vollständigkeitszusage. Alte Foto-Uploads mit Ablehnung/leerer
+Extraktion werden nicht rückwirkend verarbeitet und müssen neu hochgeladen
+werden.
+
+Aktivierungs-Guard bestätigte
+`PUBLIC_FORMS_UPLOAD_ACCEPTED 4c985d07e04ea068fc08f9c3bc6224922248c059` und endete mit Exitcode 0.
+Aktive Revision und Frontend-Verweis stimmen überein; öffentlicher Health bereit,
+Dienst und Update-Timer aktiv. Bestehender Parser/Index unverändert, keine
+Neuindexierung oder API-/Umgebungsänderung. Rückweg für Backend, Frontend und
+geschützte Konfiguration:
+`/etc/svagent/backups/20261105T213558Z-forms-upload-release`.
