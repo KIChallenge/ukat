@@ -1173,3 +1173,250 @@ mark {
 .strom .erklaerung {
   margin-top: 0.75rem;
 }
+
+/* ---- Gespräch (Thread) ---- */
+.pane--gespraech {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  max-width: none;
+  /* Rahmen wird vom Seitenkopf gefüllt: Protokoll scrollt, die Eingabe bleibt unten sichtbar */
+  height: calc(100dvh - 13rem);
+  min-height: 24rem;
+}
+
+.gespraech__kopf {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.gespraech__titel {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.log {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0.5rem 0.25rem 0.75rem;
+  border-top: 1px solid var(--farbe-rand);
+  scroll-behavior: auto;
+}
+
+.log__liste {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.msg {
+  display: flex;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.msg--user {
+  justify-content: flex-end;
+}
+
+.msg--lotse {
+  align-items: flex-start;
+}
+
+.msg--status,
+.msg--datum {
+  justify-content: center;
+  font-size: 0.8rem;
+  color: var(--farbe-text-leise);
+  text-align: center;
+}
+
+.msg--status span {
+  padding: 0.15rem 0.7rem;
+  background: var(--offen-grund);
+  border-radius: 999px;
+}
+
+.msg--datum span {
+  padding: 0.1rem 0.8rem;
+  border: 1px solid var(--farbe-rand);
+  border-radius: 999px;
+  background: var(--farbe-flaeche);
+}
+
+.avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 1.9rem;
+  height: 1.9rem;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #fff;
+  background: var(--farbe-marke);
+  border-radius: 50%;
+}
+
+.blase {
+  min-width: 0;
+  max-width: min(100%, 34rem);
+  padding: 0.55rem 0.8rem;
+  border: 1px solid var(--farbe-rand);
+  border-radius: 14px;
+  overflow-wrap: anywhere;
+}
+
+.blase--user {
+  background: var(--farbe-marke-hell);
+  border-color: transparent;
+  border-bottom-right-radius: 4px;
+}
+
+.blase--lotse {
+  flex: 1;
+  background: var(--farbe-flaeche);
+  border-bottom-left-radius: 4px;
+}
+
+.blase p {
+  margin: 0 0 0.35rem;
+}
+
+.blase__text {
+  white-space: pre-wrap;
+}
+
+.blase__zeit {
+  margin: 0.25rem 0 0 !important;
+  font-size: 0.72rem;
+  color: var(--farbe-text-leise);
+  text-align: right;
+}
+
+.blase__anhang {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.blase__warum {
+  font-size: 0.85rem;
+  color: var(--farbe-text-leise);
+}
+
+.blase .antwort,
+.blase .grenze,
+.blase .strom {
+  margin: 0.25rem 0 0.5rem;
+  box-shadow: none;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.75rem 0 0 2.4rem;
+}
+
+.chip {
+  padding: 0.45rem 0.9rem;
+  min-height: 2.75rem;
+  color: var(--farbe-marke);
+  background: var(--farbe-flaeche);
+  border: 1px solid var(--farbe-marke);
+  border-radius: 999px;
+  text-align: left;
+}
+
+.nur-lesen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.composer {
+  position: sticky;
+  bottom: 0;
+  padding: 0.6rem 0 0;
+  background: var(--farbe-grund);
+  border-top: 1px solid var(--farbe-rand);
+}
+
+.composer__zeile {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.4rem;
+}
+
+.composer textarea {
+  flex: 1;
+  min-width: 0;
+  min-height: 2.75rem;
+  max-height: 8rem;
+  resize: vertical;
+  font: inherit;
+  padding: 0.6rem 0.75rem;
+  color: var(--farbe-text);
+  background: var(--farbe-flaeche);
+  border: 1px solid var(--farbe-neutral);
+  border-radius: 12px;
+}
+
+.composer__knopf,
+.composer__senden {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border-radius: 50%;
+}
+
+.composer__senden {
+  color: #fff;
+  background: var(--farbe-marke);
+  border-color: var(--farbe-marke);
+}
+
+.composer__senden:hover:not(:disabled) {
+  background: var(--farbe-marke-dunkel);
+}
+
+.composer .sprache {
+  margin: 0.4rem 0 0;
+  font-size: 0.85rem;
+}
+
+.composer .hinweis {
+  margin: 0.25rem 0 0.4rem;
+}
+
+@media (max-width: 899px) {
+  .pane--gespraech {
+    height: calc(100dvh - 14.5rem);
+    min-height: 22rem;
+    padding-bottom: 44px; /* der feste Streifen verdeckt sonst die Eingabe */
+  }
+
+  .composer {
+    bottom: 44px;
+  }
+}
+
+@media print {
+  .log,
+  .composer {
+    display: none !important;
+  }
+}

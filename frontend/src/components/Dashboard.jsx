@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react'
 import { FallProvider, useFall } from '../FallKontext.jsx'
+import { useGespraech } from '../gespraech/useGespraech.js'
 import { istPraesentation } from '../praesentation.js'
 import { schalteUm } from '../replay/lotse.js'
 import { ROUTE, streifenText } from '../route.js'
-import { leseSpeicher, schreibeSpeicher } from '../storage.js'
 import AkteAusSatz from './AkteAusSatz.jsx'
-import AskPanel from './AskPanel.jsx'
 import BackendStatus from './BackendStatus.jsx'
 import BriefZuAntrag from './BriefZuAntrag.jsx'
 import FallPanel from './FallPanel.jsx'
+import Gespraech from './Gespraech.jsx'
 import Icon from './Icon.jsx'
 import Routenlinie from './Routenlinie.jsx'
 import SearchPanel from './SearchPanel.jsx'
@@ -27,10 +27,10 @@ export default function Dashboard({ person }) {
 function Rahmen({ person }) {
   const praesentation = istPraesentation()
   const { fall } = useFall()
+  const g = useGespraech()
   const [schritt, setSchritt] = useState(0)
   const [ansicht, setAnsicht] = useState('akte') // 'akte' | 'brief' | 'fall' | 'suche'
   const [aktenOffen, setAktenOffen] = useState(false) // nur auf kleinen Bildschirmen relevant
-  const [demo, setDemo] = useState(() => leseSpeicher('sv.demo') === '1')
   const [suchStart, setSuchStart] = useState(null)
   const eintraege = fall.gemerkt.length + fall.schritte.length
 
@@ -55,11 +55,6 @@ function Rahmen({ person }) {
     return () => window.removeEventListener('keydown', beiTaste)
   }, [praesentation])
 
-  function demoAendern(an) {
-    schreibeSpeicher('sv.demo', an ? '1' : '0')
-    setDemo(an)
-  }
-
   function inQuellenSuchen(text) {
     setSuchStart({ text, nummer: Date.now() })
     setAnsicht('suche')
@@ -78,80 +73,67 @@ function Rahmen({ person }) {
   }
 
   return (
-    <div className="rahmen">
-      <section className="pane pane--gespraech" aria-label="Gespräch">
-        <h1 className="nicht-drucken">Ihr Überblick</h1>
-        <p className="lead nicht-drucken">{person.begruessung}</p>
-        {person.situation && (
-          <p className="situation nicht-drucken">
-            <strong>Beispielsituation:</strong> {person.situation}
-          </p>
-        )}
-        <AskPanel
-          beispiele={person.fragen}
-          demo={demo}
-          zeigeDemoSchalter={praesentation}
-          onDemoChange={demoAendern}
-          onQuellenSuche={inQuellenSuchen}
-        />
-        {praesentation && <BackendStatus />}
-      </section>
+    <>
+      <div className="rahmen">
+        <Gespraech g={g} person={person} onQuellenSuche={inQuellenSuchen} />
 
-      <aside id="akte" className={`pane pane--akte${aktenOffen ? ' pane--akte-offen' : ''}`} aria-label="Akte">
-        <div className="akte-kopf nicht-drucken">
-          <button type="button" className="knopf--leise" onClick={() => setAktenOffen(false)}>
-            Zurück zum Gespräch
-          </button>
-        </div>
-        <div className="akte-innen">
-          <Routenlinie
-            schritt={schritt}
-            praesentation={praesentation}
-            zaehler={{ erledigen: eintraege }}
-            onWahl={stationWaehlen}
-          />
-          <div className="akte-inhalt">
-            <div className="ansicht" hidden={ansicht !== 'akte'}>
-              <AkteAusSatz />
-            </div>
-            {praesentation && (
-              <div className="ansicht" hidden={ansicht !== 'brief'}>
-                <BriefZuAntrag />
-              </div>
-            )}
-            <div className="ansicht" hidden={ansicht !== 'fall'}>
-              <FallPanel person={person} />
-            </div>
-            <div className="ansicht" hidden={ansicht !== 'suche'}>
-              <SearchPanel beispiele={person.beispiele} startAnfrage={suchStart} aktiv={ansicht === 'suche'} />
-            </div>
-            <p className="akte-fuss nicht-drucken">
-              {ansicht === 'suche' ? (
-                <button type="button" className="verweis-knopf" onClick={() => setAnsicht(ROUTE[schritt].ansicht ?? 'akte')}>
-                  Zurück zur Akte
-                </button>
-              ) : (
-                <button type="button" className="verweis-knopf" onClick={() => setAnsicht('suche')}>
-                  Quellen selbst durchsuchen
-                </button>
-              )}
-            </p>
+        <aside id="akte" className={`pane pane--akte${aktenOffen ? ' pane--akte-offen' : ''}`} aria-label="Akte">
+          <div className="akte-kopf nicht-drucken">
+            <button type="button" className="knopf--leise" onClick={() => setAktenOffen(false)}>
+              Zurück zum Gespräch
+            </button>
           </div>
-        </div>
-      </aside>
+          <div className="akte-innen">
+            <Routenlinie
+              schritt={schritt}
+              praesentation={praesentation}
+              zaehler={{ erledigen: eintraege }}
+              onWahl={stationWaehlen}
+            />
+            <div className="akte-inhalt">
+              <div className="ansicht" hidden={ansicht !== 'akte'}>
+                <AkteAusSatz />
+              </div>
+              {praesentation && (
+                <div className="ansicht" hidden={ansicht !== 'brief'}>
+                  <BriefZuAntrag />
+                </div>
+              )}
+              <div className="ansicht" hidden={ansicht !== 'fall'}>
+                <FallPanel person={person} />
+              </div>
+              <div className="ansicht" hidden={ansicht !== 'suche'}>
+                <SearchPanel beispiele={person.beispiele} startAnfrage={suchStart} aktiv={ansicht === 'suche'} />
+              </div>
+              <p className="akte-fuss nicht-drucken">
+                {ansicht === 'suche' ? (
+                  <button type="button" className="verweis-knopf" onClick={() => setAnsicht(ROUTE[schritt].ansicht ?? 'akte')}>
+                    Zurück zur Akte
+                  </button>
+                ) : (
+                  <button type="button" className="verweis-knopf" onClick={() => setAnsicht('suche')}>
+                    Quellen selbst durchsuchen
+                  </button>
+                )}
+              </p>
+            </div>
+          </div>
+        </aside>
 
-      {/* Nur auf kleinen Bildschirmen: fester Streifen, 44 px hoch, öffnet die Akte als Vollbild */}
-      <button
-        type="button"
-        className="streifen nicht-drucken"
-        aria-expanded={aktenOffen}
-        aria-controls="akte"
-        onClick={() => setAktenOffen(true)}
-      >
-        <Icon name={ROUTE[schritt].icon} size={18} />
-        <span className="streifen__text">{streifenText(schritt)}</span>
-        <span className="streifen__hinweis">Akte öffnen</span>
-      </button>
-    </div>
+        {/* Nur auf kleinen Bildschirmen: fester Streifen, 44 px hoch, öffnet die Akte als Vollbild */}
+        <button
+          type="button"
+          className="streifen nicht-drucken"
+          aria-expanded={aktenOffen}
+          aria-controls="akte"
+          onClick={() => setAktenOffen(true)}
+        >
+          <Icon name={ROUTE[schritt].icon} size={18} />
+          <span className="streifen__text">{streifenText(schritt)}</span>
+          <span className="streifen__hinweis">Akte öffnen</span>
+        </button>
+      </div>
+      {praesentation && <BackendStatus />}
+    </>
   )
 }

@@ -10,9 +10,6 @@ export default function StromAnzeige({ zustand, aufgezeichnet, onStopp }) {
       <p className="antwort__status">
         {aufgezeichnet && <AufgezeichnetChip hinweis="Inhalt aus einer echten Antwort, Zeitablauf nachgestellt" />}
       </p>
-      <p className="meldung" role="status">
-        {zustand.statusText || 'Verbindung wird aufgebaut …'}
-      </p>
       {quellen.length > 0 && (
         <section aria-label="Geprüfte Originalquellen">
           <h3 className="antwort__quellen-titel">Geprüfte Originalquellen</h3>

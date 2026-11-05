@@ -58,6 +58,13 @@ const PFADE = {
       <path d="M16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11" />
     </>
   ),
+  paperclip: <path d="M20 11l-8.5 8.5a5 5 0 0 1-7-7L13 4a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L14 7" />,
+  send: (
+    <>
+      <path d="M21 3L3 11l7 3 3 7z" />
+      <path d="M10 14L21 3" />
+    </>
+  ),
   mic: (
     <>
       <rect x="9" y="3" width="6" height="11" rx="3" />
