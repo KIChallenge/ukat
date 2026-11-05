@@ -1,0 +1,53 @@
+form_id: oegk_fahrtkostenzuschuss_wien
+purpose: >-
+  Antrag auf Zuschuss zu Fahrtkosten bei der ÖGK in Wien für Fahrten zu Behandlungen, für Versicherte mit
+  Rezeptgebührenbefreiung. Für Fahrten zu Dialyse, Chemo- oder Strahlentherapie und ausgewählte Reha-Fahrten
+  werden die Kosten auch ohne Rezeptgebührenbefreiung ersetzt.
+benefit_ids: [fahrtkostenzuschuss]
+submission:
+  channels: [post]
+  address: Österreichische Gesundheitskasse, Wienerbergstraße 15-19, 1100 Wien
+attachments:
+  - Bestätigung jeder Behandlung durch die Einrichtung bzw. Behandlerin oder Behandler (pro Fahrt ein Stempel auf dem Formular).
+  - Vorhandene Unterlagen zur Behandlung bzw. Reha-Maßnahme in Kopie.
+  - Belege über die tatsächlichen Kosten in Kopie.
+notes:
+  - Der Teil „Von der Einrichtung/vom Behandler auszufüllen“ wird bei der Behandlung gestempelt und unterschrieben.
+
+sections:
+  - id: patient
+    title: Patient/in
+    fields: [Patient/in, Versicherungsnummer1, Adresse]
+  - id: versicherte_person
+    title: Versicherte/r
+    subject: insured
+    condition: nur wenn die Patientin bzw. der Patient bei einer anderen Person mitversichert ist
+    fields: [Versicherte/r, Versicherungsnummer2]
+  - id: behandlung
+    title: Behandlung und Fahrt
+    fields: [Behandler/in, Art der Behandlung, Transportmittel, Tatsächliche Kosten, Begleitperson, Grund]
+  - id: auszahlung
+    title: Auszahlung und Bestätigung
+    fields: [IBAN, Ort/Datum]
+
+fields:
+  Patient/in: {compose: "{person.given_name} {person.family_name}", required: true, label: "Name der Patientin bzw. des Patienten"}
+  Versicherungsnummer1: {key: person.svnr, required: true, label: Versicherungsnummer,
+                         ask: "Wie lautet die 10-stellige Sozialversicherungsnummer? Sie steht auf der e-card."}
+  Adresse: {compose: "{address.street} {address.house_number}[/{address.stair}][/{address.door}], {address.postal_code} {address.city}",
+            required: true, label: "Adresse (Straße, Postleitzahl, Ort)"}
+  Versicherte/r: {label: "Name der versicherten Person"}
+  Versicherungsnummer2: {label: "Versicherungsnummer der versicherten Person"}
+  Behandler/in: {required: true, label: "Bei wem fand die Behandlung statt? (Name, Adresse)",
+                 ask: "Bei wem bzw. in welcher Einrichtung fand die Behandlung statt (Name und Adresse)?"}
+  Art der Behandlung: {required: true, label: Art der Behandlung bzw. Reha-Maßnahme,
+                       ask: "Um welche Art von Behandlung bzw. Reha-Maßnahme ging es (z. B. Strahlentherapie)?"}
+  Transportmittel:
+    required: true
+    labels: {Auswahl1: Öffentliches Verkehrsmittel, Auswahl2: Taxi, Auswahl3: Privater PKW}
+    ask: Womit sind Sie gefahren – öffentliches Verkehrsmittel, Taxi oder privater PKW?
+  Tatsächliche Kosten: {label: "Tatsächliche Kosten in Euro"}
+  Begleitperson: {yesno: {ja: Auswahl1, nein: Auswahl2}, label: "Begleitperson"}
+  Grund: {label: "Warum wurden Sie begleitet?"}
+  IBAN: {key: bank.iban, required: true, label: "IBAN für die Überweisung"}
+  Ort/Datum: {compose: "{address.city}, {today}", policy: confirm}

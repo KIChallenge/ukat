@@ -458,6 +458,15 @@
         },
         "evidence": {
           "$ref": "#/$defs/evidence"
+        },
+        "subject": {
+          "type": "string",
+          "enum": [
+            "applicant",
+            "representative"
+          ],
+          "default": "applicant",
+          "description": "For canonical keys: whose value this is. Ignored for field_id values."
         }
       },
       "required": [
@@ -1585,15 +1594,24 @@
         "max_length": {
           "type": "integer",
           "minimum": 1
+        },
+        "subject": {
+          "$ref": "#/$defs/form_subject"
+        },
+        "health_related": {
+          "type": "boolean",
+          "description": "Health content (complaints, impairments, medication). Filled only from the user's own explicit statement for this field; never from documents, never suggested by the assistant."
         }
       },
       "required": [
         "field_id",
+        "fill_policy",
+        "health_related",
         "label",
         "page",
-        "type",
         "required",
-        "fill_policy"
+        "subject",
+        "type"
       ]
     },
     "form_section": {
@@ -1616,13 +1634,17 @@
         "condition": {
           "type": "string",
           "description": "When the section applies, e.g. 'only if someone else fills in the form'."
+        },
+        "subject": {
+          "$ref": "#/$defs/form_subject"
         }
       },
       "required": [
-        "section_id",
-        "title",
+        "field_count",
         "filled_by",
-        "field_count"
+        "section_id",
+        "subject",
+        "title"
       ]
     },
     "get_form_response": {
@@ -2566,6 +2588,17 @@
         "offset",
         "sources"
       ]
+    },
+    "form_subject": {
+      "type": "string",
+      "enum": [
+        "applicant",
+        "representative",
+        "insured",
+        "contact",
+        "other"
+      ],
+      "description": "Whose data a field or section holds. applicant = person the form is for; representative = person filling in / representing; insured = main insured person when the applicant is co-insured; contact = contact/trusted person; other = e.g. witnesses, institutions."
     }
   }
 }

@@ -10,8 +10,8 @@ or run standalone for development: `sv-knowledge serve`.
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Body, FastAPI
-from fastapi.responses import JSONResponse
+from fastapi import APIRouter, Body, FastAPI, Header
+from fastapi.responses import JSONResponse, Response
 
 from .tools import KnowledgeService
 from .tools.core import HTTP_STATUS
@@ -31,11 +31,23 @@ def create_router(service: KnowledgeService) -> APIRouter:
         return service.openai_tools()
 
     @router.post("/v1/tools/{name}")
-    def call_tool(name: str, body: dict = Body(default_factory=dict)):  # noqa: B008
-        result = service.call(name, body)
+    def call_tool(name: str, body: dict = Body(default_factory=dict),  # noqa: B008
+                  x_session_id: str | None = Header(default=None)):
+        # Demo session handling: the backend must replace X-Session-Id with its real authentication.
+        session = x_session_id if x_session_id and len(x_session_id) >= 16 else None
+        result = service.call(name, body, session=session)
         if "error" in result:
             return JSONResponse(result, status_code=HTTP_STATUS.get(result["error"]["code"], 500))
         return result
+
+    @router.get("/v1/drafts/{ref}/pdf")
+    def download_draft(ref: str, x_session_id: str | None = Header(default=None)):
+        found = service.private.get_pdf(x_session_id, ref) if x_session_id and len(x_session_id) >= 16 else None
+        if found is None:
+            return JSONResponse({"error": {"code": "not_found", "message": "Unknown draft.", "retryable": False}}, status_code=404)
+        filename, data = found
+        return Response(data, media_type="application/pdf",
+                        headers={"Content-Disposition": f'attachment; filename="{filename}"', "Cache-Control": "no-store"})
 
     return router
 

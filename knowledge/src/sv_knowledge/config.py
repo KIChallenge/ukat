@@ -37,6 +37,7 @@ class Settings:
     catalog_dir: Path = PACKAGE_ROOT / "catalog"
     contracts_dir: Path = PACKAGE_ROOT / "contracts"
     tool_output_budget: int = 8192
+    private_db_path: Path | None = None  # drafts with personal data (default var/private.sqlite)
 
     @property
     def embedding_profile(self) -> str:
@@ -58,6 +59,7 @@ def load_settings() -> Settings:
         voyage_dimension=int(os.environ.get("VOYAGE_DIMENSION", "1024")),
         voyage_base_url=os.environ.get("VOYAGE_BASE_URL", "https://api.voyageai.com/v1"),
         qdrant_path=Path(os.environ["QDRANT_PATH"]) if os.environ.get("QDRANT_PATH") else None,
+        private_db_path=Path(os.environ["SV_PRIVATE_DB"]) if os.environ.get("SV_PRIVATE_DB") else None,
         tool_output_budget=min(max(int(os.environ.get("SV_TOOL_OUTPUT_BUDGET", "8192")), 2048), 65536),
     )
 

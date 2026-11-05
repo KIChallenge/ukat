@@ -68,7 +68,8 @@ class RefResolver:
             if not form:
                 raise CatalogError(f"{where}: unknown form {ref['form']}")
             page = ref.get("page")
-            return {"citation": f"{form['title']}" + (f", S. {page}" if page else "")}
+            return {"citation": f"{form['title']}" + (f", S. {page}" if page else ""),
+                    "read": {"tool": "get_form", "args": {"form_id": ref["form"]}}}
         raise CatalogError(f"{where}: reference needs law/source/form: {ref}")
 
 
@@ -170,4 +171,24 @@ def benefit_unit(b: dict) -> Unit:
         title=b["name"], text=text, blocks=blocks, in_force_from=b["as_of"],
         region=b["regions"][0] if len(b["regions"]) == 1 else "at", insurers=b["insurers"],
         sort_key=f"ENTRY:{b['benefit_id']}", extra={"category": b["category"]},
+    )
+
+
+def form_unit(form: dict, benefit_names: dict[str, str]) -> Unit:
+    """Searchable description of a form: what it is for, sections, attachments."""
+    lines = [f"{form['title']}: {form['purpose']}"]
+    lines += [f"Für die Leistung: {benefit_names[b]}" for b in form["benefit_ids"] if b in benefit_names]
+    lines += [f"Abschnitt: {s['title']}" + (" (von Ärztin/Arzt bzw. Einrichtung auszufüllen)" if s["filled_by"] != "applicant" else "")
+              for s in form["sections"]]
+    lines += [f"Beilage: {a}" for a in form["attachments"]]
+    lines += [f"Hinweis: {n}" for n in form.get("notes", [])]
+    text = "\n".join(lines)
+    blocks, pos = [], 0
+    for ln in lines:
+        blocks.append((pos, pos + len(ln)))
+        pos += len(ln) + 1
+    return Unit(
+        unit_key=f"form:{form['form_id']}", source_type="form", source_id="forms", unit="ENTRY",
+        number=form["form_id"], citation=f"Formular: {form['title']}", title=form["title"], text=text, blocks=blocks,
+        region=form["region"], insurers=[], sort_key=f"ENTRY:{form['form_id']}",
     )

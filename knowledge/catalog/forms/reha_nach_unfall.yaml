@@ -1,0 +1,16 @@
+form_id: reha_nach_unfall
+purpose: >-
+  Antrag auf Anschlussheilverfahren oder Rehabilitation nach einem Unfall. Das Formular wird vom antragstellenden
+  Krankenhaus ausgefüllt – Patientinnen und Patienten müssen nichts ausfüllen. Bei Fragen hilft das
+  Entlassungsmanagement des Krankenhauses.
+benefit_ids: [medizinische_rehabilitation]
+submission:
+  channels: [via_hospital]
+  notes: Das Krankenhaus stellt den Antrag beim zuständigen Kranken- bzw. Pensionsversicherungsträger.
+attachments: []
+
+sections:
+  - id: krankenhaus
+    title: Vom antragstellenden Krankenhaus auszufüllen
+    filled_by: institution
+    pages: [1, 2]

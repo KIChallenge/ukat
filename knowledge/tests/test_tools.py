@@ -30,7 +30,7 @@ def test_hybrid_search_finds_law_and_benefit(service_factory):
     citations = [p["citation"] for p in r["results"]]
     assert "§ 4 BPGG" in citations and "SV-Lotse Leistungskatalog: Pflegegeld" in citations
     assert r["source_status"]["law"] == {"state": "searched", "mode": "hybrid", "degraded": False}
-    assert r["source_status"]["form"]["state"] == "not_indexed" and r["partial"] is False
+    assert r["source_status"]["form"]["state"] == "searched" and r["partial"] is False
     assert len(citations) == len(set(citations))  # one hit per unit
     for p in r["results"]:
         windows_are_consistent(p)

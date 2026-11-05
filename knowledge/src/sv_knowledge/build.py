@@ -14,7 +14,7 @@ from .model import Reference, Unit
 from .sources import eko, laws, pdfs
 from .sparse import build_vocabulary
 
-PARSER_VERSION = "2"
+PARSER_VERSION = "3"
 
 LAW_DIR = "Rechtstexte"
 EKO_DIR = "Medikamenten Erstattungskodex"
@@ -24,7 +24,9 @@ def _build_id(data_dir: Path, catalog_dir: Path) -> str:
     h = hashlib.sha256(PARSER_VERSION.encode())
     for p in sorted(catalog_dir.glob("*.yaml")):
         h.update(p.read_bytes())
-    for sub in (LAW_DIR, EKO_DIR, "Leistungskataloge"):
+    for p in sorted(catalog_dir.glob("forms/*.yaml")):
+        h.update(p.read_bytes())
+    for sub in (LAW_DIR, EKO_DIR, "Leistungskataloge", "Anträge und Formulare"):
         for p in sorted((data_dir / sub).glob("*")):
             st = p.stat()
             h.update(f"{p.name}:{st.st_size}:{int(st.st_mtime)}".encode())
@@ -116,18 +118,28 @@ def build(data_dir: Path, db_path: Path, var_dir: Path, catalog_dir: Path, log=p
     log(f"eko: {len(meds)} medications, {len(eko_units)} searchable rule units, unknown codes: {unknown_codes}")
 
     # --- curated catalogue (benefits, forms) ---------------------------
-    forms = catalog.load_forms(catalog_dir)
+    from .forms.registry import load_registry
+    from .sources.pdfs import resolve_path
+
+    forms = load_registry(catalog_dir, data_dir)  # raises unless every PDF field is assigned and mapped validly
+    template_dir = var_dir / "forms"
+    template_dir.mkdir(parents=True, exist_ok=True)
+    for fid, form in forms.items():
+        (template_dir / f"{fid}.pdf").write_bytes(resolve_path(data_dir, form["file"]).read_bytes())
     resolver = catalog.RefResolver({u.unit_key: (u.citation, u.source_type) for u in law_units + pdf_units}, forms)
     benefits = catalog.load_benefits(catalog_dir, resolver)  # raises on any unresolved reference
     conn.executemany("INSERT INTO benefits VALUES (?,?,?)",
                      [(b["benefit_id"], i, db.dumps(b)) for i, b in enumerate(benefits)])
     conn.executemany("INSERT INTO forms VALUES (?,?)", [(fid, db.dumps(f)) for fid, f in forms.items()])
     benefit_units = [catalog.benefit_unit(b) for b in benefits]
-    _insert_units(conn, benefit_units)
-    log(f"catalogue: {len(benefits)} benefits, {len(forms)} forms (all references resolved)")
+    names = {b["benefit_id"]: b["name"] for b in benefits}
+    form_units = [catalog.form_unit(f, names) for f in forms.values()]
+    _insert_units(conn, benefit_units + form_units)
+    n_fields = sum(len(f["fields"]) for f in forms.values())
+    log(f"catalogue: {len(benefits)} benefits, {len(forms)} forms with {n_fields} fields (all references resolved)")
 
     # --- chunks + vocabulary --------------------------------------------
-    all_units = law_units + pdf_units + eko_units + benefit_units
+    all_units = law_units + pdf_units + eko_units + benefit_units + form_units
     chunk_rows = []
     for u in all_units:
         if not u.searchable:
