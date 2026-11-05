@@ -14,7 +14,6 @@ export default function GedaechtnisDialog({ konto, onClose }) {
   const [fehler, setFehler] = useState('')
   const [anweisung, setAnweisung] = useState('')
   const [arbeitet, setArbeitet] = useState(false)
-  const [rueckmeldung, setRueckmeldung] = useState('')
   const [loeschenFragen, setLoeschenFragen] = useState(false)
 
   useEffect(() => {
@@ -42,11 +41,9 @@ export default function GedaechtnisDialog({ konto, onClose }) {
     if (!text || arbeitet) return
     setArbeitet(true)
     setFehler('')
-    setRueckmeldung('')
     try {
       const ergebnis = await bearbeiteGedaechtnis(konto.id, text)
       setStand({ eintraege: ergebnis.eintraege, zusammenfassung: ergebnis.zusammenfassung })
-      setRueckmeldung(ergebnis.antwort)
       setAnweisung('')
       setPhase('bereit')
     } catch (error) {
@@ -66,7 +63,6 @@ export default function GedaechtnisDialog({ konto, onClose }) {
     try {
       await loescheGedaechtnis(konto.id)
       setStand({ eintraege: [], zusammenfassung: null })
-      setRueckmeldung('Das Gedächtnis wurde gelöscht.')
     } catch (error) {
       setFehler(beschreibeFehler(error, 'ki'))
     } finally {
@@ -99,11 +95,6 @@ export default function GedaechtnisDialog({ konto, onClose }) {
       </header>
 
       <div className="gedaechtnis-inhalt" aria-busy={phase === 'laden' || arbeitet}>
-        <p className="gedaechtnis-erklaerung">
-          Der Lotse merkt sich wichtige Angaben aus Ihren Gesprächen, etwa Ihr Bundesland oder wer Unterstützung
-          braucht, und nutzt sie in allen Chats.
-        </p>
-
         {phase === 'laden' && (
           <p className="gedaechtnis-laden" role="status">
             <LoaderCircle aria-hidden="true" className="dreht" /> Zusammenfassung wird erstellt …
@@ -115,34 +106,21 @@ export default function GedaechtnisDialog({ konto, onClose }) {
           <>
             <section aria-label="Zusammenfassung" className="gedaechtnis-zusammenfassung">
               {leer ? (
-                <p>Noch nichts gemerkt. Erzählen Sie im Chat etwas über sich oder schreiben Sie unten, was sich der
-                  Lotse merken soll.</p>
+                <p>Noch nichts gemerkt.</p>
               ) : (
                 <p>{stand.zusammenfassung ?? 'Die Zusammenfassung ist gerade nicht verfügbar.'}</p>
               )}
             </section>
 
-            {!leer && (
-              <details className="gedaechtnis-eintraege">
-                <summary>Alle gemerkten Angaben ({stand.eintraege.length})</summary>
-                <ul>
-                  {stand.eintraege.map((eintrag) => (
-                    <li key={eintrag.id}>{eintrag.text}</li>
-                  ))}
-                </ul>
-              </details>
-            )}
-
             <form className="gedaechtnis-aendern" onSubmit={aendern}>
-              <label htmlFor={`${id}-anweisung`}>Gedächtnis ändern</label>
               <div className="gedaechtnis-eingabe">
                 <textarea
-                  id={`${id}-anweisung`}
-                  rows={2}
+                  aria-label="Gedächtnis ändern"
+                  rows={1}
                   maxLength={1000}
                   value={anweisung}
                   disabled={arbeitet}
-                  placeholder="z. B. „Ich bin nach Linz gezogen“ oder „Vergiss die Angabe zu meinem Beruf“"
+                  placeholder="Was soll sich ändern?"
                   onChange={(event) => setAnweisung(event.target.value)}
                   onKeyDown={(event) => {
                     if (event.key === 'Enter' && !event.shiftKey) aendern(event)
@@ -155,7 +133,6 @@ export default function GedaechtnisDialog({ konto, onClose }) {
               </div>
             </form>
 
-            {rueckmeldung && <p className="gedaechtnis-rueckmeldung" role="status">{rueckmeldung}</p>}
             {fehler && <p className="gedaechtnis-fehler" role="alert">{fehler}</p>}
           </>
         )}
