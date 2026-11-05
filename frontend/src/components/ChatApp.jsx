@@ -131,6 +131,7 @@ export default function ChatApp({ konto, onAbmelden, grosseSchrift, onSchriftUms
               chat={aktiv}
               lauf={chats.lauf}
               laeuft={laeuft}
+              onFrage={chats.frage}
               onWiederholen={(nachrichtId, optionen) => chats.wiederholen(aktiv.id, nachrichtId, optionen)}
               onDemoEinschalten={(nachrichtId) => {
                 onDemoChange(true)

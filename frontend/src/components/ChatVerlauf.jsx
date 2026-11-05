@@ -5,6 +5,7 @@ import Markdown from './Markdown.jsx'
 
 // Eigene Texte je Phase des Streams (die Servertexte richten sich teils an Entwickler)
 const PHASEN = {
+  verstehen: 'Verstehe Ihr Anliegen …',
   suche: 'Suche passende Quellen …',
   belege: 'Prüfe die Zitate …',
   erklaerung: 'Formuliere die Antwort …',
@@ -12,11 +13,13 @@ const PHASEN = {
 
 // Der Verlauf eines Chats. Neue Nachrichten scrollen nach unten. Während eine Antwort hereinströmt, folgt die Ansicht
 // nur, solange man unten ist; wer hochscrollt, um zu lesen, wird nicht zurückgerissen.
-export default function ChatVerlauf({ chat, lauf, laeuft, onWiederholen, onDemoEinschalten }) {
+export default function ChatVerlauf({ chat, lauf, laeuft, onFrage, onWiederholen, onDemoEinschalten }) {
   const bereichRef = useRef(null)
   const endeRef = useRef(null)
   const untenRef = useRef(true)
   const anzahl = chat.nachrichten.length
+  // Schnellantworten (Rückfrage-Optionen, Folgefragen) gibt es nur an der letzten Nachricht
+  const letzteId = chat.nachrichten.at(-1)?.id
 
   useEffect(() => {
     untenRef.current = true
@@ -46,6 +49,7 @@ export default function ChatVerlauf({ chat, lauf, laeuft, onWiederholen, onDemoE
                 nachricht={nachricht}
                 lauf={lauf?.nachrichtId === nachricht.id ? lauf : null}
                 gesperrt={laeuft}
+                onSchnellantwort={nachricht.id === letzteId ? onFrage : undefined}
                 onWiederholen={(optionen) => onWiederholen(nachricht.id, optionen)}
                 onDemoEinschalten={() => onDemoEinschalten(nachricht.id)}
               />
@@ -58,7 +62,7 @@ export default function ChatVerlauf({ chat, lauf, laeuft, onWiederholen, onDemoE
   )
 }
 
-function LotseNachricht({ nachricht, lauf, gesperrt, onWiederholen, onDemoEinschalten }) {
+function LotseNachricht({ nachricht, lauf, gesperrt, onSchnellantwort, onWiederholen, onDemoEinschalten }) {
   if (nachricht.status === 'laedt') {
     return lauf ? <Zwischenstand lauf={lauf} /> : <Denkt text="Der Lotse durchsucht die Unterlagen …" />
   }
@@ -72,7 +76,9 @@ function LotseNachricht({ nachricht, lauf, gesperrt, onWiederholen, onDemoEinsch
       />
     )
   }
-  return <Antwort nachricht={nachricht} gesperrt={gesperrt} onWiederholen={onWiederholen} />
+  return (
+    <Antwort nachricht={nachricht} gesperrt={gesperrt} onSchnellantwort={onSchnellantwort} onWiederholen={onWiederholen} />
+  )
 }
 
 function Denkt({ text }) {

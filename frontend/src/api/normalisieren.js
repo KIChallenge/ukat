@@ -116,6 +116,14 @@ function ausErklaerung(erklaerung) {
     : null
 }
 
+// Rückfrage des Lotsen (nur im Demo-Chat): eine Frage mit kurzen Antwortknöpfen und einem Satz, warum gefragt wird.
+function ausRueckfrage(rueckfrage) {
+  const optionen = alsListe(rueckfrage?.optionen).filter((o) => typeof o === 'string' && o.trim() !== '')
+  return typeof rueckfrage?.frage === 'string' && rueckfrage.frage.trim() !== '' && optionen.length > 0
+    ? { frage: rueckfrage.frage, warum: typeof rueckfrage.warum === 'string' ? rueckfrage.warum : '', optionen }
+    : null
+}
+
 export function normalisiereFrage(antwort) {
   return {
     status: antwort?.status,
@@ -123,6 +131,9 @@ export function normalisiereFrage(antwort) {
     quellen: alsListe(antwort?.quellen).map(ausAntwortQuelle),
     aussagen: alsListe(antwort?.aussagen),
     erklaerung: ausErklaerung(antwort?.erklaerung),
+    rueckfrage: ausRueckfrage(antwort?.rueckfrage),
+    // Kurze Folgefragen als Schnellantworten unter der Antwort
+    vorschlaege: alsListe(antwort?.vorschlaege).filter((v) => typeof v === 'string' && v.trim() !== '').slice(0, 3),
     modell: antwort?.modell ?? null,
     hinweis: antwort?.hinweis ?? '',
   }

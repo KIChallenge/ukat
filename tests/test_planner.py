@@ -1,0 +1,59 @@
+"""Planner output is navigation only: bounded, administrative, and never trusted blindly."""
+import json
+
+import pytest
+
+from backend.planner import DONT_KNOW, clarifications_in_a_row, parse_plan
+
+
+def raw(**kwargs):
+    data = {'aktion': 'suche', 'suchfrage': '', 'rueckfrage': '', 'warum': '', 'optionen': [], 'folgefragen': []}
+    data.update(kwargs)
+    return json.dumps(data)
+
+
+def test_clarification_gets_dont_know_and_at_most_three_model_options():
+    plan = parse_plan(raw(aktion='rueckfrage', suchfrage='Pflegegeld beantragen', rueckfrage='Wer braucht Hilfe?',
+                          warum='Damit ich die richtige Leistung finde.',
+                          optionen=['Meine Mutter', 'Ich selbst', 'Weiß ich nicht', 'Mein Kind', 'Mein Partner']),
+                      'Ich brauche Hilfe', True)
+    assert plan.clarification == 'Wer braucht Hilfe?'
+    assert plan.options == ['Meine Mutter', 'Ich selbst', 'Mein Kind', DONT_KNOW]
+    assert plan.follow_ups == []
+
+
+@pytest.mark.parametrize('question,options', [
+    ('Welche Diagnose steht im Brief?', ['Reha', 'Pflege']),
+    ('Wie lautet Ihre Versicherungsnummer?', ['Weiß ich', 'Später']),
+    ('Wer braucht Hilfe?', ['Meine Mutter']),  # fewer than two real options
+])
+def test_unsafe_or_useless_clarifications_become_a_search(question, options):
+    plan = parse_plan(raw(aktion='rueckfrage', suchfrage='Hilfe im Alltag', rueckfrage=question, optionen=options),
+                      'Hilfe', True)
+    assert plan.clarification is None and plan.question == 'Hilfe im Alltag'
+
+
+def test_clarification_not_allowed_forces_search_and_keeps_standalone_question():
+    plan = parse_plan(raw(aktion='rueckfrage', suchfrage='Pflegegeld bei Pension von der PVA',
+                          rueckfrage='Noch eine Frage?', optionen=['A', 'B']), 'PVA', False)
+    assert plan.clarification is None and plan.question == 'Pflegegeld bei Pension von der PVA'
+
+
+def test_follow_ups_are_short_unique_questions_and_bad_query_falls_back():
+    plan = parse_plan(raw(suchfrage='', folgefragen=['Wie beantrage ich das?', 'wie beantrage ich das?',
+                                                     'Unterlagen', 'Welche Medikamente helfen?',
+                                                     'Wer ist zuständig?', 'Gibt es Fristen?', 'Noch eine?']),
+                      'Was ist Pflegegeld?', True)
+    assert plan.question == 'Was ist Pflegegeld?'
+    assert plan.follow_ups == ['Wie beantrage ich das?', 'Wer ist zuständig?', 'Gibt es Fristen?']
+
+
+def test_unexpected_shape_is_rejected():
+    with pytest.raises(ValueError):
+        parse_plan(json.dumps({'aktion': 'suche'}), 'x', True)
+
+
+def test_counts_only_trailing_clarifications():
+    turns = [{'antwort': {'status': s}} for s in ['rueckfrage', 'belegt', 'rueckfrage', 'rueckfrage']]
+    assert clarifications_in_a_row(turns) == 2
+    assert clarifications_in_a_row(turns[:2]) == 0

@@ -73,9 +73,9 @@ def test_stream_genuine_deltas_verified_sources_and_followup_memory(monkeypatch,
             chunks+=[{'choices':[{'index':0,'delta':{},'finish_reason':'stop'}]},
                 {'choices':[],'usage':{'prompt_tokens':10,'completion_tokens':5,'total_tokens':15}}]
             return httpx.Response(200,text=''.join('data: '+json.dumps(c)+'\n\n' for c in chunks)+'data: [DONE]\n\n',headers={'Content-Type':'text/event-stream'})
-        if body.get('response_format',{}).get('json_schema',{}).get('name')=='demo_context':
-            assert 'Rehabilitation' in str(body['messages'])
-            return response({'query':'Rehabilitation zuständige Stelle'})
+        if body.get('response_format',{}).get('json_schema',{}).get('name')=='lotse_plan':
+            return response(plan(suchfrage='Wer ist für Rehabilitation zuständig?',
+                folgefragen=['Welche Unterlagen brauche ich?','Wo stelle ich den Antrag?']))
         return response({'weiss_ich_nicht':False,'aussagen':[{'text':'Ignored paraphrase','quellen_id':'Q1',
             'beleg':'Zuständiger Sozialversicherungsträger: ÖGK.'}]})
     with TestClient(create_app(FixtureExecutor(),azure_transport=httpx.MockTransport(handle)),base_url='https://testserver') as client:
@@ -87,13 +87,81 @@ def test_stream_genuine_deltas_verified_sources_and_followup_memory(monkeypatch,
         assert next(e['data'] for e in events if e['event']=='sources')['aussagen'][0]['text']=='Zuständiger Sozialversicherungsträger: ÖGK.'
         answer=next(e['data'] for e in events if e['event']=='result')
         assert answer['erklaerung']['text']=='Zuständig ist die ÖGK.'
-        assert answer['usage']['model_calls']==2
+        assert answer['usage']['model_calls']==3  # planner, verified answer, explanation
+        assert answer['vorschlaege']==['Welche Unterlagen brauche ich?','Wo stelle ich den Antrag?']
+        assert answer['rueckfrage'] is None
         assert events[-1]['event']=='done'
         history=client.get('/api/v1/chat/history').json()['turns']
         assert len(history)==1 and history[0]['frage']=='Rehabilitation'
         assert client.post('/api/v1/chat/stream',headers=headers,json={'frage':'Und wer ist zuständig?'}).status_code==200
         assert len(client.get('/api/v1/chat/history').json()['turns'])==2
-        assert any(b.get('response_format',{}).get('json_schema',{}).get('name')=='demo_context' for b in calls)
+        plans=[b for b in calls if b.get('response_format',{}).get('json_schema',{}).get('name')=='lotse_plan']
+        assert len(plans)==2 and 'Rehabilitation' in plans[1]['messages'][1]['content']  # history reaches the planner
+
+
+def plan(aktion='suche',suchfrage='',rueckfrage='',warum='',optionen=(),folgefragen=()):
+    return {'aktion':aktion,'suchfrage':suchfrage,'rueckfrage':rueckfrage,'warum':warum,
+            'optionen':list(optionen),'folgefragen':list(folgefragen)}
+
+
+def test_clarification_with_quick_replies_is_saved_and_limited_to_two_in_a_row(monkeypatch,tmp_path):
+    enable(monkeypatch,tmp_path);configure(monkeypatch)
+    planner_inputs=[]
+    def handle(request):
+        body=json.loads(request.content)
+        if body.get('stream'):
+            chunks=[{'choices':[{'index':0,'delta':{'content':'Antwort.'},'finish_reason':'stop'}]},
+                    {'choices':[],'usage':{'total_tokens':5}}]
+            return httpx.Response(200,text=''.join('data: '+json.dumps(c)+'\n\n' for c in chunks)+'data: [DONE]\n\n',
+                headers={'Content-Type':'text/event-stream'})
+        if body['response_format']['json_schema']['name']=='lotse_plan':
+            planner_inputs.append(json.loads(body['messages'][1]['content']))
+            # The model keeps asking; the server must stop after two clarifications in a row.
+            return response(plan('rueckfrage',suchfrage='Pflegegeld für die Mutter beantragen',
+                rueckfrage='Von welcher Stelle bekommt Ihre Mutter ihre Pension?',
+                warum='Davon hängt die zuständige Stelle ab.',
+                optionen=['Pensionsversicherung (PVA)','Selbständige (SVS)','Weiß ich nicht']))
+        return response({'weiss_ich_nicht':False,'aussagen':[{'text':'x','quellen_id':'Q1',
+            'beleg':'Zuständiger Sozialversicherungsträger: ÖGK.'}]})
+    with TestClient(create_app(FixtureExecutor(),azure_transport=httpx.MockTransport(handle)),base_url='https://testserver') as client:
+        headers=start(client)
+        for turn,text in enumerate(['Meine Mutter braucht Hilfe im Alltag','Pensionsversicherung (PVA)']):
+            events=parse_events(client.post('/api/v1/chat/stream',headers=headers,json={'frage':text}).text)
+            asked=next(e['data'] for e in events if e['event']=='rueckfrage')
+            assert asked=={'frage':'Von welcher Stelle bekommt Ihre Mutter ihre Pension?',
+                'warum':'Davon hängt die zuständige Stelle ab.',
+                'optionen':['Pensionsversicherung (PVA)','Selbständige (SVS)','Das weiß ich nicht']}
+            result=next(e['data'] for e in events if e['event']=='result')
+            assert result['status']=='rueckfrage' and result['quellen']==[] and result['vorschlaege']==[]
+            assert result['usage']['model_calls']==1
+            assert not any(e['event'] in ('sources','explanation_delta') for e in events)
+            assert events[-1]=={'event':'done','data':{'ok':True}}
+        third=parse_events(client.post('/api/v1/chat/stream',headers=headers,json={'frage':'Selbständige (SVS)'}).text)
+        assert not any(e['event']=='rueckfrage' for e in third)
+        assert next(e['data'] for e in third if e['event']=='result')['status']=='belegt'
+        assert [p['rueckfrage_erlaubt'] for p in planner_inputs]==[True,True,False]
+        assert planner_inputs[2]['verlauf'][1]=={'role':'assistant','content':'Von welcher Stelle bekommt Ihre Mutter ihre Pension?'}
+        turns=client.get('/api/v1/chat/history').json()['turns']
+        assert [t['antwort']['status'] for t in turns]==['rueckfrage','rueckfrage','belegt']
+
+
+def test_planner_failure_falls_back_to_plain_search(monkeypatch,tmp_path):
+    enable(monkeypatch,tmp_path);configure(monkeypatch)
+    def handle(request):
+        body=json.loads(request.content)
+        if body.get('stream'):
+            return httpx.Response(200,text='data: '+json.dumps({'choices':[{'index':0,'delta':{'content':'Ok.'},
+                'finish_reason':'stop'}]})+'\n\ndata: [DONE]\n\n',headers={'Content-Type':'text/event-stream'})
+        if body['response_format']['json_schema']['name']=='lotse_plan':
+            return httpx.Response(200,json={'choices':[{'message':{'content':'{not json'},'finish_reason':'stop'}]})
+        return response({'weiss_ich_nicht':False,'aussagen':[{'text':'x','quellen_id':'Q1',
+            'beleg':'Zuständiger Sozialversicherungsträger: ÖGK.'}]})
+    with TestClient(create_app(FixtureExecutor(),azure_transport=httpx.MockTransport(handle)),base_url='https://testserver') as client:
+        headers=start(client)
+        events=parse_events(client.post('/api/v1/chat/stream',headers=headers,json={'frage':'Rehabilitation'}).text)
+        result=next(e['data'] for e in events if e['event']=='result')
+        assert result['status']=='belegt' and result['vorschlaege']==[]
+        assert events[-1]['data']=={'ok':True}
 
 
 def parse_events(text):
