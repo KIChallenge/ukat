@@ -16,3 +16,46 @@ button {
   padding: 0.5rem 1rem;
   cursor: pointer;
 }
+
+button:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+/* Statusleiste: Zustand erkennt man am Text UND an Farbe/Rand, nie nur an der Farbe. */
+.status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 1.5rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid #c9ced6;
+  border-left-width: 6px;
+  border-radius: 6px;
+}
+
+.status__text {
+  margin: 0;
+}
+
+.status--laden {
+  border-color: #8a94a3;
+  background: #f3f4f6;
+}
+
+.status--ok {
+  border-color: #1a7f4b;
+  background: #eaf6ef;
+}
+
+.status--warnung {
+  border-color: #b26a00;
+  background: #fff4e0;
+}
+
+.status--fehler {
+  border-color: #b00020;
+  background: #fdecee;
+}

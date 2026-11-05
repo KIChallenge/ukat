@@ -1,14 +1,12 @@
-import { useState } from 'react'
+import BackendStatus from './components/BackendStatus.jsx'
 
-// Schritt 1: nur prüfen, dass React läuft. Der Zähler beweist, dass Zustand (useState) und Klicks funktionieren.
+// Schritt 2: Seitenrahmen + Backend-Status. Die Suche folgt in Schritt 3.
 export default function App() {
-  const [klicks, setKlicks] = useState(0)
-
   return (
     <main className="seite">
       <h1>SV-Lotse</h1>
-      <p>Das Frontend läuft. React und Vite sind eingerichtet.</p>
-      <button onClick={() => setKlicks(klicks + 1)}>Klicks: {klicks}</button>
+      <p>Finde Leistungen und Unterlagen der Sozialversicherung, immer mit Quellenangabe.</p>
+      <BackendStatus />
     </main>
   )
 }
