@@ -16,6 +16,7 @@ import { holeChat, holeModus } from '../replay/lotse.js'
 import { leseSpeicher, schreibeSpeicher } from '../storage.js'
 import { neuerChatZustand } from '../stream/chat.js'
 import { baueAkte, KETTEN_STATUS, ladeWegLeistung } from './akteKette.js'
+import { wegKarte } from './wege.js'
 import { FERTIG_TEXT, findeFrage, findeOption, naechsteFrage, reaktionAufAntwort, wendeAntwortAn } from './skript.js'
 import { begrenzeTurns, ladeVerlauf, loescheVerlauf, speichereVerlauf } from './verlauf.js'
 
@@ -196,10 +197,12 @@ export function useGespraech() {
         return
       }
       setAkte(ergebnis.akte)
-      const name = ergebnis.akte.leistungen[ergebnis.akte.hauptId].name
+      const haupt = ergebnis.akte.leistungen[ergebnis.akte.hauptId]
+      const name = haupt.name
       const erste = naechsteFrage(ergebnis.akte)
       haenge(
         neueNachricht('lotse', `Das könnte zu Ihrer Situation passen: ${name}. Ich habe eine Akte angelegt (rechts, am Handy unter „Akte öffnen“). Das ist keine Anspruchsprüfung: Die zuständige Stelle entscheidet.`, {
+          karten: [wegKarte(haupt, { hauptleistung: true })],
           aufgezeichnet: ergebnis.akte.aufgezeichnet,
         }),
         ...(erste ? [frageNachricht(erste, 'Dazu habe ich kurze Fragen.')] : []),
@@ -234,7 +237,12 @@ export function useGespraech() {
     setAkte(neu)
     const reaktion = reaktionAufAntwort(neu, frage, option, details)
     const weiter = naechsteFrage(neu)
-    haenge(weiter ? frageNachricht(weiter, reaktion) : neueNachricht('lotse', `${reaktion}\n\n${FERTIG_TEXT}`))
+    // Zuerst sagt die Lotsin, was sich geändert hat (bei einer neuen Leistung mit Wegkarte), dann folgt die nächste Frage
+    const neueLeistung = wirkung.art === 'weg' && details ? neu.leistungen[wirkung.leistung] : null
+    haenge(
+      neueNachricht('lotse', reaktion, { karten: neueLeistung ? [wegKarte(neueLeistung, { angabe: option.label })] : [] }),
+      weiter ? frageNachricht(weiter) : neueNachricht('lotse', FERTIG_TEXT),
+    )
   }
 
   // Freie Frage aus dem Eingabefeld. Rückgabe: { ok } oder { ok:false, fehler, behalte } (Eingabe bleibt erhalten)

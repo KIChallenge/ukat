@@ -1479,3 +1479,146 @@ mark {
 .akte__treffer summary {
   cursor: pointer;
 }
+
+/* ---- Wegkarten, Belege, Seitenleiste ---- */
+.weg {
+  margin: 0.4rem 0 0.5rem;
+  padding: 0.6rem 0.75rem;
+  background: var(--farbe-flaeche);
+  border: 1px solid var(--farbe-rand);
+  border-left: 5px solid var(--belegt);
+  border-radius: var(--radius);
+}
+
+.weg__kopf {
+  margin: 0 0 0.35rem !important;
+}
+
+.weg__weil {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--farbe-text-leise);
+}
+
+.weg__grund {
+  margin: 0 0 0.4rem !important;
+}
+
+.zitat {
+  font-family: var(--schrift-quelle);
+  quotes: '„' '“';
+}
+
+.zitat--block {
+  display: block;
+  padding-left: 0.75rem;
+  border-left: 3px solid var(--farbe-marke);
+}
+
+.weg__belege {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0 0 0.3rem !important;
+}
+
+.beleg-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-height: 2rem;
+  padding: 0.15rem 0.6rem;
+  font-size: 0.8rem;
+  color: var(--belegt);
+  background: var(--belegt-grund);
+  border: 1px solid var(--belegt);
+  border-radius: 999px;
+  text-align: left;
+}
+
+.beleg-chip:hover:not(:disabled) {
+  background: #d3ecdd;
+}
+
+.unbekannt {
+  margin: 0.75rem 0 0;
+  padding: 0.6rem 0.8rem;
+  color: var(--farbe-text-leise);
+  background: var(--offen-grund);
+  border: 1px dashed var(--offen);
+  border-radius: var(--radius);
+}
+
+.unbekannt h4 {
+  margin: 0 0 0.25rem;
+}
+
+.unbekannt ul,
+.unbekannt p {
+  margin: 0;
+}
+
+.akte__wege {
+  display: grid;
+  gap: 0.6rem;
+}
+
+details.akte__karte > summary {
+  cursor: pointer;
+}
+
+.rail {
+  position: fixed;
+  z-index: 40;
+  display: block;
+  padding: 1rem;
+  overflow-y: auto;
+  background: var(--farbe-flaeche);
+  border: 1px solid var(--farbe-rand);
+  box-shadow: 0 0 24px rgba(16, 24, 40, 0.2);
+  /* klein: Blatt von unten */
+  left: 0;
+  right: 0;
+  bottom: 0;
+  max-height: 72dvh;
+  border-radius: 16px 16px 0 0;
+}
+
+.rail__kopf {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.rail__kopf h2 {
+  margin: 0;
+  font-size: 1.2rem;
+}
+
+.rail__liste dt {
+  margin: 0.75rem 0 0.2rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--farbe-text-leise);
+}
+
+.rail__liste dd {
+  margin: 0;
+}
+
+@media (min-width: 900px) {
+  .rail {
+    left: auto;
+    top: 0;
+    width: min(26rem, 100%);
+    max-height: none;
+    border-radius: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .rail {
+    animation: einblenden 200ms ease-out;
+  }
+}

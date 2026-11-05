@@ -48,7 +48,7 @@ export async function baueAkte(satz, { skript, onSchritt } = {}) {
       formularFehler,
       angaben: {},
       wege: [],
-      wegeSichtbar: false,
+      wegeSichtbar: true, // die Wegkarten erscheinen sofort im Gespräch und in der Akte
     },
   }
 }

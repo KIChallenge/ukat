@@ -2,6 +2,7 @@ import { formatZeit } from '../gespraech/verlauf.js'
 import AntwortAnzeige from './AntwortAnzeige.jsx'
 import GrenzeKarte from './GrenzeKarte.jsx'
 import Icon from './Icon.jsx'
+import WegKarte from './WegKarte.jsx'
 import { AufgezeichnetChip } from './ModusChip.jsx'
 
 // Eine Nachricht im Gespräch. Person rechts (blaugrüner Ton), Lotsin links (weiß, kleiner Avatar „L“), Systemschritte
@@ -57,10 +58,11 @@ export default function Nachricht({ nachricht, onQuellenSuche, onBeleg }) {
   )
 }
 
-function Karte({ karte, onQuellenSuche }) {
+function Karte({ karte, onQuellenSuche, onBeleg }) {
   if (karte.art === 'antwort') {
     return <AntwortAnzeige daten={karte.daten} demo={false} aufgezeichnet={false} onQuellenSuche={onQuellenSuche} />
   }
+  if (karte.art === 'weg') return <WegKarte karte={karte} onBeleg={onBeleg} />
   if (karte.art === 'grenze') return <GrenzeKarte grenze={karte.grenze} frage={karte.frage} />
   if (karte.art === 'hinweis') return <p className="hinweis">{karte.text}</p>
   return null

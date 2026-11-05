@@ -1,7 +1,7 @@
 // Skript des Gesprächs (Momente 1 und 2): Satz, dann bis zu drei Rückfragen, die die Akte sichtbar verändern.
 // Alles wird nach Skriptschritt gewählt, nie nach dem Text der Eingabe: Der Text eines Knopfes ist nur Anzeige, ausgewählt
 // wird über die Kennung. Reine Daten und reine Funktionen ohne React, damit man sie einzeln prüfen kann.
-import { ROUTE } from '../route.js'
+import { ROUTE, istBenutzbar } from '../route.js'
 
 export const START_CHIPS = [
   { id: 'satz-alltag', label: 'Meine Mutter braucht Hilfe im Alltag', art: 'start' },
@@ -130,7 +130,7 @@ export function routeZustand(akte, { praesentation = false } = {}) {
     if (naechsteFrage(akte) === null) erledigt.add('nachfragen')
     if (akte.wegeSichtbar) erledigt.add('wege')
   }
-  const reihenfolge = ROUTE.filter((s) => s.id !== 'brief' || praesentation)
-  const aktuellId = reihenfolge.find((s) => !erledigt.has(s.id))?.id ?? 'erledigen'
+  // Aktuell ist die nächste Station, die es noch zu tun gibt UND die benutzbar ist (nicht eine, die erst folgt)
+  const aktuellId = ROUTE.find((s) => !erledigt.has(s.id) && istBenutzbar(s, praesentation))?.id ?? 'erledigen'
   return { erledigt, aktuell: ROUTE.findIndex((s) => s.id === aktuellId) }
 }

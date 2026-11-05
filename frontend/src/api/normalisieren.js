@@ -273,6 +273,9 @@ const STELLEN = {
 }
 export const stellenName = (code) => STELLEN[code] ?? String(code ?? '').toUpperCase()
 
+// Kurzform für „Das entscheidet: …“
+export const stellenKurz = (code) => (code === 'oegk' ? 'ÖGK' : String(code ?? '').toUpperCase())
+
 const KANAELE = {
   post: 'per Post',
   email: 'per E-Mail',

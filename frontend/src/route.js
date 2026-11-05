@@ -6,7 +6,7 @@ export const ROUTE = [
   { id: 'verstehen', label: 'Verstehen', icon: 'route', ansicht: 'akte', bereit: 'immer' },
   { id: 'nachfragen', label: 'Nachfragen', icon: 'question', ansicht: null, fokus: 'frage', bereit: 'immer' },
   { id: 'brief', label: 'Brief', icon: 'document', ansicht: 'brief', bereit: 'praesentation' },
-  { id: 'wege', label: 'Wege', icon: 'building', ansicht: null, bereit: 'folgt' },
+  { id: 'wege', label: 'Wege', icon: 'building', ansicht: 'akte', bereit: 'immer' },
   { id: 'antrag', label: 'Antrag', icon: 'form', ansicht: null, bereit: 'folgt' },
   { id: 'erledigen', label: 'Erledigen', icon: 'calendar', ansicht: 'fall', bereit: 'immer' },
 ]

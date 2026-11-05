@@ -11,6 +11,7 @@ const MAX_NACHRICHTEN = 400
 const MAX_TEXT = 8000
 const ROLLEN = ['user', 'lotse', 'status']
 
+const textListe = (w, max = 20, laenge = 1500) => (Array.isArray(w) ? w.slice(0, max) : []).filter((t) => typeof t === 'string' && t.length <= laenge)
 const istObjekt = (w) => w !== null && typeof w === 'object' && !Array.isArray(w)
 const istText = (w, max = MAX_TEXT) => typeof w === 'string' && w.length <= max
 const textOder = (w, fallback = '', max = MAX_TEXT) => (istText(w, max) ? w : fallback)
@@ -83,6 +84,7 @@ export function bereinigeKarte(k) {
       grund: textOder(k.grund, '', 1000),
       angabe: istText(k.angabe, 300) ? k.angabe : null,
       hauptleistung: k.hauptleistung === true,
+      entscheidet: textListe(k.entscheidet, 6, 60),
       belege: liste(k.belege, 4).map(bereinigeBeleg).filter(Boolean),
     }
   }
@@ -107,8 +109,6 @@ export function bereinigeKarte(k) {
   if (k.art === 'hinweis' && istText(k.text, 1000)) return { art: 'hinweis', text: k.text }
   return null
 }
-
-const textListe = (w, max = 20, laenge = 1500) => liste(w, max).filter((t) => istText(t, laenge))
 
 export function bereinigeLeistung(l) {
   if (!istObjekt(l) || !istText(l.id, 80) || !istText(l.name, 300)) return null

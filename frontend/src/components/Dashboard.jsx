@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { FallProvider, useFall } from '../FallKontext.jsx'
 import { useGespraech } from '../gespraech/useGespraech.js'
 import { istPraesentation } from '../praesentation.js'
@@ -11,6 +11,7 @@ import BriefZuAntrag from './BriefZuAntrag.jsx'
 import FallPanel from './FallPanel.jsx'
 import Gespraech from './Gespraech.jsx'
 import Icon from './Icon.jsx'
+import Rail from './Rail.jsx'
 import Routenlinie from './Routenlinie.jsx'
 import SearchPanel from './SearchPanel.jsx'
 
@@ -32,6 +33,8 @@ function Rahmen({ person }) {
   const [ansicht, setAnsicht] = useState('akte') // 'akte' | 'brief' | 'fall' | 'suche'
   const [aktenOffen, setAktenOffen] = useState(false) // nur auf kleinen Bildschirmen relevant
   const [suchStart, setSuchStart] = useState(null)
+  const [beleg, setBeleg] = useState(null) // Beleg in der Seitenleiste (Rail)
+  const belegSchliessen = useCallback(() => setBeleg(null), [])
   const eintraege = fall.gemerkt.length + fall.schritte.length
   // Fortschritt kommt aus dem Stand der Akte, nicht aus Klicks: Die Routenlinie füllt sich mit dem Gespräch
   const route = routeZustand(g.akte, { praesentation })
@@ -76,7 +79,7 @@ function Rahmen({ person }) {
   return (
     <>
       <div className="rahmen">
-        <Gespraech g={g} person={person} onQuellenSuche={inQuellenSuchen} />
+        <Gespraech g={g} person={person} onQuellenSuche={inQuellenSuchen} onBeleg={setBeleg} />
 
         <aside id="akte" className={`pane pane--akte${aktenOffen ? ' pane--akte-offen' : ''}`} aria-label="Akte">
           <div className="akte-kopf nicht-drucken">
@@ -94,7 +97,7 @@ function Rahmen({ person }) {
             />
             <div className="akte-inhalt">
               <div className="ansicht" hidden={ansicht !== 'akte'}>
-                <AkteAnsicht akte={g.akte} />
+                <AkteAnsicht akte={g.akte} onBeleg={setBeleg} />
               </div>
               {praesentation && (
                 <div className="ansicht" hidden={ansicht !== 'brief'}>
@@ -135,6 +138,7 @@ function Rahmen({ person }) {
           <span className="streifen__hinweis">Akte öffnen</span>
         </button>
       </div>
+      <Rail beleg={beleg} onSchliessen={belegSchliessen} />
       {praesentation && <BackendStatus />}
     </>
   )

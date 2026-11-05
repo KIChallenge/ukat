@@ -15,6 +15,13 @@ export function lesbar(text) {
     .trim()
 }
 
+// Erster Satz einer Beschreibung (wörtlich aus der Quelle, nur gekürzt, falls er sehr lang ist)
+export function ersterSatz(text, max = 280) {
+  const klar = lesbar(text ?? '')
+  const satz = klar.split(/(?<=[.!?])\s/)[0] ?? ''
+  return satz.length <= max ? satz : `${satz.slice(0, max).replace(/\s\S*$/, '')} …`
+}
+
 function escapeRegex(text) {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
