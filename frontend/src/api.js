@@ -17,9 +17,10 @@ import {
   normalisiereLeistung,
   frageKoerper,
 } from './api/normalisieren.js'
+import { holeJson } from './replay/lotse.js'
 import { mockFrage } from './mock/frage.js'
 
-export { SPRACHEN, SUCHE_MAX_BYTES, darfWiederholen, speicherId, utf8Bytes } from './api/normalisieren.js'
+export { SPRACHEN, SUCHE_MAX_BYTES, darfWiederholen, frageKoerper, speicherId, utf8Bytes } from './api/normalisieren.js'
 
 const API_BASE = import.meta.env.VITE_API_BASE ?? ''
 
@@ -86,10 +87,15 @@ export async function leseMehr(lesen, args, bekannterText = '') {
 const werkzeug = (name, args) =>
   anfrage(`/api/v1/tools/${name}`, { method: 'POST', body: args, timeoutMs: WERKZEUG_TIMEOUT_MS })
 
-// Leistungen aus der Suche (nur Quellenart „benefit"), je mit Kennung und Titel
-export async function sucheLeistungen(satz) {
-  const antwort = await werkzeug('search_knowledge', { query: satz, limit: 10 })
-  const ergebnis = normalisiereSuche(antwort)
+// Leistungen aus der Suche (nur Quellenart „benefit"), je mit Kennung und Titel.
+// schritt (Skriptschritt) wählt die Aufzeichnung; ohne schritt läuft alles live wie bisher.
+export async function sucheLeistungen(satz, { schritt } = {}) {
+  const { daten, aufgezeichnet } = await holeJson({
+    schritt,
+    schluessel: 'suche',
+    live: () => werkzeug('search_knowledge', { query: satz, limit: 10 }),
+  })
+  const ergebnis = normalisiereSuche(daten)
   const gesehen = new Set()
   const leistungen = []
   for (const fundstelle of ergebnis.fundstellen) {
@@ -99,15 +105,72 @@ export async function sucheLeistungen(satz) {
       leistungen.push({ id, titel: fundstelle.titel })
     }
   }
-  return { leistungen, nichtDurchsuchbar: ergebnis.nichtDurchsuchbar, nurStichwoerter: ergebnis.nurStichwoerter }
+  return { leistungen, nichtDurchsuchbar: ergebnis.nichtDurchsuchbar, nurStichwoerter: ergebnis.nurStichwoerter, aufgezeichnet }
 }
 
-export async function ladeLeistung(id) {
-  return normalisiereLeistung(await werkzeug('get_benefit', { benefit_id: id, view: 'details' }))
+export async function ladeLeistung(id, { schritt } = {}) {
+  const { daten, aufgezeichnet } = await holeJson({
+    schritt,
+    schluessel: `leistung:${id}`,
+    live: () => werkzeug('get_benefit', { benefit_id: id, view: 'details' }),
+  })
+  return { ...normalisiereLeistung(daten), aufgezeichnet }
 }
 
-export async function ladeFormular(id) {
-  return normalisiereFormular(await werkzeug('get_form', { form_id: id }))
+export async function ladeFormular(id, { schritt } = {}) {
+  const { daten, aufgezeichnet } = await holeJson({
+    schritt,
+    schluessel: `formular:${id}`,
+    live: () => werkzeug('get_form', { form_id: id }),
+  })
+  return { ...normalisiereFormular(daten), aufgezeichnet }
+}
+
+// ---- Live-Chat als Ereignisstrom (nur wenn der Server die Demo-APIs freigeschaltet hat: /health.demo_enabled) ----
+// Die Sitzung wird erst hier gestartet, also nie in der Wiedergabe. Der Schutzwert (CSRF) bleibt nur im Speicher und
+// taucht weder in Adressen noch in Aufzeichnungen auf.
+let schutzwert = null
+
+async function sitzungStarten() {
+  if (schutzwert) return schutzwert
+  const antwort = await fetch(`${API_BASE}/api/v1/demo/session`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ synthetic_only: true }),
+  })
+  if (!antwort.ok) throw fehlerAusAntwort(antwort.status, await antwort.json().catch(() => null), null)
+  schutzwert = (await antwort.json()).csrf_token ?? null
+  return schutzwert
+}
+
+export async function liveChatAntwort(koerper, signal) {
+  const gesundheit = await getHealth()
+  if (!gesundheit.demoAktiv) {
+    const fehler = new Error('Der Live-Chat ist noch nicht freigeschaltet.')
+    fehler.status = 503
+    throw fehler
+  }
+  const token = await sitzungStarten()
+  const antwort = await fetch(`${API_BASE}/api/v1/chat/stream`, {
+    method: 'POST',
+    signal,
+    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': token },
+    body: JSON.stringify(koerper),
+  })
+  if (!antwort.ok) {
+    if (antwort.status === 403) schutzwert = null // nach einem Neuladen in einem anderen Tab rotiert der Wert
+    throw fehlerAusAntwort(antwort.status, await antwort.json().catch(() => null), antwort.headers.get('Retry-After'))
+  }
+  return antwort
+}
+
+export async function beendeLiveSitzung() {
+  if (!schutzwert) return
+  try {
+    await fetch(`${API_BASE}/api/v1/demo/session`, { method: 'DELETE', headers: { 'X-CSRF-Token': schutzwert } })
+  } finally {
+    schutzwert = null
+  }
 }
 
 // Frage an den KI-Assistenten (Azure läuft nur auf dem Server), Form siehe normalisiereFrage.
@@ -124,6 +187,7 @@ export async function stelleFrage(frage, { demo = false, sprache = 'de', leichte
 // Verständliche Texte zu den Fehlercodes der Werkzeuge. Vor dem Status prüfen: Eine 503 aus der Suche ist kein
 // Ausfall des KI-Dienstes, auch wenn sie bei einer Frage auftritt.
 const TEXT_ZU_CODE = {
+  nicht_aufgezeichnet: 'Diese Anfrage ist nicht aufgezeichnet. Bitte nutzen Sie eine der Beispiele.',
   invalid_arguments: 'Die Eingabe wurde abgelehnt. Bitte den Text kürzen oder ändern.',
   not_found: 'Diese Stelle wurde nicht gefunden.',
   search_unavailable: 'Die Quellensuche ist gerade nicht verfügbar. Ihre Eingabe bleibt erhalten, bitte später erneut versuchen.',

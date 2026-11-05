@@ -8,6 +8,11 @@ export const LENA = {
   situation: 'Ihre Mutter Anna wurde gerade aus dem Spital entlassen und braucht jetzt Unterstützung.',
   begruessung: 'Guten Tag, Frau Berger! Hier finden Sie Unterlagen rund um Pflege und Unterstützung.',
   beispiele: ['Pflegegeld', 'Pflege', 'Heilbehelf'],
-  fragen: ['Wie beantrage ich eine Kur oder Rehabilitation?', 'Was ist Rehabilitationsgeld?'],
+  // Beispielfragen. Mit schritt = Skriptschritt (Aufzeichnung wählbar); ohne schritt läuft die Frage live.
+  fragen: [
+    { text: 'Was ist Pflegegeld?', schritt: 'frage-pflegegeld' },
+    { text: 'Wie beantrage ich eine Kur oder Rehabilitation?' },
+    { text: 'Was ist Rehabilitationsgeld?' },
+  ],
   schritte: ['Zuständige Stelle für den Antrag klären', 'Notwendige Unterlagen zusammenstellen', 'Beratungstermin vereinbaren'],
 }

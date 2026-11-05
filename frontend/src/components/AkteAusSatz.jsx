@@ -3,20 +3,26 @@ import { SUCHE_MAX_BYTES, beschreibeFehler, ladeFormular, ladeLeistung, sucheLei
 import { leistungAlsFundstelle } from '../api/normalisieren.js'
 import { pruefeGrenze } from '../grenze.js'
 import { lesbar } from '../text.js'
+import { istAufgezeichnet } from '../replay/lotse.js'
 import GrenzeKarte from './GrenzeKarte.jsx'
 import MehrLesen from './MehrLesen.jsx'
 import MerkenKnopf from './MerkenKnopf.jsx'
+import { AufgezeichnetChip } from './ModusChip.jsx'
 
 // „Akte aus einem Satz“: Ein Alltagssatz führt über eine feste Abfolge öffentlicher Werkzeuge zu Leistung, zuständiger
 // Stelle, Antrag und Rechtsgrundlage. Kein KI-Modell, nur Suche und Nachschlagen. Alles wird als Text gerendert.
-const BEISPIELE = ['Meine Mutter braucht Hilfe im Alltag', 'Meine Mutter wurde aus dem Spital entlassen']
+// Beispiele tragen einen Skriptschritt: Er wählt die Aufzeichnung (Standard) oder live (Taste L). Freier Text läuft live.
+const BEISPIELE = [
+  { text: 'Meine Mutter braucht Hilfe im Alltag', skript: 'satz-alltag' },
+  { text: 'Meine Mutter wurde aus dem Spital entlassen', skript: 'satz-spital' },
+]
 
 export default function AkteAusSatz() {
   const [eingabe, setEingabe] = useState('')
   const [fehlerEingabe, setFehlerEingabe] = useState('')
   const [state, setState] = useState({ status: 'idle' })
 
-  async function starten(text) {
+  async function starten(text, skript) {
     if (state.status === 'laedt') return
     const satz = text.trim()
     if (satz.length < 2) return setFehlerEingabe('Bitte mindestens 2 Zeichen eingeben.')
@@ -27,33 +33,34 @@ export default function AkteAusSatz() {
 
     setState({ status: 'laedt', satz, schritt: 'Suche läuft …' })
     try {
-      const suche = await sucheLeistungen(satz)
+      const suche = await sucheLeistungen(satz, { schritt: skript })
       if (suche.leistungen.length === 0) {
         return setState({ status: 'leer', satz, nichtDurchsuchbar: suche.nichtDurchsuchbar })
       }
-      await waehle(satz, suche, suche.leistungen[0].id)
+      await waehle(satz, suche, suche.leistungen[0].id, skript)
     } catch (error) {
       setState({ status: 'fehler', satz, message: beschreibeFehler(error) })
     }
   }
 
-  async function waehle(satz, suche, id) {
+  async function waehle(satz, suche, id, skript) {
     setState({ status: 'laedt', satz, schritt: 'Leistung wird nachgeschlagen …' })
     try {
-      const leistung = await ladeLeistung(id)
+      const leistung = await ladeLeistung(id, { schritt: skript })
       let formular = null
       let formularFehler = null
       if (leistung.formulare.length > 0) {
         setState({ status: 'laedt', satz, schritt: 'Antrag wird nachgeschlagen …' })
         try {
-          formular = await ladeFormular(leistung.formulare[0])
+          formular = await ladeFormular(leistung.formulare[0], { schritt: skript })
         } catch (error) {
           formularFehler = beschreibeFehler(error)
         }
       }
-      setState({ status: 'ok', satz, suche, leistung, formular, formularFehler })
+      const aufgezeichnet = !!(suche.aufgezeichnet || leistung.aufgezeichnet || formular?.aufgezeichnet)
+      setState({ status: 'ok', satz, suche, leistung, formular, formularFehler, skript, aufgezeichnet })
     } catch (error) {
-      setState({ status: 'fehler', satz, message: beschreibeFehler(error), erneut: () => waehle(satz, suche, id) })
+      setState({ status: 'fehler', satz, message: beschreibeFehler(error), erneut: () => waehle(satz, suche, id, skript) })
     }
   }
 
@@ -97,16 +104,16 @@ export default function AkteAusSatz() {
         Beispiele:{' '}
         {BEISPIELE.map((beispiel) => (
           <button
-            key={beispiel}
+            key={beispiel.text}
             type="button"
             className="beispiele__knopf"
             disabled={laedt}
             onClick={() => {
-              setEingabe(beispiel)
-              starten(beispiel)
+              setEingabe(beispiel.text)
+              starten(beispiel.text, beispiel.skript)
             }}
           >
-            {beispiel}
+            {beispiel.text}
           </button>
         ))}
       </p>
@@ -129,7 +136,7 @@ export default function AkteAusSatz() {
             </button>
           </div>
         )}
-        {state.status === 'ok' && <Akte daten={state} onWahl={(id) => waehle(state.satz, state.suche, id)} />}
+        {state.status === 'ok' && <Akte daten={state} onWahl={(id) => waehle(state.satz, state.suche, id, state.skript)} />}
       </div>
     </section>
   )
@@ -137,10 +144,18 @@ export default function AkteAusSatz() {
 
 function Akte({ daten, onWahl }) {
   const { leistung, formular, formularFehler, suche, satz } = daten
-  const weitere = suche.leistungen.filter((eintrag) => eintrag.id !== leistung.id)
+  // Bei einer Aufzeichnung nur Leistungen anbieten, zu denen es auch eine Aufzeichnung gibt
+  const weitere = suche.leistungen.filter(
+    (eintrag) => eintrag.id !== leistung.id && (!daten.aufgezeichnet || istAufgezeichnet(daten.skript, `leistung:${eintrag.id}`)),
+  )
 
   return (
     <article className="akte" aria-label={`Akte: ${leistung.name}`}>
+      {daten.aufgezeichnet && (
+        <p>
+          <AufgezeichnetChip hinweis="Echte Antworten der öffentlichen Werkzeuge vom 5. November 2026" />
+        </p>
+      )}
       <p className="hinweis hinweis--eng">
         Ablauf: Suche → Leistung nachschlagen{formular || formularFehler ? ' → Antrag nachschlagen' : ''}. Das ist eine feste
         Abfolge öffentlicher Quellen, kein KI-Modell. Ihr Satz: „{satz}“

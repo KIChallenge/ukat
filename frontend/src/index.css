@@ -1149,3 +1149,27 @@ mark {
     box-shadow: none;
   }
 }
+
+/* Aufgezeichnet / Live: kleine umrandete Kennzeichnung, immer sichtbar bei aufgezeichneten Blöcken */
+.abzeichen--aufgezeichnet {
+  color: var(--farbe-text-leise);
+  background: transparent;
+  border: 1px solid var(--farbe-neutral);
+}
+
+.abzeichen--live {
+  color: #fff;
+  background: var(--farbe-marke);
+  border-color: var(--farbe-marke);
+}
+
+.modus-chip {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.strom .erklaerung {
+  margin-top: 0.75rem;
+}

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { FallProvider, useFall } from '../FallKontext.jsx'
 import { istPraesentation } from '../praesentation.js'
+import { schalteUm } from '../replay/lotse.js'
 import { ROUTE, streifenText } from '../route.js'
 import { leseSpeicher, schreibeSpeicher } from '../storage.js'
 import AkteAusSatz from './AkteAusSatz.jsx'
@@ -40,6 +41,19 @@ function Rahmen({ person }) {
     window.addEventListener('keydown', beiTaste)
     return () => window.removeEventListener('keydown', beiTaste)
   }, [aktenOffen])
+
+  // Präsentationstaste L: zwischen Aufgezeichnet (Standard) und Live wechseln, nicht beim Tippen in Feldern
+  useEffect(() => {
+    if (!praesentation) return undefined
+    const beiTaste = (event) => {
+      if (event.metaKey || event.ctrlKey || event.altKey) return
+      const ziel = event.target
+      if (ziel instanceof HTMLElement && (ziel.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(ziel.tagName))) return
+      if (event.key === 'l' || event.key === 'L') schalteUm()
+    }
+    window.addEventListener('keydown', beiTaste)
+    return () => window.removeEventListener('keydown', beiTaste)
+  }, [praesentation])
 
   function demoAendern(an) {
     schreibeSpeicher('sv.demo', an ? '1' : '0')
@@ -109,7 +123,7 @@ function Rahmen({ person }) {
               <FallPanel person={person} />
             </div>
             <div className="ansicht" hidden={ansicht !== 'suche'}>
-              <SearchPanel beispiele={person.beispiele} startAnfrage={suchStart} />
+              <SearchPanel beispiele={person.beispiele} startAnfrage={suchStart} aktiv={ansicht === 'suche'} />
             </div>
             <p className="akte-fuss nicht-drucken">
               {ansicht === 'suche' ? (

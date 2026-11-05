@@ -3,10 +3,11 @@ import { istPraesentation } from '../praesentation.js'
 import { lesbar, markiereBelege } from '../text.js'
 import MehrLesen from './MehrLesen.jsx'
 import MerkenKnopf from './MerkenKnopf.jsx'
+import { AufgezeichnetChip } from './ModusChip.jsx'
 
 // Zeigt die Antwort des Assistenten: Text mit Quellenverweisen [Q1], darunter die Quellenkarten.
 // Alles wird als Text bzw. React-Element gerendert, nie als HTML.
-export default function AntwortAnzeige({ daten, demo, erklaerungGewuenscht = false, onQuellenSuche }) {
+export default function AntwortAnzeige({ daten, demo, aufgezeichnet = false, erklaerungGewuenscht = false, onQuellenSuche }) {
   const belegt = daten.status === 'belegt'
 
   return (
@@ -14,6 +15,7 @@ export default function AntwortAnzeige({ daten, demo, erklaerungGewuenscht = fal
       <p className="antwort__status">
         <span className="abzeichen">{belegt ? 'Belegt durch Quellen' : 'Nicht belegt'}</span>
         {demo && <span className="abzeichen abzeichen--demo">Aufgezeichnete Fundstellen, nicht live</span>}
+        {aufgezeichnet && <AufgezeichnetChip hinweis="Inhalt aus einer echten Antwort, Zeitablauf nachgestellt" />}
       </p>
 
       {daten.antwort.split(/\n\s*\n/).map((absatz, index) => (
@@ -54,11 +56,11 @@ export default function AntwortAnzeige({ daten, demo, erklaerungGewuenscht = fal
         </section>
       )}
 
-      {istPraesentation() && !demo && daten.modus && <Ablauf daten={daten} />}
+      {istPraesentation() && !demo && !aufgezeichnet && daten.modus && <Ablauf daten={daten} />}
 
       <p className="hinweis">
         {daten.hinweis}
-        {daten.modell && <> Modell: {daten.modell}.</>}
+        {daten.modell && !aufgezeichnet && <> Modell: {daten.modell}.</>}
       </p>
     </article>
   )

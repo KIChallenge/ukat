@@ -1,0 +1,5 @@
+{"quelle":"synthetisch nach Vertrag, nicht aufgezeichnet","datum":"2026-11-05","typ":"sse","contentType":"text/event-stream","hinweis":"Medizinische Grenze: result ohne explanation_delta"}
+{"t_ms":0,"chunk":"event: status\ndata: {\"phase\":\"suche\",\"text\":\"Ich suche passende Originalquellen.\"}\n\n"}
+{"t_ms":80,"chunk":"event: status\ndata: {\"phase\":\"belege\",\"text\":\"Ich prüfe die Zitate.\"}\n\n"}
+{"t_ms":160,"chunk":"event: result\ndata: {\"status\":\"nicht_belegt\",\"antwort\":\"Das weiß ich nicht. In den vorliegenden Unterlagen habe ich dazu keine belegte Stelle gefunden.\",\"quellen\":[],\"aussagen\":[],\"modell\":null,\"hinweis\":\"Diese Frage betrifft die medizinische Grenze. SV-Lotse gibt keine Diagnose und keinen Therapierat.\",\"erklaerung\":null}\n\n"}
+{"t_ms":240,"chunk":"event: done\ndata: {\"ok\":true}\n\n"}

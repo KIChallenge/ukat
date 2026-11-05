@@ -1,9 +1,12 @@
-import { useEffect, useState } from 'react'
-import { QUERY_MAX, QUERY_MIN, SPRACHEN, SUCHE_MAX_BYTES, beschreibeFehler, darfWiederholen, stelleFrage, utf8Bytes } from '../api.js'
+import { useEffect, useRef, useState } from 'react'
+import { QUERY_MAX, QUERY_MIN, SPRACHEN, SUCHE_MAX_BYTES, beschreibeFehler, darfWiederholen, liveChatAntwort, stelleFrage, utf8Bytes } from '../api.js'
+import { holeChat, holeModus } from '../replay/lotse.js'
+import { neuerChatZustand } from '../stream/chat.js'
 import { leseSpeicher, schreibeSpeicher } from '../storage.js'
 import { pruefeGrenze } from '../grenze.js'
 import AntwortAnzeige from './AntwortAnzeige.jsx'
 import GrenzeKarte from './GrenzeKarte.jsx'
+import StromAnzeige from './StromAnzeige.jsx'
 
 // Fragefunktion: Frage eingeben -> Antwort mit geprüften Zitaten und Quellen.
 // Zustände: idle, loading, ok (belegt oder nicht belegt), error. Bei 429 läuft eine Wartezeit herunter.
@@ -18,6 +21,7 @@ export default function AskPanel({ beispiele = [], demo, zeigeDemoSchalter = fal
   })
   const [leicht, setLeicht] = useState(() => leseSpeicher('sv.leicht') === '1')
   const [wartezeit, setWartezeit] = useState(0) // Sekunden bis „Erneut versuchen“ wieder geht (429)
+  const abbruchRef = useRef(null) // bricht einen laufenden Strom ab (Stopp, neue Frage)
 
   // Sekundentakt nur solange eine Wartezeit läuft; die Aufräumfunktion stoppt den Timer sicher
   useEffect(() => {
@@ -26,8 +30,8 @@ export default function AskPanel({ beispiele = [], demo, zeigeDemoSchalter = fal
     return () => clearTimeout(timer)
   }, [wartezeit])
 
-  async function frageStellen(text) {
-    if (state.status === 'loading') return
+  async function frageStellen(text, schritt) {
+    if (state.status === 'loading' || state.status === 'strom') return
 
     const frage = text.trim()
     if (frage.length < QUERY_MIN || frage.length > QUERY_MAX) {
@@ -48,6 +52,7 @@ export default function AskPanel({ beispiele = [], demo, zeigeDemoSchalter = fal
       setState({ status: 'grenze', frage, grenze })
       return
     }
+    if (schritt) return strom(frage, schritt)
     setState({ status: 'loading', frage })
     try {
       const daten = await stelleFrage(frage, { demo, sprache, leichteSprache: leicht })
@@ -61,6 +66,38 @@ export default function AskPanel({ beispiele = [], demo, zeigeDemoSchalter = fal
         nichtVerfuegbar: error.status === 404,
         wiederholbar: darfWiederholen(error),
       })
+    }
+  }
+
+  // Skriptschritt: Antwort als Ereignisstrom, aus der Aufzeichnung (Standard) oder live (Taste L).
+  // Nach Fehler, Abbruch oder Zeitlimit verschwindet alles Vorläufige; die Frage bleibt im Feld.
+  async function strom(frage, schritt) {
+    const abbruch = new AbortController()
+    abbruchRef.current = abbruch
+    setState({ status: 'strom', frage, zustand: neuerChatZustand(), aufgezeichnet: holeModus() === 'replay' })
+    try {
+      const { zustand, aufgezeichnet } = await holeChat({
+        schritt,
+        signal: abbruch.signal,
+        onZustand: (z) => setState((alt) => (alt.status === 'strom' ? { ...alt, zustand: z } : alt)),
+        live: () => liveChatAntwort({ frage, ...(sprache !== 'de' && { sprache }), ...(leicht && { leichte_sprache: true }) }, abbruch.signal),
+      })
+      if (zustand.erfolg) {
+        setState({ status: 'ok', frage, daten: zustand.ergebnis, demo: false, aufgezeichnet, erklaerungGewuenscht: false })
+      } else if (zustand.abgebrochen) {
+        setState({ status: 'idle' })
+      } else {
+        const code = Number(zustand.fehler?.code)
+        setState({
+          status: 'error',
+          frage,
+          message: code ? beschreibeFehler({ status: code }, 'ki') : 'Die Antwort wurde unterbrochen. Ihre Frage bleibt erhalten, bitte erneut versuchen.',
+          wiederholbar: true,
+          schritt,
+        })
+      }
+    } catch (error) {
+      setState({ status: 'error', frage, message: beschreibeFehler(error, 'ki'), wiederholbar: darfWiederholen(error) && error.code !== 'nicht_aufgezeichnet', schritt })
     }
   }
 
@@ -78,8 +115,8 @@ export default function AskPanel({ beispiele = [], demo, zeigeDemoSchalter = fal
   }
 
   function beispielWaehlen(beispiel) {
-    setEingabe(beispiel)
-    frageStellen(beispiel)
+    setEingabe(beispiel.text)
+    frageStellen(beispiel.text, beispiel.schritt)
   }
 
   function demoEinschaltenUndWiederholen() {
@@ -89,7 +126,7 @@ export default function AskPanel({ beispiele = [], demo, zeigeDemoSchalter = fal
     stelleFrage(state.frage, { demo: true }).then((daten) => setState({ status: 'ok', frage: state.frage, daten, demo: true }))
   }
 
-  const laeuft = state.status === 'loading'
+  const laeuft = state.status === 'loading' || state.status === 'strom'
 
   return (
     <section aria-labelledby="frage-titel">
@@ -157,16 +194,31 @@ export default function AskPanel({ beispiele = [], demo, zeigeDemoSchalter = fal
         Beispielfragen:{' '}
         {beispiele.map((beispiel) => (
           <button
-            key={beispiel}
+            key={beispiel.text}
             type="button"
             className="beispiele__knopf"
             disabled={laeuft}
             onClick={() => beispielWaehlen(beispiel)}
           >
-            {beispiel}
+            {beispiel.text}
           </button>
         ))}
       </p>
+
+      {zeigeDemoSchalter && (
+        <p className="beispiele">
+          Fehlerfälle zum Üben (nur Präsentation, synthetisch):{' '}
+          {[
+            ['test-fehler', 'Fehler nach Beginn'],
+            ['test-abbruch', 'Strom bricht ab'],
+            ['test-grenze', 'Grenze ohne Erklärung'],
+          ].map(([schritt, titel]) => (
+            <button key={schritt} type="button" className="beispiele__knopf" disabled={laeuft} onClick={() => frageStellen('Was ist Pflegegeld?', schritt)}>
+              {titel}
+            </button>
+          ))}
+        </p>
+      )}
 
       {zeigeDemoSchalter && (
         <label className="demo-schalter">
@@ -180,12 +232,16 @@ export default function AskPanel({ beispiele = [], demo, zeigeDemoSchalter = fal
           <p className="meldung">Antwort auf „{state.frage}“ wird erstellt … das kann bis zu einer Minute dauern.</p>
         )}
 
+        {state.status === 'strom' && (
+          <StromAnzeige zustand={state.zustand} aufgezeichnet={state.aufgezeichnet} onStopp={() => abbruchRef.current?.abort()} />
+        )}
+
         {state.status === 'error' && (
           <div className="meldung meldung--fehler">
             <p>{state.message}</p>
             {wartezeit > 0 && <p>Erneut möglich in {wartezeit} s.</p>}
             {state.wiederholbar && (
-              <button type="button" disabled={wartezeit > 0} onClick={() => frageStellen(state.frage)}>
+              <button type="button" disabled={wartezeit > 0} onClick={() => frageStellen(state.frage, state.schritt)}>
                 Erneut versuchen
               </button>
             )}{' '}
@@ -210,6 +266,7 @@ export default function AskPanel({ beispiele = [], demo, zeigeDemoSchalter = fal
             daten={state.daten}
             demo={state.demo}
             erklaerungGewuenscht={state.erklaerungGewuenscht}
+            aufgezeichnet={state.aufgezeichnet}
             onQuellenSuche={() => onQuellenSuche(state.frage)} />
         )}
       </div>

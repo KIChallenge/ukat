@@ -209,6 +209,7 @@ export function normalisiereHealth(antwort) {
     laufzeitBereit: typeof antwort?.runtime_ready === 'boolean' ? antwort.runtime_ready : null,
     wissenBereit: antwort?.knowledge_ready === true,
     version: antwort?.version ?? null,
+    demoAktiv: antwort?.demo_enabled === true,
     seiten: Number.isFinite(antwort?.indexed_pages) ? antwort.indexed_pages : null,
   }
 }

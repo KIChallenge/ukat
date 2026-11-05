@@ -6,7 +6,7 @@ import HitCard from './HitCard.jsx'
 // beispiele: Suchbegriffe als Schnellauswahl, passend zur angemeldeten Person.
 // startAnfrage: { text, nummer } von außen (z. B. „In den Quellen suchen“ aus der Fragefunktion); die Nummer
 // ändert sich bei jedem Klick, damit derselbe Text erneut gesucht werden kann.
-export default function SearchPanel({ beispiele = [], startAnfrage = null }) {
+export default function SearchPanel({ beispiele = [], startAnfrage = null, aktiv = true }) {
   const [eingabe, setEingabe] = useState('')
   const [eingabeFehler, setEingabeFehler] = useState('') // Prüfung VOR dem Senden
   const [state, setState] = useState({ status: 'idle' })
@@ -20,7 +20,10 @@ export default function SearchPanel({ beispiele = [], startAnfrage = null }) {
       .catch(() => setWissenFehlt(false))
   }
 
-  useEffect(pruefeWissen, [])
+  // Erst prüfen, wenn die Suche wirklich geöffnet wird (nicht schon beim Laden der Seite: so bleibt die Wiedergabe netzfrei)
+  useEffect(() => {
+    if (aktiv) pruefeWissen()
+  }, [aktiv])
 
   useEffect(() => {
     if (startAnfrage) {

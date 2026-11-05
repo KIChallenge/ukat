@@ -1,3 +1,5 @@
+import ModusChip from './ModusChip.jsx'
+
 // Kopfzeile: Name, Kennzeichnung als Prototyp (kein offizielles Angebot), Schriftgröße „A / A+“ und die Beispielperson.
 // Es gibt keine Anmeldung: Der Prototyp zeigt eine fiktive Person (laut Schnittstellenvertrag kein Login).
 export default function Header({ person, grosseSchrift, onSchriftUmschalten }) {
@@ -14,6 +16,7 @@ export default function Header({ person, grosseSchrift, onSchriftUmschalten }) {
         </div>
         <div className="kopf__aktionen">
           {/* aria-pressed sagt Screenreadern, welche Größe gerade gilt */}
+          <ModusChip />
           <div className="schrift" role="group" aria-label="Schriftgröße">
             <button type="button" className="knopf--leise" aria-pressed={!grosseSchrift} onClick={() => grosseSchrift && onSchriftUmschalten()}>
               A
