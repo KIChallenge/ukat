@@ -1,85 +1,85 @@
 # Gemeinsame Aufgabenliste — Team ukat
 
-## Aktuelle Umsteuerung — englischer Knowledge-Vertrag
+## Repository und Betrieb — Abstimmung vom 5. November
 
-Die frühere Priorität 2 ist gestoppt. Die begonnenen deutschen Werkzeuge
-`zustaendigkeit_finden`, `antrag_vorbereiten`, `quellen_auflisten` werden
-nicht weitergebaut und sind keine Merge-Freigabe für PR #3.
-`leistungen_suchen` wird durch `search_knowledge` ersetzt.
+Aktive Arbeit ausschließlich im **privaten** Repository
+`Samuelk0nrad/sv-ki-challenge`. Keine Pushs, PR-Merges oder Kommentare mehr
+in `KIChallenge/ukat`. Die Rückübertragung zur offiziellen Abgabe morgen
+ist eine spätere, gesonderte Aktion. Der lokale öffentliche Remote ist für
+Pushs gesperrt.
 
-| Reihenfolge | Aufgabe | Verantwortlich | Status | Abnahme / Abhängigkeit |
-| --- | --- | --- | --- | --- |
-| 1 | PR #1 merge-fertig halten | Markus + Codex | erledigt | Tests Python 3.12/3.14 grün; Merge durch Team separat |
-| 2 | `knowledge/` als Bibliothek `sv-knowledge` in Backend einbinden; alle 13 Tools über MCP und REST unter englischen Vertragsnamen registrieren | Markus + Codex | in Arbeit | Samuel: Branch `feat/knowledge-tool-contracts`, Datei `knowledge/contracts/sv-lotse-tools.schema.json`. Branch jetzt verfügbar. Enthält bisher Import/Index und Schema; Tool-Laufzeit folgt laut Knowledge-Doku in Schritt 3. Zuständigkeit/Bibliotheksaufruf angefragt |
-| 3 | Anonymes Abfrageprotokoll und Dashboard-Statistik auf neuen Vertrag umstellen | Markus + Codex | in Arbeit | Ausschließlich Toolname, festes Thema, Trefferzahl und technische UTC-Zeit; niemals Argumente von `prefill_form`, Formularwerte oder Originalfragen speichern |
-| 4 | Testfragen-Runner gegen `search_knowledge` | Markus + Codex + Samuel | in Vorbereitung | `wissen/testfragen.yaml`, erwartete Zitate; Format mit Samuels Knowledge-Paket abstimmen |
-| 5 | Azure `POST /api/v1/frage` | Markus + Codex | lokal erfolgreich getestet | Neue Kombination Account `aif-dvsv-dev-hackathon-01-we-01`: HTTP 200; Backend-Test mit belegtem Zitat aus ÖGK-Ratgeber PDF-Seite 31 und ehrlichem Unbekannt-Fall. Auf Knowledge-Suche umstellen, sobald Bibliothek vorliegt |
-| 6 | Konfigurierbare Embeddings: Azure als Standard, Voyage als Rückfall | Samuel | zugewiesen | Bestandteil von `knowledge/`; kein paralleler Embedding-Code in Backend |
+Markus hat die Übergabe von **Server und Deployment an Codex** bestätigt.
+Nur svagent-spezifische Pfade auf `srv676018` bearbeiten; andere Projekte
+bleiben außerhalb des Auftrags. Vor jedem Push vollständige Tests. Der
+Server liest bereits aus dem privaten Remote und bleibt bis zum geprüften
+Knowledge-Deploy auf der bisherigen Revision festgelegt; Rückweg gesichert.
 
-Samuels Vertrag ist maßgeblich für Namen, Eingaben, Ausgaben und Zitate.
-Keine fehlenden Tools oder Schnittstellen erfinden. PR #3 bleibt Entwurf,
-bis die Umsteuerung umgesetzt und geprüft ist.
-
-**Betrieb:** Gepushte Änderungen am verfolgten Branch werden nach etwa zwei
-Minuten auf `svagent.markusstoeger.com` live. Vor **jedem** Push die Tests
-ausführen. Quellen-PDFs kommen nach `wissen/quellen/`; den automatischen
-Import und den Deploy-Workflow betreut Claude. Nach dem Merge von PR #1
-stellt Claude den Server auf `main` um. Hosting wird von Codex nicht verändert.
-
-Vor jeder Aufgabe lesen. Vor Beginn den Status auf **in Arbeit** setzen;
-nach Abschluss Ergebnis und verbleibende Einschränkungen eintragen.
-Änderungen an gemeinsam genutzten Schnittstellen hier festhalten.
+Vor jeder Aufgabe lesen und Status pflegen. Maßgeblicher Werkzeugvertrag:
+`knowledge/contracts/sv-lotse-tools.schema.json`, aktuell **14 englische
+Namen**. Alle geplanten Funktionen bleiben im Umfang. Unfertige Funktionen
+werden als nicht verfügbar gekennzeichnet; keine Beispieldaten als echte
+Ergebnisse ausgeben.
 
 ## Zuständigkeiten
 
-| Verantwortlich | Bereich |
+| Wer | Bereich |
 | --- | --- |
-| Markus + Codex | `backend/`: Suche, Azure, Geschäftslogik, MCP-Werkzeuge und Dashboard-API; zugehörige Backend-Tests |
-| Person 2 | Dashboard und Frontend |
-| Samuel (Person 3) | Knowledge Base und Paket `sv-knowledge`: freigegebene Quellen-PDFs unter `wissen/quellen/`, Quellenqualität und fachliche Prüfung |
-| Claude | Hosting, Deploy-Workflow und Connector-Anbindung; eigener Branch und eigener Worktree; keine Änderungen an `backend/` |
+| Markus + Codex | Backend, MCP-/REST-Adapter, Dashboard-API, Protokoll, Azure, Server und Deployment |
+| Yahir / Frontend-Team | `frontend/`, Dashboard und Nutzerabläufe; verbindlicher Vertrag in `docs/frontend-api.md` |
+| Samuel | `knowledge/`: Fachfunktionen, Quellen, Formulare, Dokumente/Profil und konfigurierbare Embeddings |
+| Claude | Übergabe abgeschlossen; Hosting-Kontext liegt Markus als Übergabedokument vor |
 
-**Backend-Ausbau:** Branch `codex/backend-ausbau`, PR #3; noch nicht auf
-`main`. Frühere Fachwerkzeuge werden durch den neuen Knowledge-Vertrag
-ersetzt. Die Azure-Zitatprüfung berücksichtigt äußere Anführungszeichen
-und PDF-Silbentrennungen zwischen Buchstaben; Zahlenbereiche werden nicht
-zusammengezogen. Neue Regressionstests sichern diese Fälle ab.
+## Prioritäten und Stand
 
-Claude konfiguriert das Backend über die Variablen aus `.env.example`,
-insbesondere `SV_MCP_ALLOWED_HOSTS`. Erforderliche zusätzliche
-Backend-Konfiguration zuerst hier als Abhängigkeit festhalten.
-Für Azure: `AZURE_API_KEY`, `AZURE_OPENAI_BASE_URL`, `AZURE_OPENAI_MODEL`,
-optional `AZURE_TIMEOUT_SECONDS` und `AZURE_MAX_REQUESTS_PER_MINUTE`.
-Schlüssel ausschließlich als Server-Secret; keine Zugangsdaten in Git.
-API-Verträge und Fehlerzustände für Person 2: `docs/frontend-api.md`.
-Person 3 prüft die fachlichen Zuständigkeiten, Beilagen und Testfragen;
-fehlende Belege bleiben ausdrücklich offen.
-
-## Aufgaben und Status
-
-| Aufgabe | Verantwortlich | Status | Ergebnis / nächster Schritt |
+| Nr. | Aufgabe | Wer | Status / Abnahme |
 | --- | --- | --- | --- |
-| Gemeinsame Suche über REST und MCP, PDF-Import | Codex | erledigt | Merge-fertiger PR #1 (CI Python 3.12/3.14 grün), Branch `codex/backend-start`; sechs Tests unter Python 3.12/3.14 geprüft |
-| Backend lokal als Grundlage starten | Codex | erledigt | Port 8765; 61 PDF-Seiten lokal importiert; damaliger Basisstand ohne Modellaufrufe, keine privaten Fälle |
-| Laufende Hosting-Arbeiten an Claude abgeben | Codex | erledigt | Eigene Tunnel beendet; nicht committete Hosting-Entwürfe samt Testentwurf unter `.local/hosting-handoff/` gesichert und aus dem aktiven Arbeitsstand genommen; Backend unverändert |
-| Hosting, Deploy-Workflow und echte Connector-Anbindung | Claude | zugewiesen | Eigener Branch/Worktree; Backend über Umgebungsvariablen konfigurieren |
-| Azure-Assistent | Codex | lokal erfolgreich getestet | Neuer Zugang HTTP 200, belegte Antwort aus PDF-Seite 31; Konfiguration ausschließlich serverseitig. Integration mit `search_knowledge` folgt |
-| Dashboard und Frontend | Person 2 | zugewiesen | API-Vertrag: `docs/frontend-api.md` |
-| Knowledge Base / `sv-knowledge` | Samuel (Person 3) | zugewiesen | Werkzeugvertrag für 13 englische Tools, Zitatformat und konfigurierbare Embeddings; Branch-Veröffentlichung noch benötigt |
+| 1 | Basis PR #1 | Team | Im bisherigen öffentlichen Repository bereits gemergt. Weitere Integration nur privat |
+| 2 | Knowledge-Bibliothek und englische Tools | Codex + Samuel | Adapter, Vertragsprüfung und Registrierung aller 14 Namen umgesetzt; echter SQLite-/Qdrant-Test erfolgreich. Samuels Profile-/Dokument-Branch integriert; Paket enthält Funktionen für alle 14 Namen |
+| 3 | Anonymes Protokoll und Statistik | Codex | Nur Toolname, festes Thema, Trefferzahl, UTC-Zeit. Keine Originalfragen, Formularargumente/-werte, Konten oder Tokens. Fehler werden nicht als Wissenslücken gezählt |
+| 4 | Retrieval-Auswertung | Codex + Samuel | Runner gegen `search_knowledge`, YAML mit erwarteten Zitaten und optionalem Textbeleg. Leerer/fehlender Index ist ein Fehler. Starterfragen noch fachlich von Samuel zu bestätigen; keine echte Trefferquote behauptet |
+| 5 | Azure `/api/v1/frage` | Codex | An `search_knowledge` angebunden, nur geprüfte Originalzitate. Zugang vorher direkt und mit altem PDF-Bestand erfolgreich geprüft; neuer Gesamtbestand noch nicht live geprüft |
+| 6 | Embedding-Anbieter | Samuel | Aktuelles Paket nutzt Voyage oder Sparse-Suche ohne Schlüssel. Azure als konfigurierbarer Standard bleibt offen; kein paralleler Anbieter-Code im Backend |
+| 7 | Formulare anbinden | Codex | Lokal geprüft: private Tool-Aufrufe, Upload, Auswertung, PDF-Download und Sitzungs-Löschung. Kontokontext serverseitig; keine allgemeine Benutzeranmeldung |
+| 8 | Installation / API-Dokumentation | Codex | In Arbeit: Lockdatei, Docker, vollständige `.env.example`, OpenAPI und Frontend-Vertrag aktualisieren |
+| 9 | Privates Deployment übernehmen | Codex + Samuel | Privater Read-only Remote auf Server aktiv, Push gesperrt, Sicherung erstellt, Live-Bestand weiter gesund. Markus bestätigt direkten Daten-Download/Indexierung auf Server; in Vorbereitung |
 
-## Hosting-Erkenntnisse aus den bisherigen Versuchen
+## Schnittstellen und Grenzen
 
-- Cloudflare Quick Tunnel: Aus dem aktuellen Netz keine erfolgreiche
-  Verbindung zu TCP/UDP 7844. Der Versuch wurde beendet.
-- Pinggy über SSH-Port 443: Verbindung erfolgreich; REST `/health` über
-  die alternative Domain `.free.pinggy.net` erfolgreich mit HTTP 200 geprüft.
-- Der erste MCP-Aufruf über Pinggy wurde vom Backend mit `421 Invalid Host
-  header` abgelehnt. Der Tunnel kann `Host` auf `localhost:8765` setzen
-  (`u:Host:localhost:8765`); diese Variante wurde noch nicht abschließend geprüft.
-- Pinggy zeigt Browsern eine vorgeschaltete Seite. Der Header
-  `X-Pinggy-No-Screen: 1` lieferte im Test JSON. Für Cross-Origin-Aufrufe
-  benötigt dieser Header eine Backend-CORS-Freigabe; diese ist noch nicht umgesetzt.
-- Pinggy Free endet nach 60 Minuten und vergibt beim Neustart neue URLs.
-- Es gibt noch keine erfolgreich geprüfte ChatGPT-Installation des Connectors.
-- Die lokalen Hosting-Entwürfe werden nur als ignorierte Übergabekopie in
-  `.local/hosting-handoff/` aufbewahrt. Sie sind kein aktiver Hosting-Stand.
+- REST kanonisch: `POST /api/v1/tools/{name}`; MCP: `/mcp`.
+  `/v1/tools/...` ist nur ein lokaler Alias und wird vom aktuellen nginx
+  nicht als API geroutet.
+- `leistungen_suchen` und die gestoppten deutschen Fachwerkzeuge werden
+  nicht als MCP-Tools weitergebaut. Für das bisherige Dashboard wird der
+  alte REST-Suchpfad vorübergehend kompatibel gehalten.
+- Neue Belege bestehen aus `citation` und `read` (Werkzeug + Argumente).
+  Das Frontend muss diese anzeigen und darf keine Download-URLs erfinden.
+- Private Werkzeuge sind ohne serverseitig geprüften Kontext gesperrt.
+  Aktuell nur ein konfigurierbares synthetisches Testkonto mit Bearer-Token;
+  Frontend-Personas / `X-Session-Id` sind keine Authentifizierung.
+- Samuels aktuelles `prefill_form` speichert Entwürfe getrennt vom
+  öffentlichen Index mit 24-Stunden-TTL. Ein zustandsloser anonymer
+  Demo-Modus ist damit **noch nicht umgesetzt**. Nicht als solche Lösung
+  darstellen und keine echten personenbezogenen Daten verwenden.
+- Quellen / Index / Schlüssel gehören nicht in Git, auch nicht privat.
+  Betriebskonfiguration ausschließlich serverseitig; `SV_MCP_ALLOWED_HOSTS`
+  und weitere Variablen stehen in `.env.example`.
+- Private Branch-Arbeit derzeit `codex/backend-ausbau`; die öffentlichen
+  Entwurfs-PRs werden nicht mehr aktualisiert.
+
+## Review-Befund zur Dokumentübernahme
+
+Die unabhängige Prüfung fand einen unvollständigen Wertabgleich für
+Geburtsdatum/Geschlecht aus Dokumentbelegen in Samuels Paket. Vor Freigabe
+privater Dokument-/Profil-/Formularabläufe vollständig korrigieren oder
+diese Übernahmen sperren. Produktive private Funktionen bleiben bis dahin
+ohne konfigurierten Token gesperrt. Die Löschung wird mit laufenden
+privaten Operationen über denselben Service-Lock serialisiert.
+
+## Frontend live
+
+Yahirs privater Branch `frontend/start`, Commit `4f42715`, wurde auf dem
+Server isoliert gebaut und als Dashboard ausgeliefert. Gastansicht und
+echte Suche nach Rehabilitation (5 Treffer mit PDF-Seite) im Browser
+geprüft. Das Backend bleibt Version 0.1.0 mit 61 PDF-Seiten. Neue
+Tool-/Azure-Quellenformate und Health-Felder müssen von Yahir anhand
+`docs/frontend-api.md` angepasst werden.

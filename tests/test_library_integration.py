@@ -1,5 +1,7 @@
 """Real sv-knowledge + SQLite + embedded Qdrant; no network or model fixtures."""
 from dataclasses import replace
+import pymupdf
+from sv_knowledge.forms.registry import load_form
 import json
 
 from fastapi.testclient import TestClient
@@ -37,6 +39,21 @@ def test_real_library_search_reader_inventory_and_private_boundary(tmp_path,monk
     conn.commit();conn.close()
     index(settings,dense='off',log=lambda *_:None)
     service=KnowledgeService(settings)
+    # Real AcroForm and registry, using synthetic values only.
+    (tmp_path/'forms').mkdir()
+    template=tmp_path/'forms/pva_pflegegeld.pdf'
+    doc=pymupdf.open(); page=doc.new_page()
+    widget=pymupdf.Widget(); widget.field_name='Name'
+    widget.field_type=pymupdf.PDF_WIDGET_TYPE_TEXT
+    widget.rect=pymupdf.Rect(20,20,250,50)
+    page.add_widget(widget); doc.save(template); doc.close()
+    form=load_form({'form_id':'pva_pflegegeld','title':'Synthetic test form',
+        'file':'synthetic.pdf','authority':'pva'},
+        {'purpose':'Synthetic only','benefit_ids':['pflegegeld'],
+         'submission':{'channels':['post']},'attachments':[],
+         'sections':[{'id':'person','title':'Personal details','fields':['Name']}],
+         'fields':{'Name':{'key':'person.family_name','required':True}}},template)
+    service.form_registry['pva_pflegegeld']=form
     runtime=LibraryRuntime(service)
     monkeypatch.setenv('SV_PRIVATE_TOOL_TOKEN','private-test-token')
     try:
@@ -52,9 +69,34 @@ def test_real_library_search_reader_inventory_and_private_boundary(tmp_path,monk
             assert read.status_code==200 and read.json()['content']==text
             assert client.post('/v1/tools/list_sources',json={}).json()['sources'][0]['source_id']=='oegk_serviceratgeber_2026'
             assert client.get('/health').json()['knowledge_ready'] is True
-            not_implemented=client.post('/v1/tools/prefill_form',json={'form_id':'pva_pflegegeld'},
-                headers={'Authorization':'Bearer private-test-token'})
-            assert not_implemented.status_code==404
-            assert 'not available' in not_implemented.json()['error']['message']
+            headers={'Authorization':'Bearer private-test-token'}
+            result=client.post('/api/v1/tools/prefill_form',json={'form_id':'pva_pflegegeld',
+                'values':[{'key':'person.family_name','value':'SyntheticSurname','origin':'user_stated'}]},headers=headers)
+            assert result.status_code==200, result.text
+            draft=result.json()
+            download=client.get('/api/v1/drafts/'+draft['file']['file_ref']+'/pdf',headers=headers)
+            assert download.status_code==200
+            from sv_knowledge.forms.pdf import read_values
+            assert read_values(download.content)['Name']=='SyntheticSurname'
+            profile=client.post('/api/v1/tools/get_profile',json={},headers=headers)
+            assert profile.status_code==200
+            assert profile.json()['persons'][0]['person_id']=='self'
+            document=pymupdf.open(); page=document.new_page()
+            page.insert_text((30,30),'7. Empfehlungen\nPflegegeld soll beantragt werden.')
+            data=document.tobytes();document.close()
+            assert client.post('/api/v1/documents',files={'file':('synthetic.pdf',data,'application/pdf')}).status_code==401
+            upload=client.post('/api/v1/documents',headers=headers,
+                files={'file':('synthetic.pdf',data,'application/pdf')})
+            assert upload.status_code==200, upload.text
+            document_id=upload.json()['document_id']
+            extracted=client.post('/api/v1/tools/extract_document_facts',headers=headers,
+                json={'document_id':document_id})
+            assert extracted.status_code==200 and extracted.json()['facts']
+            assert client.post('/api/v1/documents',headers=headers,
+                files={'file':('bad.txt',b'not allowed','text/plain')}).status_code==415
+            assert client.delete('/api/v1/session',headers=headers).status_code==200
+            assert client.get('/api/v1/drafts/'+draft['file']['file_ref']+'/pdf',headers=headers).status_code==404
+            assert b'SyntheticSurname' not in (tmp_path/'queries.sqlite').read_bytes()
+            assert document_id.encode() not in (tmp_path/'queries.sqlite').read_bytes()
     finally:
-        service.client.close();service.conn.close()
+        service.client.close();service.conn.close();service.private.conn.close()

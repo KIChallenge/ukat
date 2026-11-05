@@ -2,21 +2,25 @@ from contextlib import asynccontextmanager
 import json
 from pathlib import Path
 import secrets
+from dotenv import load_dotenv
 
 import httpx
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from mcp.server.fastmcp import FastMCP
 from mcp.server.transport_security import TransportSecuritySettings
 from mcp.types import CallToolResult, TextContent, Tool, ToolAnnotations
-from pydantic import Field, SecretStr
+from pydantic import AliasChoices, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from starlette.concurrency import run_in_threadpool
+from starlette.datastructures import UploadFile
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from backend.assistant import AzureAssistant
 from backend.contracts import ContractRegistry
-from backend.models import AnswerResponse, EvidenceHit, QuestionRequest
-from backend.runtime import LibraryRuntime
+from backend.models import AnswerResponse, EvidenceHit, QuestionRequest, SearchRequest, SearchResponse
+from backend.runtime import LibraryRuntime, RuntimeUnavailable
 from backend.telemetry import Telemetry
 from backend.tool_service import ToolService, failure
 
@@ -26,7 +30,9 @@ class Settings(BaseSettings):
     cors_origins:list[str]=['http://localhost:5173','http://127.0.0.1:5173']
     mcp_allowed_hosts:list[str]=['127.0.0.1:*','localhost:*','testserver']
     query_log_db:Path=Path('.local/queries.sqlite')
-    tool_output_bytes:int=Field(8192,ge=2048,le=65536)
+    knowledge_db:Path=Path('.local/knowledge.sqlite')  # temporary legacy PDF adapter
+    tool_output_bytes:int=Field(8192,ge=2048,le=65536,
+        validation_alias=AliasChoices('SV_TOOL_OUTPUT_BUDGET','SV_TOOL_OUTPUT_BYTES'))
     tool_timeout_seconds:float=Field(30,ge=1,le=120)
     private_tool_token:SecretStr=SecretStr('')
     private_account_id:str='synthetic-demo'
@@ -75,6 +81,8 @@ class ContractMCP(FastMCP):
 
 def create_app(executor=None,*,azure_transport:httpx.AsyncBaseTransport|None=None,
                telemetry_path:Path|None=None):
+    # One root .env for both adapters and the Knowledge library; exported env wins.
+    load_dotenv(Path('.env'),override=False)
     settings=Settings()
     registry=ContractRegistry()
     executor=executor if executor is not None else LibraryRuntime()
@@ -105,7 +113,7 @@ def create_app(executor=None,*,azure_transport:httpx.AsyncBaseTransport|None=Non
         description='Contract-driven MCP and REST adapters for sv-knowledge; anonymous metadata and source-grounded Azure answers.')
     app.state.tool_service=service
     app.add_middleware(CORSMiddleware,allow_origins=settings.cors_origins,
-        allow_methods=['GET','POST','OPTIONS'],allow_headers=['Content-Type','Authorization'],expose_headers=['Retry-After'])
+        allow_methods=['GET','POST','DELETE','OPTIONS'],allow_headers=['Content-Type','Authorization'],expose_headers=['Retry-After'])
 
     @app.get('/health')
     def health():
@@ -125,7 +133,8 @@ def create_app(executor=None,*,azure_transport:httpx.AsyncBaseTransport|None=Non
                     result=failure('invalid_arguments')
                 else:
                     result=await service.execute(name,arguments,account_id=account_from_request(request,settings))
-            return JSONResponse(result.payload,status_code=result.status)
+            return JSONResponse(result.payload,status_code=result.status,
+                headers={'Cache-Control':'no-store'} if registry.tools[name]['privacy']=='private' else None)
         return endpoint
 
     @app.get('/v1/tools',include_in_schema=False)
@@ -146,6 +155,80 @@ def create_app(executor=None,*,azure_transport:httpx.AsyncBaseTransport|None=Non
     @app.get('/api/v1/statistik')
     def statistics():
         return telemetry.statistics()
+
+    @app.post('/api/v1/leistungen/suche',response_model=SearchResponse,deprecated=True)
+    def legacy_pdf_search(request:SearchRequest):
+        # Preserve the old frontend until its migration. Laws/EKO have no legacy
+        # PDF hash/page shape; never invent those fields from a new citation.
+        from backend.knowledge import KnowledgeStore
+        if settings.knowledge_db.is_file():
+            result=KnowledgeStore(settings.knowledge_db).search(request)
+        else:
+            result=SearchResponse(query=request.query,hits=[])
+        result.notice='Vorübergehende PDF-Suche im bisherigen Bestand. Der vollständige Knowledge-Vertrag liegt unter /api/v1/tools/search_knowledge. Keine Anspruchsprüfung.'
+        return result
+
+    async def private_operation(request,operation,*args):
+        account_id=account_from_request(request,settings)
+        if account_id is None:
+            return JSONResponse({'error':{'code':'not_found','message':'Authentication is required.','retryable':False}},
+                                status_code=401,headers={'Cache-Control':'no-store'})
+        try:
+            if not isinstance(executor,LibraryRuntime):
+                raise RuntimeUnavailable()
+            payload=await run_in_threadpool(getattr(executor,operation),account_id,*args)
+            if 'error' not in payload:
+                return JSONResponse(payload,headers={'Cache-Control':'no-store'})
+            result=failure(payload['error']['code'])
+        except RuntimeUnavailable:
+            result=failure('search_unavailable')
+        except Exception:
+            result=failure('internal_error')
+        return JSONResponse(result.payload,status_code=result.status,headers={'Cache-Control':'no-store'})
+
+    @app.post('/api/v1/documents')
+    async def upload_document(request:Request):
+        # Authenticate before parsing multipart data; never trust X-Session-Id.
+        if account_from_request(request,settings) is None:
+            return await private_operation(request,'upload_document')
+        try:
+            async with request.form(max_files=1,max_fields=1) as form:
+                file=form.get('file')
+                person_id=form.get('person_id')
+                if set(form)-{'file','person_id'} or not isinstance(file,UploadFile) or (
+                    person_id is not None and (not isinstance(person_id,str) or len(person_id)>100)):
+                    raise ValueError()
+                data=await file.read(15*1024*1024+1)
+                if len(data)>15*1024*1024:
+                    return JSONResponse(failure('invalid_arguments').payload,status_code=413,headers={'Cache-Control':'no-store'})
+                return await private_operation(request,'upload_document',file.filename or 'document',
+                    file.content_type or '',data,person_id)
+        except (ValueError,UnicodeError,StarletteHTTPException):
+            return JSONResponse(failure('invalid_arguments').payload,status_code=400,headers={'Cache-Control':'no-store'})
+
+    @app.delete('/api/v1/session')
+    async def delete_session(request:Request):
+        return await private_operation(request,'delete_session')
+
+    @app.get('/api/v1/drafts/{ref}/pdf')
+    def draft_pdf(ref:str,request:Request):
+        account_id=account_from_request(request,settings)
+        if account_id is None:
+            return JSONResponse({'error':{'code':'not_found','message':'Authentication is required.','retryable':False}},
+                                status_code=401,headers={'Cache-Control':'no-store'})
+        try:
+            found=executor.draft_pdf(account_id,ref) if isinstance(executor,LibraryRuntime) else None
+        except RuntimeUnavailable:
+            result=failure('search_unavailable')
+        except Exception:
+            result=failure('internal_error')
+        else:
+            if found is not None:
+                # Stable filename avoids personal data and untrusted header characters.
+                return Response(found[1],media_type='application/pdf',
+                    headers={'Content-Disposition':'attachment; filename="form-draft.pdf"','Cache-Control':'no-store'})
+            result=failure('not_found')
+        return JSONResponse(result.payload,status_code=result.status,headers={'Cache-Control':'no-store'})
 
     @app.post('/api/v1/frage',response_model=AnswerResponse)
     async def question(request:QuestionRequest):

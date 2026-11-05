@@ -49,7 +49,7 @@ def test_rest_mcp_results_and_contract_failures_match(tmp_path):
             assert error.json()['error']['code']=='invalid_arguments'
             assert 'secret-private-value' not in error.text
             assert call(c,'search_knowledge',args)['isError'] is True
-        assert c.post('/api/v1/leistungen/suche',json={'query':'Reha'}).status_code==404
+        assert c.post('/api/v1/leistungen/suche',json={'query':'Reha'}).status_code==200
 
 
 def test_private_tool_requires_server_side_auth_context(tmp_path,monkeypatch):

@@ -46,19 +46,49 @@ class LibraryRuntime:
             self.initialize()
         if self.service is None:
             raise RuntimeUnavailable()
-        # Current KnowledgeService.call is PUBLIC only and has no account context.
-        # Never route personal data through it, even if a private handler appears later.
         definition=self.service.contract.tools.get(name,{})
-        if definition.get('privacy')=='private' or name not in self.available_tools:
+        if name not in self.available_tools:
             raise ToolUnavailable()
+        if definition.get('privacy')=='private':
+            if not account_id or name not in self.service.private_handlers:
+                raise ToolUnavailable()
+            return self.service.call(name,arguments,session=account_id)
         return self.service.call(name,arguments)
+
+    def draft_pdf(self,account_id,ref):
+        if self.service is None:
+            self.initialize()
+        if self.service is None:
+            raise RuntimeUnavailable()
+        return self.service.private.get_pdf(account_id,ref)
+
+    def upload_document(self,account_id,filename,mime,data,person_id=None):
+        if self.service is None:
+            self.initialize()
+        if self.service is None:
+            raise RuntimeUnavailable()
+        return self.service.upload_document(account_id,filename,mime,data,person_id)
+
+    def delete_session(self,account_id):
+        if self.service is None:
+            self.initialize()
+        if self.service is None:
+            raise RuntimeUnavailable()
+        # Serialize with in-flight profile/prefill/upload operations, so a
+        # completed deletion cannot be undone by their late database write.
+        with self.service.lock:
+            return {'deleted':self.service.private.delete_session(account_id)}
 
     def close(self):
         if self.owned and self.service is not None:
             self.service.client.close()
             self.service.conn.close()
+            self.service.private.conn.close()
             cache=getattr(self.service.embedder,'cache',None)
             if cache is not None:
                 cache.conn.close()
+            llm=getattr(self.service,'llm',None)
+            if llm is not None:
+                llm.client.close()
             self.service=None
             self.ready=False

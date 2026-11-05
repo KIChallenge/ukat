@@ -1,159 +1,150 @@
 # SV-Lotse — Team ukat
 
-KI-Challenge 2026, Use Case 1. Gemeinsames Backend für einen persönlichen
-SV-Lotsen im Dashboard und als MCP-Connector.
+KI-Challenge 2026, Use Case 1. Das Backend verbindet Samuels Knowledge Base
+mit einem Dashboard und MCP-Clients. Die Fachfunktionen orientieren über
+Leistungen, Quellen und Anträge; sie stellen keine Diagnosen und treffen
+keine verbindlichen Anspruchsentscheidungen.
 
-**Umsteuerung in Arbeit:** Samuels Paket `sv-knowledge` soll die 13 Tools
-unter englischen Vertragsnamen über MCP und REST bereitstellen.
-Die bisherigen deutschen Fachwerkzeuge werden nicht weitergebaut.
-Der Branch `feat/knowledge-tool-contracts` wird für die Integration benötigt;
-aktuellen Status in [docs/aufgaben.md](docs/aufgaben.md) beachten.
+Aktive Entwicklung ausschließlich im **privaten** Repository
+`Samuelk0nrad/sv-ki-challenge`. Keine weiteren Pushs ins öffentliche
+`KIChallenge/ukat`; die spätere Abgabe wird separat vorbereitet. Quellen,
+Indizes und Zugangsdaten gehören auch nicht ins private Repository.
 
-**Bisheriger Entwurfsstand:** gemeinsame Suche und drei weitere MCP-Werkzeuge mit
-Quellen, Antrags-Checkliste, anonyme Themenstatistik und ein Azure-Endpunkt
-für belegte Originalzitate. Das Dashboard entwickelt Person 2; die fachliche
-Knowledge Base betreut Person 3. Hosting und Connector-Anbindung liegen bei Claude.
+## Start
 
-## Backend lokal starten
-
-Python 3.12 oder neuer, SQLite mit FTS5. Im Repository-Verzeichnis:
+Python 3.12+, SQLite/FTS5. Beide lokalen Pakete explizit installieren:
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.lock
-python -m pip install -e '.[dev]'
+python -m pip install --no-deps -e ./knowledge -e .
 cp .env.example .env
+mkdir -p .local/index
+```
+
+Pfade/Schlüssel in `.env` konfigurieren. `.env` wird für Backend und
+Knowledge-Paket gelesen; exportierte Variablen haben Vorrang. Vollständige
+UC1-Quelldaten außerhalb von Git nach `SV_DATA_DIR` legen. Samuels Paket
+verlangt die vorgegebenen Ordner, insbesondere `Rechtstexte`,
+`Medikamenten Erstattungskodex`, `Leistungskataloge`, `Anträge und Formulare`.
+Siehe [Knowledge-Dokumentation](knowledge/README.md).
+
+```bash
+set -a
+source .env
+set +a
+sv-knowledge build
+sv-knowledge index --dense off
 python -m uvicorn backend.main:app --host 127.0.0.1 --port 8765
 ```
 
-- API-Dokumentation: http://127.0.0.1:8765/docs
-- Gesundheit/Wissensbestand: http://127.0.0.1:8765/health
-- MCP Streamable HTTP: http://127.0.0.1:8765/mcp
-- REST: `POST /api/v1/leistungen/suche`, `/api/v1/zustaendigkeit`, `/api/v1/antrag`
-- Bestand: `GET /api/v1/quellen`; Dashboard-Statistik: `GET /api/v1/statistik`
-- Azure: `POST /api/v1/frage` (serverseitige Konfiguration erforderlich)
+`--dense off` nutzt Sparse-Suche ohne Embedding-Key; `--dense auto` nutzt bei
+konfiguriertem Voyage-Key zusätzliche Vektoren. Azure als konfigurierbarer
+Embedding-Anbieter bleibt Samuels Aufgabe; aktuell ist das noch kein
+implementierter Standard. Der Index muss zum SQLite-Build passen.
+Embedded Qdrant erlaubt genau **einen Prozess** pro Verzeichnis. Den Index
+nie parallel zum laufenden Backend am selben Pfad aufbauen.
 
-Ein frischer Checkout hat bewusst eine leere Wissensbasis. Ohne Import
-werden keine Treffer oder Leistungen vorgetäuscht. Für die Suche ist kein
-API-Schlüssel nötig. Nur `/api/v1/frage` ruft bei Treffern und gültiger
-Konfiguration Azure auf; die übrigen Funktionen laufen ohne Sprachmodell.
+Ein frischer Checkout hat keine echte Wissensbasis. `/health` zeigt fehlende
+Laufzeit/Indexbereitschaft; das Backend liefert keine erfundenen Treffer.
+Die alten zwei PDF-Importe allein ersetzen nicht Samuels vollständigen Build.
 
-## Bereitgestellte Unterlagen importieren
+## Schnittstellen
 
-Person 3 legt freigegebene Quellen-PDFs nach `wissen/quellen/`; den
-automatischen Import im Betrieb betreut Claude. Für einen lokalen Test
-können die PDFs auch unter `.local/sources/` liegen. Keine Zugänge oder Passwörter in das Repository übernehmen.
+- MCP Streamable HTTP: `/mcp`, alle 14 englischen Vertragsnamen.
+- Werkzeug-Inventar: `GET /api/v1/tools`, mit `privacy` und `available`.
+- REST: `POST /api/v1/tools/{name}`; derselbe Vertrag und Dispatcher wie MCP.
+- Quellenbelegte Azure-Antwort: `POST /api/v1/frage`.
+- Anonyme Themenstatistik: `GET /api/v1/statistik`.
+- Private API: Upload `/api/v1/documents`, PDF `/api/v1/drafts/{ref}/pdf`,
+  Löschung `DELETE /api/v1/session`.
+- Interaktive API-Dokumentation: `/docs`.
+
+[Frontend-Vertrag](docs/frontend-api.md) und
+[Werkzeugschema](knowledge/contracts/sv-lotse-tools.schema.json) beschreiben
+Eingaben, Antworten, Belege, Fehler und Nutzerzustände. Belege verwenden
+`citation` und `read`; keine Download-Links aus Dateinamen erfinden.
+Noch nicht implementierte Bibliotheksfunktionen sind sichtbar nicht verfügbar.
+
+Der alte REST-Suchpfad `/api/v1/leistungen/suche` bleibt vorübergehend für
+das bisherige Dashboard erhalten. Er durchsucht nur die alte PDF-Datenbank
+`SV_KNOWLEDGE_DB`; neue Gesetze/EKO liegen im anderen Schema `SV_DB_PATH`.
+Es gibt keine alten deutschen MCP-Tools mehr.
+
+## Datenschutz und KI-Grenzen
+
+Nur synthetische oder bereitgestellte anonymisierte Challenge-Beispiele
+verwenden. Die private API bleibt ohne `SV_PRIVATE_TOOL_TOKEN` gesperrt.
+Ein serverseitiger Bearer-Token ordnet aktuell genau ein synthetisches Konto
+zu; das ist keine allgemeine Benutzeranmeldung. Browser-Personas und
+`X-Session-Id` sind keine Authentifizierung. Token nicht in öffentliche
+Frontend-Builds übernehmen.
+
+Private Dokumente, Profile und Formularentwürfe liegen getrennt vom
+öffentlichen Index in `SV_PRIVATE_DB`, mit 24-Stunden-TTL bei Zugriff und
+expliziter Sitzungs-Löschung. Diese Implementierung ist **nicht zustandslos**.
+Private Antworten/Downloads verwenden `Cache-Control: no-store`.
+
+Das Abfrageprotokoll speichert ausschließlich Toolname, festes Thema,
+Trefferzahl und technische UTC-Zeit. Keine Originalfragen, Formularargumente,
+Formularwerte, Konten oder Tokens. Nur erfolgreiche Nulltreffer von
+`search_knowledge` erscheinen als mögliche Wissenslücken.
+
+Azure-Schlüssel bleiben serverseitig. `/api/v1/frage` verwendet höchstens
+fünf Fundstellen und veröffentlicht nur technisch geprüfte Originalzitate.
+Ohne ausreichende Belege lautet die Antwort „Das weiß ich nicht.“.
+Fragen werden bei vorhandenen Treffern an Azure übertragen; die Statistik
+anonymisiert diese Übertragung nicht. Budget: zehn Aufrufe/Minute pro
+Prozess, zwei gleichzeitig. Die Belegprüfung garantiert keine fachliche
+Relevanz oder Aktualität.
+
+Mit Azure-Konfiguration nutzt auch Samuels Dokumentauswertung den Dienst,
+bei Bildern/Scans zur Transkription. Ohne Azure bleiben Text-PDFs regelbasiert.
+Dokumente gehen nicht an den Embedding-Anbieter. Öffentliche Wissensabfragen
+können mit Voyage-Konfiguration an Voyage übertragen werden.
+
+## Prüfung und Auswertung
+
+Vor jedem Push:
 
 ```bash
-python -m backend.ingest '.local/sources/Antrag Kur und Reha.pdf' \
-  --title 'Antrag auf Rehabilitation, Kur- bzw. Erholungsaufenthalt'
-python -m backend.ingest '.local/sources/Serviceratgeber-2026_Broschuere_A5_OEAM_99-19_klein_korr.pdf' \
-  --title 'ÖGK Serviceratgeber 2026'
+python -m pytest -q tests knowledge/tests
+python -m pip check
 ```
 
-Ein dokumentierter Quellenstand kann mit `--data-date 2026-01-01` mitgegeben
-werden. Ohne diese Angabe bleibt `datenstand` unbekannt; das Importdatum
-wird separat erfasst und ist kein Gültigkeitsdatum.
-
-Der Import nennt Dokumenthash, importierte Seiten und Seiten ohne lesbaren
-Text. Für reine Scans ist zunächst OCR nötig. Derselbe Dateiname ersetzt
-bei erneutem Import den bestehenden Dokumentbestand atomar. PDFs mit
-gleichem Namen müssen vor dem Import eindeutig benannt werden.
-
-Die SQLite-Datei liegt standardmäßig in `.local/knowledge.sqlite`.
-Bei abweichendem `SV_KNOWLEDGE_DB` denselben Pfad beim Import mit `--db`
-übergeben. `.local/` wird weder committet noch ins Docker-Image kopiert.
-
-## Suche prüfen
+Die Backend-Integration prüft die echte Knowledge-Bibliothek mit SQLite,
+Embedded Qdrant, einem synthetischen Formular und Dokument; externe
+Modellaufrufe werden nicht für diese Tests benötigt. Ein Knowledge-Test
+benötigt den vollständigen bereitgestellten Formularbestand und wird ohne
+Challenge-Daten übersprungen.
 
 ```bash
-curl http://127.0.0.1:8765/health
-curl -X POST http://127.0.0.1:8765/api/v1/leistungen/suche \
-  -H 'Content-Type: application/json' \
-  -d '{"query":"Rehabilitation","limit":3}'
-python -m pytest -q
+python -m backend.evaluate --fragen wissen/testfragen.yaml --top-k 5 --min-quote 1.0
 ```
 
-REST und MCP verwenden dieselbe FTS5-Präfixsuche, keine semantische
-Anspruchsprüfung. Ergebnisse enthalten Originalauszüge, Dateiname,
-PDF-Seite (ab 1) und SHA-256 der Quelle. Zuständigkeiten werden nur als
-explizit belegte Kontakte ausgegeben, keine individuelle Zuordnung geraten.
-Antragsformulare benötigen einen fachlichen Treffer im Dokumenttitel;
-fehlende Formulare, Unterlagen oder Stellen bleiben offen. Diese einfachen
-Regeln sind konservativ und ersetzen die fachliche Prüfung durch Person 3.
-Keine Quelle garantiert allein einen Leistungsanspruch.
+YAML: `id`, `frage`, `expected_citations` mit `citation` und optionalem `quote`.
+Treffer müssen alle erwarteten Zitate samt optionalen Textbelegen enthalten.
+Fehlender/leerer Index ist ein Fehler. Die Starterfragen müssen noch fachlich
+bestätigt werden; sie sind kein unabhängiger Qualitätsbenchmark.
 
-## Retrieval auswerten
+## Betrieb
 
-```bash
-python -m backend.evaluate --fragen wissen/testfragen.yaml \
-  --db .local/knowledge.sqlite --top-k 5 --min-quote 1.0
-```
+Markus + Codex betreuen Backend und Deployment, Samuel `knowledge/`, Yahir
+`frontend/`. Vor Aufgaben [docs/aufgaben.md](docs/aufgaben.md) lesen.
+[Serverbetrieb und Rückweg](docs/betrieb.md) beschreiben den aktuellen Stand.
+Die private Remote-Umstellung ist separat von der neuen Backend-Auslieferung:
+Auf dem Server läuft bis zum erfolgreichen Index-/API-Test der bisherige Stand.
 
-Der Bericht zählt nur Treffer mit richtiger Datei **und** PDF-Seite.
-Exitcode 1 bedeutet: Zielquote verfehlt; ein fehlender/leerer Index ist ein
-Fehler. Die sechs Starterfragen sind ein kleiner Regressionstest, kein
-unabhängiger Qualitätsbenchmark. Person 3 ergänzt und prüft weitere Fragen.
-
-## Azure und Protokoll
-
-Nur serverseitig in `.env` bzw. im Secret Store setzen:
-`AZURE_API_KEY`, `AZURE_OPENAI_BASE_URL` (HTTPS, Azure-Endpunkt mit
-`/openai/v1`) und `AZURE_OPENAI_MODEL` (bereitgestellter Deployment-Name).
-Die übrigen Optionen und Standardwerte stehen in `.env.example`.
-
-`POST /api/v1/frage` ruft maximal fünf Fundstellen ab. Das Modell muss
-Quellen-ID und wörtlichen Beleg liefern; das Backend prüft den Beleg gegen
-den Originalauszug. Die ausgegebene Antwort besteht bewusst aus diesen
-geprüften Zitaten, ohne freie Modell-Paraphrasen. Ohne Treffer oder bei
-nicht belegbarer Ausgabe lautet sie „Das weiß ich nicht.“. Dokumenttexte
-und Frage gelten als untrusted Daten, nicht als Systemanweisungen.
-
-Standardmäßig gelten zehn KI-Aufrufe pro Minute je Backend-Prozess und
-höchstens zwei gleichzeitig. Dieses gemeinsame Demo-Budget ist kein
-Nutzerkontingent und keine Authentifizierung. Zugangsdaten gelangen nicht
-in Antworten oder Anwendungsfehlermeldungen. Nur synthetische Situationen
-eingeben: Die Frage wird an Azure übertragen; eine vorgeschaltete
-Anonymisierung personenbezogener Eingaben ist nicht Bestandteil dieses Endpunkts.
-
-Das lokale Abfrageprotokoll speichert ausschließlich feste Themenlabels,
-daraus gebildete kurze Zusammenfassungen, Trefferzahlen und UTC-Zeit.
-Originalfragen werden nicht gespeichert. `/api/v1/statistik` fasst
-Nulltreffer als mögliche Wissenslücken zusammen. Kein Treffer ist ein
-Retrieval-Signal; es beweist nicht, dass die Antwort in allen Quellen fehlt.
-
-## Teamarbeit
-
-- Backend: `backend/`, Python-Abhängigkeiten, Tests und Backend-Workflow.
-- Frontend: eigener Bereich `frontend/`; konsumiert den dokumentierten API-Vertrag.
-- Quellen/Qualität: passende offizielle Unterlagen und synthetische Beispielszenarien.
-- Ein Branch pro Aufgabe, Änderungen per Pull Request in `main` integrieren.
-
-Der [Frontend-Vertrag](docs/frontend-api.md) beschreibt Datenformat,
-Ladezustände, leere Ergebnisse und Fehler. [Design](docs/backend-design.md)
-und [Plan](docs/backend-plan.md) beschreiben die Basis; die
-[aktuellen Prioritäten](docs/backend-prioritaeten-plan.md) den Ausbau.
-Vor jeder Aufgabe [docs/aufgaben.md](docs/aufgaben.md) lesen und Status pflegen.
-
-## Docker und späterer Betrieb
+Optional Docker (lokal noch kein laufender Docker-Daemon zur Build-Prüfung):
 
 ```bash
 docker build -t sv-lotse-backend .
-docker run --rm -p 127.0.0.1:8765:8000 \
-  --env-file .env --mount type=bind,source="$PWD/.local",target=/app/.local \
-  sv-lotse-backend
+docker run --rm -p 127.0.0.1:8765:8000 --env-file .env \
+  --mount type=bind,source="$PWD/.local",target=/app/.local sv-lotse-backend
 ```
 
-Vor dem Start `.local/` erstellen und für den Containerbenutzer schreibbar
-machen. Für ein öffentliches MCP-Demo-Hosting sind HTTPS und die konkrete
-Domain in `SV_MCP_ALLOWED_HOSTS` nötig, z.B.
-`["lotse.example.org","lotse.example.org:443"]`; CORS erlaubt nur das
-tatsächliche Dashboard. Kein allgemeiner Platzhalter für beliebige Hosts.
-
-Dieser Meilenstein hat **keine Authentifizierung und keine privaten Fälle**.
-Ein öffentlicher Betrieb braucht eine abgestimmte Hostingkonfiguration,
-Zugriffslimits und bei persönlichen Daten Anmeldung/Autorisierung. Echte
-personenbezogene Gesundheitsdaten sind für die Challenge ausgeschlossen.
-Der Azure-Schlüssel wird ausschließlich serverseitig konfiguriert, nie im
-Frontend, Quellcode, Tool-Ergebnis oder Log.
+Das eingebundene `.local`-Verzeichnis muss für den Containerbenutzer
+schreibbar sein. Keine privaten `.env`-/Datenverzeichnisse werden ins Image
+kopiert. Für öffentliche MCP-Verbindungen HTTPS und die konkrete Domain in
+`SV_MCP_ALLOWED_HOSTS` konfigurieren; CORS nur für tatsächliche Frontends.

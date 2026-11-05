@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "SV-Lotse Backend",
-    "description": "Belegte SV-Dokumentensuche, Vorbereitung, anonyme Statistik und Azure-Originalbelege für Dashboard und MCP.",
-    "version": "0.1.0"
+    "description": "Contract-driven MCP and REST adapters for sv-knowledge; anonymous metadata and source-grounded Azure answers.",
+    "version": "0.2.0"
   },
   "paths": {
     "/health": {
@@ -15,11 +15,4190 @@
             "description": "Successful Response",
             "content": {
               "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tools": {
+      "get": {
+        "summary": "Tool Inventory",
+        "operationId": "tool_inventory_api_v1_tools_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tools/search_knowledge": {
+      "post": {
+        "summary": "Search Knowledge",
+        "operationId": "search_knowledge_api_v1_tools_search_knowledge_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "query": {
+                    "type": "string",
+                    "maxLength": 512,
+                    "minLength": 1,
+                    "pattern": "^[^\\u0000]*$",
+                    "description": "Trim outer whitespace before validation; valid Unicode, at most 512 UTF-8 bytes after trimming.",
+                    "x-max-utf8-bytes": 512,
+                    "x-trim-outer-whitespace": true
+                  },
+                  "source_types": {
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "benefit",
+                        "law",
+                        "guide",
+                        "fee_schedule",
+                        "eko",
+                        "form"
+                      ],
+                      "description": "benefit = curated benefit catalogue; law = SozDok legal texts; guide = ÖGK service guide; fee_schedule = Honorarordnungen; eko = Erstattungskodex rules; form = form descriptions."
+                    },
+                    "type": "array",
+                    "minItems": 1,
+                    "uniqueItems": true,
+                    "description": "Omit to search every public source."
+                  },
+                  "scope": {
+                    "type": "string",
+                    "enum": [
+                      "core",
+                      "extended",
+                      "all"
+                    ],
+                    "description": "Which law tiers are searched. core = core tier only; extended = core + context; all = every tier. Non-law sources are always searched unless excluded via source_types.",
+                    "default": "core"
+                  },
+                  "insurer": {
+                    "type": "string",
+                    "enum": [
+                      "oegk",
+                      "svs",
+                      "bvaeb"
+                    ],
+                    "description": "The person's health insurer. Matches content specific to that insurer plus content applying to all insurers."
+                  },
+                  "region": {
+                    "type": "string",
+                    "enum": [
+                      "wien",
+                      "niederoesterreich",
+                      "oberoesterreich",
+                      "salzburg",
+                      "tirol",
+                      "vorarlberg",
+                      "kaernten",
+                      "steiermark",
+                      "burgenland"
+                    ],
+                    "description": "Bundesland. Matches content for that Bundesland plus nationwide content."
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "maximum": 10.0,
+                    "minimum": 1.0,
+                    "default": 6
+                  }
+                },
+                "additionalProperties": false,
+                "type": "object",
+                "required": [
+                  "query"
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
                 "schema": {
-                  "additionalProperties": true,
+                  "properties": {
+                    "version": {
+                      "const": 1
+                    },
+                    "results": {
+                      "items": {
+                        "properties": {
+                          "source_type": {
+                            "type": "string",
+                            "enum": [
+                              "benefit",
+                              "law",
+                              "guide",
+                              "fee_schedule",
+                              "eko",
+                              "form"
+                            ],
+                            "description": "benefit = curated benefit catalogue; law = SozDok legal texts; guide = ÖGK service guide; fee_schedule = Honorarordnungen; eko = Erstattungskodex rules; form = form descriptions."
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "citation": {
+                            "type": "string",
+                            "description": "Human-readable source reference, e.g. '§ 4 BPGG' or 'ÖGK Serviceratgeber 2026, S. 48–49'."
+                          },
+                          "tier": {
+                            "type": "string",
+                            "enum": [
+                              "core",
+                              "context",
+                              "specialist"
+                            ]
+                          },
+                          "in_force_from": {
+                            "type": "string",
+                            "format": "date"
+                          },
+                          "region": {
+                            "type": "string",
+                            "enum": [
+                              "at",
+                              "wien",
+                              "niederoesterreich",
+                              "oberoesterreich",
+                              "salzburg",
+                              "tirol",
+                              "vorarlberg",
+                              "kaernten",
+                              "steiermark",
+                              "burgenland"
+                            ],
+                            "description": "at = nationwide."
+                          },
+                          "insurers": {
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "oegk",
+                                "svs",
+                                "bvaeb"
+                              ],
+                              "description": "The person's health insurer. Matches content specific to that insurer plus content applying to all insurers."
+                            },
+                            "type": "array",
+                            "uniqueItems": true,
+                            "description": "Empty = applies to all insurers."
+                          },
+                          "content": {
+                            "type": "string"
+                          },
+                          "offset": {
+                            "type": "integer",
+                            "minimum": 0.0
+                          },
+                          "next_offset": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ],
+                            "minimum": 1.0
+                          },
+                          "total_chars": {
+                            "type": "integer",
+                            "minimum": 0.0
+                          },
+                          "content_complete": {
+                            "type": "boolean"
+                          },
+                          "match": {
+                            "type": "string",
+                            "enum": [
+                              "keyword",
+                              "semantic",
+                              "hybrid"
+                            ],
+                            "description": "Retrieval channel; not a confidence."
+                          },
+                          "read": {
+                            "properties": {
+                              "tool": {
+                                "type": "string",
+                                "enum": [
+                                  "read_law_section",
+                                  "read_source_page",
+                                  "get_benefit",
+                                  "lookup_medication",
+                                  "get_form"
+                                ]
+                              },
+                              "args": {
+                                "type": "object"
+                              }
+                            },
+                            "additionalProperties": false,
+                            "type": "object",
+                            "required": [
+                              "tool",
+                              "args"
+                            ],
+                            "description": "Server-produced reference to the reader that returns more of this source. Source text can never set a tool name."
+                          }
+                        },
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "source_type",
+                          "title",
+                          "citation",
+                          "region",
+                          "insurers",
+                          "content",
+                          "offset",
+                          "next_offset",
+                          "total_chars",
+                          "content_complete",
+                          "match",
+                          "read"
+                        ]
+                      },
+                      "type": "array"
+                    },
+                    "limits": {
+                      "properties": {
+                        "results": {
+                          "type": "integer",
+                          "maximum": 10.0,
+                          "minimum": 1.0
+                        }
+                      },
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "results"
+                      ]
+                    },
+                    "applied_filters": {
+                      "properties": {
+                        "source_types": {
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "benefit",
+                              "law",
+                              "guide",
+                              "fee_schedule",
+                              "eko",
+                              "form"
+                            ],
+                            "description": "benefit = curated benefit catalogue; law = SozDok legal texts; guide = ÖGK service guide; fee_schedule = Honorarordnungen; eko = Erstattungskodex rules; form = form descriptions."
+                          },
+                          "type": "array"
+                        },
+                        "scope": {
+                          "type": "string",
+                          "enum": [
+                            "core",
+                            "extended",
+                            "all"
+                          ],
+                          "description": "Which law tiers are searched. core = core tier only; extended = core + context; all = every tier. Non-law sources are always searched unless excluded via source_types.",
+                          "default": "core"
+                        },
+                        "insurer": {
+                          "type": "string",
+                          "enum": [
+                            "oegk",
+                            "svs",
+                            "bvaeb"
+                          ],
+                          "description": "The person's health insurer. Matches content specific to that insurer plus content applying to all insurers."
+                        },
+                        "region": {
+                          "type": "string",
+                          "enum": [
+                            "wien",
+                            "niederoesterreich",
+                            "oberoesterreich",
+                            "salzburg",
+                            "tirol",
+                            "vorarlberg",
+                            "kaernten",
+                            "steiermark",
+                            "burgenland"
+                          ],
+                          "description": "Bundesland. Matches content for that Bundesland plus nationwide content."
+                        }
+                      },
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "source_types",
+                        "scope"
+                      ]
+                    },
+                    "source_status": {
+                      "properties": {
+                        "benefit": {
+                          "properties": {
+                            "state": {
+                              "type": "string",
+                              "enum": [
+                                "searched",
+                                "skipped",
+                                "not_indexed",
+                                "unavailable"
+                              ]
+                            },
+                            "mode": {
+                              "type": "string",
+                              "enum": [
+                                "hybrid",
+                                "keyword",
+                                "semantic",
+                                "none"
+                              ]
+                            },
+                            "degraded": {
+                              "type": "boolean"
+                            }
+                          },
+                          "additionalProperties": false,
+                          "type": "object",
+                          "required": [
+                            "state",
+                            "mode",
+                            "degraded"
+                          ]
+                        },
+                        "law": {
+                          "properties": {
+                            "state": {
+                              "type": "string",
+                              "enum": [
+                                "searched",
+                                "skipped",
+                                "not_indexed",
+                                "unavailable"
+                              ]
+                            },
+                            "mode": {
+                              "type": "string",
+                              "enum": [
+                                "hybrid",
+                                "keyword",
+                                "semantic",
+                                "none"
+                              ]
+                            },
+                            "degraded": {
+                              "type": "boolean"
+                            }
+                          },
+                          "additionalProperties": false,
+                          "type": "object",
+                          "required": [
+                            "state",
+                            "mode",
+                            "degraded"
+                          ]
+                        },
+                        "guide": {
+                          "properties": {
+                            "state": {
+                              "type": "string",
+                              "enum": [
+                                "searched",
+                                "skipped",
+                                "not_indexed",
+                                "unavailable"
+                              ]
+                            },
+                            "mode": {
+                              "type": "string",
+                              "enum": [
+                                "hybrid",
+                                "keyword",
+                                "semantic",
+                                "none"
+                              ]
+                            },
+                            "degraded": {
+                              "type": "boolean"
+                            }
+                          },
+                          "additionalProperties": false,
+                          "type": "object",
+                          "required": [
+                            "state",
+                            "mode",
+                            "degraded"
+                          ]
+                        },
+                        "fee_schedule": {
+                          "properties": {
+                            "state": {
+                              "type": "string",
+                              "enum": [
+                                "searched",
+                                "skipped",
+                                "not_indexed",
+                                "unavailable"
+                              ]
+                            },
+                            "mode": {
+                              "type": "string",
+                              "enum": [
+                                "hybrid",
+                                "keyword",
+                                "semantic",
+                                "none"
+                              ]
+                            },
+                            "degraded": {
+                              "type": "boolean"
+                            }
+                          },
+                          "additionalProperties": false,
+                          "type": "object",
+                          "required": [
+                            "state",
+                            "mode",
+                            "degraded"
+                          ]
+                        },
+                        "eko": {
+                          "properties": {
+                            "state": {
+                              "type": "string",
+                              "enum": [
+                                "searched",
+                                "skipped",
+                                "not_indexed",
+                                "unavailable"
+                              ]
+                            },
+                            "mode": {
+                              "type": "string",
+                              "enum": [
+                                "hybrid",
+                                "keyword",
+                                "semantic",
+                                "none"
+                              ]
+                            },
+                            "degraded": {
+                              "type": "boolean"
+                            }
+                          },
+                          "additionalProperties": false,
+                          "type": "object",
+                          "required": [
+                            "state",
+                            "mode",
+                            "degraded"
+                          ]
+                        },
+                        "form": {
+                          "properties": {
+                            "state": {
+                              "type": "string",
+                              "enum": [
+                                "searched",
+                                "skipped",
+                                "not_indexed",
+                                "unavailable"
+                              ]
+                            },
+                            "mode": {
+                              "type": "string",
+                              "enum": [
+                                "hybrid",
+                                "keyword",
+                                "semantic",
+                                "none"
+                              ]
+                            },
+                            "degraded": {
+                              "type": "boolean"
+                            }
+                          },
+                          "additionalProperties": false,
+                          "type": "object",
+                          "required": [
+                            "state",
+                            "mode",
+                            "degraded"
+                          ]
+                        }
+                      },
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "benefit",
+                        "law",
+                        "guide",
+                        "fee_schedule",
+                        "eko",
+                        "form"
+                      ]
+                    },
+                    "partial": {
+                      "type": "boolean"
+                    },
+                    "truncated": {
+                      "type": "boolean"
+                    }
+                  },
+                  "additionalProperties": false,
                   "type": "object",
-                  "title": "Response Health Health Get"
+                  "required": [
+                    "version",
+                    "results",
+                    "limits",
+                    "applied_filters",
+                    "source_status",
+                    "partial",
+                    "truncated"
+                  ]
                 }
+              }
+            }
+          },
+          "400": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "401": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "404": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "409": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "415": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "422": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "500": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "503": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "504": {
+            "description": "Sanitized contract or authentication error"
+          }
+        }
+      }
+    },
+    "/api/v1/tools/read_law_section": {
+      "post": {
+        "summary": "Read Law Section",
+        "operationId": "read_law_section_api_v1_tools_read_law_section_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "law_id": {
+                    "type": "string",
+                    "maxLength": 120,
+                    "minLength": 1,
+                    "description": "Law identifier as returned in read refs, e.g. 'BPGG', 'ASVG', 'Satzung_OEGK_2025'."
+                  },
+                  "unit": {
+                    "type": "string",
+                    "enum": [
+                      "PARA",
+                      "ART",
+                      "ANL",
+                      "ANH",
+                      "ZIFF",
+                      "OTHER"
+                    ],
+                    "default": "PARA"
+                  },
+                  "number": {
+                    "type": "string",
+                    "maxLength": 32,
+                    "minLength": 1,
+                    "examples": [
+                      "4",
+                      "48b",
+                      "II"
+                    ]
+                  },
+                  "offset": {
+                    "type": "integer",
+                    "minimum": 0.0,
+                    "default": 0
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "maximum": 8000.0,
+                    "minimum": 500.0,
+                    "description": "Maximum characters to return, further capped by the byte budget.",
+                    "default": 4000
+                  }
+                },
+                "additionalProperties": false,
+                "type": "object",
+                "required": [
+                  "law_id",
+                  "number"
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "properties": {
+                        "content": {
+                          "type": "string"
+                        },
+                        "offset": {
+                          "type": "integer",
+                          "minimum": 0.0
+                        },
+                        "next_offset": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "minimum": 1.0
+                        },
+                        "total_chars": {
+                          "type": "integer",
+                          "minimum": 0.0
+                        },
+                        "content_complete": {
+                          "type": "boolean"
+                        }
+                      },
+                      "type": "object",
+                      "required": [
+                        "content",
+                        "offset",
+                        "next_offset",
+                        "total_chars",
+                        "content_complete"
+                      ],
+                      "description": "Contiguous source substring. Offsets count Unicode characters within the native read unit."
+                    }
+                  ],
+                  "properties": {
+                    "law_id": {
+                      "type": "string"
+                    },
+                    "law_title": {
+                      "type": "string"
+                    },
+                    "citation": {
+                      "type": "string"
+                    },
+                    "heading": {
+                      "type": "string"
+                    },
+                    "in_force_from": {
+                      "type": "string",
+                      "format": "date"
+                    },
+                    "published_in": {
+                      "type": "string",
+                      "examples": [
+                        "BGBl. I Nr. 12/2015"
+                      ]
+                    },
+                    "tier": {
+                      "type": "string",
+                      "enum": [
+                        "core",
+                        "context",
+                        "specialist"
+                      ]
+                    },
+                    "content": true,
+                    "offset": true,
+                    "next_offset": true,
+                    "total_chars": true,
+                    "content_complete": true,
+                    "references": {
+                      "items": {
+                        "properties": {
+                          "citation": {
+                            "type": "string",
+                            "minLength": 1,
+                            "examples": [
+                              "§ 4 Abs. 1 BPGG"
+                            ]
+                          },
+                          "read": {
+                            "properties": {
+                              "tool": {
+                                "type": "string",
+                                "enum": [
+                                  "read_law_section",
+                                  "read_source_page",
+                                  "get_benefit",
+                                  "lookup_medication",
+                                  "get_form"
+                                ]
+                              },
+                              "args": {
+                                "type": "object"
+                              }
+                            },
+                            "additionalProperties": false,
+                            "type": "object",
+                            "required": [
+                              "tool",
+                              "args"
+                            ],
+                            "description": "Server-produced reference to the reader that returns more of this source. Source text can never set a tool name."
+                          }
+                        },
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "citation"
+                        ]
+                      },
+                      "type": "array",
+                      "maxItems": 20,
+                      "description": "Sections this text explicitly refers to (from the source markup)."
+                    },
+                    "previous": {
+                      "properties": {
+                        "tool": {
+                          "type": "string",
+                          "enum": [
+                            "read_law_section",
+                            "read_source_page",
+                            "get_benefit",
+                            "lookup_medication",
+                            "get_form"
+                          ]
+                        },
+                        "args": {
+                          "type": "object"
+                        }
+                      },
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "tool",
+                        "args"
+                      ],
+                      "description": "Server-produced reference to the reader that returns more of this source. Source text can never set a tool name."
+                    },
+                    "next": {
+                      "properties": {
+                        "tool": {
+                          "type": "string",
+                          "enum": [
+                            "read_law_section",
+                            "read_source_page",
+                            "get_benefit",
+                            "lookup_medication",
+                            "get_form"
+                          ]
+                        },
+                        "args": {
+                          "type": "object"
+                        }
+                      },
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "tool",
+                        "args"
+                      ],
+                      "description": "Server-produced reference to the reader that returns more of this source. Source text can never set a tool name."
+                    }
+                  },
+                  "unevaluatedProperties": false,
+                  "type": "object",
+                  "required": [
+                    "law_id",
+                    "law_title",
+                    "citation",
+                    "in_force_from",
+                    "tier",
+                    "references"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "401": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "404": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "409": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "415": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "422": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "500": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "503": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "504": {
+            "description": "Sanitized contract or authentication error"
+          }
+        }
+      }
+    },
+    "/api/v1/tools/read_source_page": {
+      "post": {
+        "summary": "Read Source Page",
+        "operationId": "read_source_page_api_v1_tools_read_source_page_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "source_id": {
+                    "type": "string",
+                    "enum": [
+                      "oegk_serviceratgeber_2026",
+                      "oegk_honorarordnung_stmk_2025",
+                      "zahnaerzte_honorarordnung_2026"
+                    ]
+                  },
+                  "page": {
+                    "type": "integer",
+                    "minimum": 1.0,
+                    "description": "PDF page number (not the printed page number)."
+                  },
+                  "offset": {
+                    "type": "integer",
+                    "minimum": 0.0,
+                    "default": 0
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "maximum": 8000.0,
+                    "minimum": 500.0,
+                    "description": "Maximum characters to return, further capped by the byte budget.",
+                    "default": 4000
+                  }
+                },
+                "additionalProperties": false,
+                "type": "object",
+                "required": [
+                  "source_id",
+                  "page"
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "properties": {
+                        "content": {
+                          "type": "string"
+                        },
+                        "offset": {
+                          "type": "integer",
+                          "minimum": 0.0
+                        },
+                        "next_offset": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "minimum": 1.0
+                        },
+                        "total_chars": {
+                          "type": "integer",
+                          "minimum": 0.0
+                        },
+                        "content_complete": {
+                          "type": "boolean"
+                        }
+                      },
+                      "type": "object",
+                      "required": [
+                        "content",
+                        "offset",
+                        "next_offset",
+                        "total_chars",
+                        "content_complete"
+                      ],
+                      "description": "Contiguous source substring. Offsets count Unicode characters within the native read unit."
+                    }
+                  ],
+                  "properties": {
+                    "source_id": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "page": {
+                      "type": "integer",
+                      "minimum": 1.0
+                    },
+                    "page_count": {
+                      "type": "integer",
+                      "minimum": 1.0
+                    },
+                    "printed_pages": {
+                      "type": "string",
+                      "description": "Printed page label(s) on this PDF page, e.g. '48–49' for a two-page spread."
+                    },
+                    "as_of": {
+                      "type": "string",
+                      "format": "date"
+                    },
+                    "content": true,
+                    "offset": true,
+                    "next_offset": true,
+                    "total_chars": true,
+                    "content_complete": true
+                  },
+                  "unevaluatedProperties": false,
+                  "type": "object",
+                  "required": [
+                    "source_id",
+                    "title",
+                    "page",
+                    "page_count",
+                    "as_of"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "401": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "404": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "409": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "415": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "422": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "500": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "503": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "504": {
+            "description": "Sanitized contract or authentication error"
+          }
+        }
+      }
+    },
+    "/api/v1/tools/list_sources": {
+      "post": {
+        "summary": "List Sources",
+        "operationId": "list_sources_api_v1_tools_list_sources_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "source_type": {
+                    "type": "string",
+                    "enum": [
+                      "law",
+                      "guide",
+                      "fee_schedule",
+                      "eko",
+                      "benefit",
+                      "form"
+                    ]
+                  },
+                  "tier": {
+                    "type": "string",
+                    "enum": [
+                      "core",
+                      "context",
+                      "specialist"
+                    ],
+                    "description": "Laws only."
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "maximum": 100.0,
+                    "minimum": 1.0,
+                    "default": 50
+                  },
+                  "offset": {
+                    "type": "integer",
+                    "minimum": 0.0,
+                    "default": 0
+                  }
+                },
+                "additionalProperties": false,
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "total": {
+                      "type": "integer",
+                      "minimum": 0.0
+                    },
+                    "limit": {
+                      "type": "integer",
+                      "minimum": 1.0
+                    },
+                    "offset": {
+                      "type": "integer",
+                      "minimum": 0.0
+                    },
+                    "sources": {
+                      "items": {
+                        "properties": {
+                          "source_id": {
+                            "type": "string"
+                          },
+                          "source_type": {
+                            "type": "string",
+                            "enum": [
+                              "law",
+                              "guide",
+                              "fee_schedule",
+                              "eko",
+                              "benefit",
+                              "form"
+                            ]
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "abbreviation": {
+                            "type": "string"
+                          },
+                          "tier": {
+                            "type": "string",
+                            "enum": [
+                              "core",
+                              "context",
+                              "specialist"
+                            ]
+                          },
+                          "unit_count": {
+                            "type": "integer",
+                            "minimum": 0.0,
+                            "description": "Sections, pages or entries."
+                          },
+                          "as_of": {
+                            "type": "string",
+                            "description": "Data date (in-force date of the newest unit, PDF data date or EKO export date)."
+                          },
+                          "searchable": {
+                            "type": "boolean",
+                            "description": "Indexed for search_knowledge."
+                          }
+                        },
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "source_id",
+                          "source_type",
+                          "title",
+                          "unit_count",
+                          "searchable"
+                        ]
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "total",
+                    "limit",
+                    "offset",
+                    "sources"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "401": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "404": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "409": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "415": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "422": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "500": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "503": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "504": {
+            "description": "Sanitized contract or authentication error"
+          }
+        }
+      }
+    },
+    "/api/v1/tools/list_benefits": {
+      "post": {
+        "summary": "List Benefits",
+        "operationId": "list_benefits_api_v1_tools_list_benefits_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "category": {
+                    "type": "string",
+                    "enum": [
+                      "vorsorge_praevention",
+                      "gesundheitsfoerderung",
+                      "behandlung_reha_nachsorge",
+                      "pflege_unterstuetzung",
+                      "soziale_finanzielle_unterstuetzung",
+                      "organisation_administration"
+                    ],
+                    "description": "Use-case areas A–F."
+                  },
+                  "life_situation": {
+                    "type": "string",
+                    "enum": [
+                      "pflegebedarf",
+                      "nach_krankenhausaufenthalt",
+                      "kind_familie",
+                      "schwangerschaft",
+                      "gesundheit_vorsorge",
+                      "chronische_erkrankung",
+                      "arbeitsunfall",
+                      "geringes_einkommen",
+                      "angehoerige_unterstuetzen"
+                    ]
+                  },
+                  "insurer": {
+                    "type": "string",
+                    "enum": [
+                      "oegk",
+                      "svs",
+                      "bvaeb"
+                    ],
+                    "description": "The person's health insurer. Matches content specific to that insurer plus content applying to all insurers."
+                  },
+                  "region": {
+                    "type": "string",
+                    "enum": [
+                      "wien",
+                      "niederoesterreich",
+                      "oberoesterreich",
+                      "salzburg",
+                      "tirol",
+                      "vorarlberg",
+                      "kaernten",
+                      "steiermark",
+                      "burgenland"
+                    ],
+                    "description": "Bundesland. Matches content for that Bundesland plus nationwide content."
+                  }
+                },
+                "additionalProperties": false,
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "benefits": {
+                      "items": {
+                        "properties": {
+                          "benefit_id": {
+                            "type": "string",
+                            "pattern": "^[a-z0-9_]{2,64}$"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "category": {
+                            "type": "string",
+                            "enum": [
+                              "vorsorge_praevention",
+                              "gesundheitsfoerderung",
+                              "behandlung_reha_nachsorge",
+                              "pflege_unterstuetzung",
+                              "soziale_finanzielle_unterstuetzung",
+                              "organisation_administration"
+                            ],
+                            "description": "Use-case areas A–F."
+                          },
+                          "summary": {
+                            "type": "string",
+                            "maxLength": 240
+                          },
+                          "authorities": {
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "oegk",
+                                "svs",
+                                "bvaeb",
+                                "pva",
+                                "auva",
+                                "fsw",
+                                "ams",
+                                "sozialministeriumservice",
+                                "finanzamt",
+                                "land",
+                                "gemeinde",
+                                "krankenanstalt",
+                                "aerztin_arzt"
+                              ],
+                              "description": "Office or institution responsible for a benefit or receiving a form."
+                            },
+                            "type": "array",
+                            "uniqueItems": true
+                          },
+                          "life_situations": {
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "pflegebedarf",
+                                "nach_krankenhausaufenthalt",
+                                "kind_familie",
+                                "schwangerschaft",
+                                "gesundheit_vorsorge",
+                                "chronische_erkrankung",
+                                "arbeitsunfall",
+                                "geringes_einkommen",
+                                "angehoerige_unterstuetzen"
+                              ]
+                            },
+                            "type": "array",
+                            "uniqueItems": true
+                          },
+                          "has_form": {
+                            "type": "boolean"
+                          }
+                        },
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "benefit_id",
+                          "name",
+                          "category",
+                          "summary",
+                          "authorities",
+                          "life_situations",
+                          "has_form"
+                        ]
+                      },
+                      "type": "array"
+                    },
+                    "total": {
+                      "type": "integer",
+                      "minimum": 0.0
+                    },
+                    "truncated": {
+                      "type": "boolean"
+                    }
+                  },
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "benefits",
+                    "total",
+                    "truncated"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "401": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "404": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "409": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "415": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "422": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "500": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "503": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "504": {
+            "description": "Sanitized contract or authentication error"
+          }
+        }
+      }
+    },
+    "/api/v1/tools/get_benefit": {
+      "post": {
+        "summary": "Get Benefit",
+        "operationId": "get_benefit_api_v1_tools_get_benefit_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "benefit_id": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9_]{2,64}$"
+                  },
+                  "view": {
+                    "type": "string",
+                    "enum": [
+                      "summary",
+                      "details"
+                    ],
+                    "default": "summary"
+                  }
+                },
+                "additionalProperties": false,
+                "type": "object",
+                "required": [
+                  "benefit_id"
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "benefit_id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "category": {
+                      "type": "string",
+                      "enum": [
+                        "vorsorge_praevention",
+                        "gesundheitsfoerderung",
+                        "behandlung_reha_nachsorge",
+                        "pflege_unterstuetzung",
+                        "soziale_finanzielle_unterstuetzung",
+                        "organisation_administration"
+                      ],
+                      "description": "Use-case areas A–F."
+                    },
+                    "view": {
+                      "type": "string",
+                      "enum": [
+                        "summary",
+                        "details"
+                      ],
+                      "default": "summary"
+                    },
+                    "summary": {
+                      "type": "string",
+                      "maxLength": 600
+                    },
+                    "key_conditions": {
+                      "items": {
+                        "properties": {
+                          "text": {
+                            "type": "string"
+                          },
+                          "basis": {
+                            "properties": {
+                              "citation": {
+                                "type": "string",
+                                "minLength": 1,
+                                "examples": [
+                                  "§ 4 Abs. 1 BPGG"
+                                ]
+                              },
+                              "read": {
+                                "properties": {
+                                  "tool": {
+                                    "type": "string",
+                                    "enum": [
+                                      "read_law_section",
+                                      "read_source_page",
+                                      "get_benefit",
+                                      "lookup_medication",
+                                      "get_form"
+                                    ]
+                                  },
+                                  "args": {
+                                    "type": "object"
+                                  }
+                                },
+                                "additionalProperties": false,
+                                "type": "object",
+                                "required": [
+                                  "tool",
+                                  "args"
+                                ],
+                                "description": "Server-produced reference to the reader that returns more of this source. Source text can never set a tool name."
+                              }
+                            },
+                            "additionalProperties": false,
+                            "type": "object",
+                            "required": [
+                              "citation"
+                            ]
+                          }
+                        },
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "text"
+                        ]
+                      },
+                      "type": "array",
+                      "maxItems": 5
+                    },
+                    "responsible": {
+                      "items": {
+                        "properties": {
+                          "authority": {
+                            "type": "string",
+                            "enum": [
+                              "oegk",
+                              "svs",
+                              "bvaeb",
+                              "pva",
+                              "auva",
+                              "fsw",
+                              "ams",
+                              "sozialministeriumservice",
+                              "finanzamt",
+                              "land",
+                              "gemeinde",
+                              "krankenanstalt",
+                              "aerztin_arzt"
+                            ],
+                            "description": "Office or institution responsible for a benefit or receiving a form."
+                          },
+                          "applies_when": {
+                            "type": "string",
+                            "description": "Plain condition for when this office is responsible."
+                          }
+                        },
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "authority",
+                          "applies_when"
+                        ]
+                      },
+                      "type": "array"
+                    },
+                    "how_to_apply": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array",
+                      "maxItems": 8
+                    },
+                    "forms": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array",
+                      "description": "form_ids usable with get_form/prefill_form."
+                    },
+                    "required_documents": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    "legal_basis": {
+                      "items": {
+                        "properties": {
+                          "citation": {
+                            "type": "string",
+                            "minLength": 1,
+                            "examples": [
+                              "§ 4 Abs. 1 BPGG"
+                            ]
+                          },
+                          "read": {
+                            "properties": {
+                              "tool": {
+                                "type": "string",
+                                "enum": [
+                                  "read_law_section",
+                                  "read_source_page",
+                                  "get_benefit",
+                                  "lookup_medication",
+                                  "get_form"
+                                ]
+                              },
+                              "args": {
+                                "type": "object"
+                              }
+                            },
+                            "additionalProperties": false,
+                            "type": "object",
+                            "required": [
+                              "tool",
+                              "args"
+                            ],
+                            "description": "Server-produced reference to the reader that returns more of this source. Source text can never set a tool name."
+                          }
+                        },
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "citation"
+                        ]
+                      },
+                      "type": "array"
+                    },
+                    "conditions": {
+                      "items": {
+                        "properties": {
+                          "text": {
+                            "type": "string"
+                          },
+                          "basis": {
+                            "properties": {
+                              "citation": {
+                                "type": "string",
+                                "minLength": 1,
+                                "examples": [
+                                  "§ 4 Abs. 1 BPGG"
+                                ]
+                              },
+                              "read": {
+                                "properties": {
+                                  "tool": {
+                                    "type": "string",
+                                    "enum": [
+                                      "read_law_section",
+                                      "read_source_page",
+                                      "get_benefit",
+                                      "lookup_medication",
+                                      "get_form"
+                                    ]
+                                  },
+                                  "args": {
+                                    "type": "object"
+                                  }
+                                },
+                                "additionalProperties": false,
+                                "type": "object",
+                                "required": [
+                                  "tool",
+                                  "args"
+                                ],
+                                "description": "Server-produced reference to the reader that returns more of this source. Source text can never set a tool name."
+                              }
+                            },
+                            "additionalProperties": false,
+                            "type": "object",
+                            "required": [
+                              "citation"
+                            ]
+                          }
+                        },
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "text"
+                        ]
+                      },
+                      "type": "array",
+                      "description": "details view only: complete condition list."
+                    },
+                    "amounts": {
+                      "items": {
+                        "properties": {
+                          "label": {
+                            "type": "string"
+                          },
+                          "value": {
+                            "type": "string"
+                          },
+                          "as_of": {
+                            "type": "string",
+                            "format": "date"
+                          },
+                          "basis": {
+                            "properties": {
+                              "citation": {
+                                "type": "string",
+                                "minLength": 1,
+                                "examples": [
+                                  "§ 4 Abs. 1 BPGG"
+                                ]
+                              },
+                              "read": {
+                                "properties": {
+                                  "tool": {
+                                    "type": "string",
+                                    "enum": [
+                                      "read_law_section",
+                                      "read_source_page",
+                                      "get_benefit",
+                                      "lookup_medication",
+                                      "get_form"
+                                    ]
+                                  },
+                                  "args": {
+                                    "type": "object"
+                                  }
+                                },
+                                "additionalProperties": false,
+                                "type": "object",
+                                "required": [
+                                  "tool",
+                                  "args"
+                                ],
+                                "description": "Server-produced reference to the reader that returns more of this source. Source text can never set a tool name."
+                              }
+                            },
+                            "additionalProperties": false,
+                            "type": "object",
+                            "required": [
+                              "citation"
+                            ]
+                          }
+                        },
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "label",
+                          "value",
+                          "as_of"
+                        ]
+                      },
+                      "type": "array",
+                      "description": "details view only."
+                    },
+                    "related_benefits": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    "sources": {
+                      "items": {
+                        "properties": {
+                          "citation": {
+                            "type": "string",
+                            "minLength": 1,
+                            "examples": [
+                              "§ 4 Abs. 1 BPGG"
+                            ]
+                          },
+                          "read": {
+                            "properties": {
+                              "tool": {
+                                "type": "string",
+                                "enum": [
+                                  "read_law_section",
+                                  "read_source_page",
+                                  "get_benefit",
+                                  "lookup_medication",
+                                  "get_form"
+                                ]
+                              },
+                              "args": {
+                                "type": "object"
+                              }
+                            },
+                            "additionalProperties": false,
+                            "type": "object",
+                            "required": [
+                              "tool",
+                              "args"
+                            ],
+                            "description": "Server-produced reference to the reader that returns more of this source. Source text can never set a tool name."
+                          }
+                        },
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "citation"
+                        ]
+                      },
+                      "type": "array",
+                      "description": "details view only: non-legal sources (guide pages)."
+                    },
+                    "unknowns": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array",
+                      "description": "Known gaps the agent must not fill by guessing."
+                    },
+                    "as_of": {
+                      "type": "string",
+                      "format": "date"
+                    }
+                  },
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "benefit_id",
+                    "name",
+                    "category",
+                    "view",
+                    "summary",
+                    "key_conditions",
+                    "responsible",
+                    "how_to_apply",
+                    "forms",
+                    "required_documents",
+                    "legal_basis",
+                    "as_of"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "401": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "404": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "409": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "415": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "422": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "500": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "503": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "504": {
+            "description": "Sanitized contract or authentication error"
+          }
+        }
+      }
+    },
+    "/api/v1/tools/lookup_medication": {
+      "post": {
+        "summary": "Lookup Medication",
+        "operationId": "lookup_medication_api_v1_tools_lookup_medication_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "not": {
+                      "required": [
+                        "pharma_nr"
+                      ]
+                    },
+                    "required": [
+                      "query"
+                    ]
+                  },
+                  {
+                    "not": {
+                      "required": [
+                        "query"
+                      ]
+                    },
+                    "required": [
+                      "pharma_nr"
+                    ]
+                  }
+                ],
+                "properties": {
+                  "query": {
+                    "type": "string",
+                    "maxLength": 120,
+                    "minLength": 2,
+                    "description": "Medicine name as written on the package or prescription."
+                  },
+                  "pharma_nr": {
+                    "type": "string",
+                    "pattern": "^[0-9]{7}$"
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "maximum": 10.0,
+                    "minimum": 1.0,
+                    "default": 5
+                  }
+                },
+                "additionalProperties": false,
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "items": {
+                      "items": {
+                        "properties": {
+                          "pharma_nr": {
+                            "type": "string",
+                            "pattern": "^[0-9]{7}$"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "pack_size": {
+                            "type": "string"
+                          },
+                          "box": {
+                            "type": "string",
+                            "enum": [
+                              "green",
+                              "yellow",
+                              "red",
+                              "unknown"
+                            ],
+                            "description": "EKO box (Grüner/Gelber/Roter Bereich)."
+                          },
+                          "approval": {
+                            "type": "string",
+                            "enum": [
+                              "none_required",
+                              "prior_approval",
+                              "subsequent_control",
+                              "unknown"
+                            ],
+                            "description": "prior_approval = RE1, subsequent_control = RE2."
+                          },
+                          "restrictions": {
+                            "items": {
+                              "properties": {
+                                "code": {
+                                  "type": "string",
+                                  "examples": [
+                                    "IND",
+                                    "F14",
+                                    "N",
+                                    "L3"
+                                  ]
+                                },
+                                "text": {
+                                  "type": "string"
+                                }
+                              },
+                              "additionalProperties": false,
+                              "type": "object",
+                              "required": [
+                                "code",
+                                "text"
+                              ]
+                            },
+                            "type": "array"
+                          },
+                          "kvp_eur": {
+                            "type": "number",
+                            "minimum": 0.0,
+                            "description": "Kassenverkaufspreis excl. VAT; not what the insured person pays."
+                          },
+                          "as_of": {
+                            "type": "string",
+                            "format": "date"
+                          }
+                        },
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "pharma_nr",
+                          "name",
+                          "pack_size",
+                          "box",
+                          "approval",
+                          "restrictions",
+                          "as_of"
+                        ]
+                      },
+                      "type": "array"
+                    },
+                    "total_matches": {
+                      "type": "integer",
+                      "minimum": 0.0
+                    },
+                    "truncated": {
+                      "type": "boolean"
+                    }
+                  },
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "items",
+                    "total_matches",
+                    "truncated"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "401": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "404": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "409": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "415": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "422": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "500": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "503": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "504": {
+            "description": "Sanitized contract or authentication error"
+          }
+        }
+      }
+    },
+    "/api/v1/tools/list_forms": {
+      "post": {
+        "summary": "List Forms",
+        "operationId": "list_forms_api_v1_tools_list_forms_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "benefit_id": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9_]{2,64}$"
+                  },
+                  "authority": {
+                    "type": "string",
+                    "enum": [
+                      "oegk",
+                      "svs",
+                      "bvaeb",
+                      "pva",
+                      "auva",
+                      "fsw",
+                      "ams",
+                      "sozialministeriumservice",
+                      "finanzamt",
+                      "land",
+                      "gemeinde",
+                      "krankenanstalt",
+                      "aerztin_arzt"
+                    ],
+                    "description": "Office or institution responsible for a benefit or receiving a form."
+                  }
+                },
+                "additionalProperties": false,
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "forms": {
+                      "items": {
+                        "properties": {
+                          "form_id": {
+                            "type": "string",
+                            "pattern": "^[a-z0-9_]{2,64}$"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "authority": {
+                            "type": "string",
+                            "enum": [
+                              "oegk",
+                              "svs",
+                              "bvaeb",
+                              "pva",
+                              "auva",
+                              "fsw",
+                              "ams",
+                              "sozialministeriumservice",
+                              "finanzamt",
+                              "land",
+                              "gemeinde",
+                              "krankenanstalt",
+                              "aerztin_arzt"
+                            ],
+                            "description": "Office or institution responsible for a benefit or receiving a form."
+                          },
+                          "purpose": {
+                            "type": "string",
+                            "maxLength": 300
+                          },
+                          "benefit_ids": {
+                            "items": {
+                              "type": "string"
+                            },
+                            "type": "array"
+                          },
+                          "region": {
+                            "type": "string",
+                            "enum": [
+                              "at",
+                              "wien",
+                              "niederoesterreich",
+                              "oberoesterreich",
+                              "salzburg",
+                              "tirol",
+                              "vorarlberg",
+                              "kaernten",
+                              "steiermark",
+                              "burgenland"
+                            ],
+                            "description": "at = nationwide."
+                          },
+                          "page_count": {
+                            "type": "integer",
+                            "minimum": 1.0
+                          },
+                          "field_count": {
+                            "type": "integer",
+                            "minimum": 0.0
+                          },
+                          "filled_by": {
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "applicant",
+                                "physician",
+                                "institution"
+                              ],
+                              "description": "Who completes a section. The assistant only fills applicant sections."
+                            },
+                            "type": "array",
+                            "uniqueItems": true
+                          }
+                        },
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "form_id",
+                          "title",
+                          "authority",
+                          "purpose",
+                          "benefit_ids",
+                          "region",
+                          "page_count",
+                          "field_count",
+                          "filled_by"
+                        ]
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "forms"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "401": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "404": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "409": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "415": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "422": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "500": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "503": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "504": {
+            "description": "Sanitized contract or authentication error"
+          }
+        }
+      }
+    },
+    "/api/v1/tools/get_form": {
+      "post": {
+        "summary": "Get Form",
+        "operationId": "get_form_api_v1_tools_get_form_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "if": {
+                  "properties": {
+                    "view": {
+                      "const": "fields"
+                    }
+                  },
+                  "required": [
+                    "view"
+                  ]
+                },
+                "then": {
+                  "required": [
+                    "section_id"
+                  ]
+                },
+                "properties": {
+                  "form_id": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9_]{2,64}$"
+                  },
+                  "view": {
+                    "type": "string",
+                    "enum": [
+                      "summary",
+                      "fields"
+                    ],
+                    "default": "summary"
+                  },
+                  "section_id": {
+                    "type": "string",
+                    "description": "Required for view=fields."
+                  },
+                  "field_offset": {
+                    "type": "integer",
+                    "minimum": 0.0,
+                    "default": 0
+                  }
+                },
+                "additionalProperties": false,
+                "type": "object",
+                "required": [
+                  "form_id"
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "form_id": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "view": {
+                      "type": "string",
+                      "enum": [
+                        "summary",
+                        "fields"
+                      ]
+                    },
+                    "authority": {
+                      "type": "string",
+                      "enum": [
+                        "oegk",
+                        "svs",
+                        "bvaeb",
+                        "pva",
+                        "auva",
+                        "fsw",
+                        "ams",
+                        "sozialministeriumservice",
+                        "finanzamt",
+                        "land",
+                        "gemeinde",
+                        "krankenanstalt",
+                        "aerztin_arzt"
+                      ],
+                      "description": "Office or institution responsible for a benefit or receiving a form."
+                    },
+                    "purpose": {
+                      "type": "string"
+                    },
+                    "submission": {
+                      "properties": {
+                        "channels": {
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "post",
+                              "email",
+                              "fax",
+                              "online",
+                              "in_person",
+                              "via_physician",
+                              "via_hospital"
+                            ]
+                          },
+                          "type": "array",
+                          "uniqueItems": true
+                        },
+                        "address": {
+                          "type": "string"
+                        },
+                        "notes": {
+                          "type": "string"
+                        }
+                      },
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "channels"
+                      ]
+                    },
+                    "attachments": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    "sections": {
+                      "items": {
+                        "properties": {
+                          "section_id": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "filled_by": {
+                            "type": "string",
+                            "enum": [
+                              "applicant",
+                              "physician",
+                              "institution"
+                            ],
+                            "description": "Who completes a section. The assistant only fills applicant sections."
+                          },
+                          "field_count": {
+                            "type": "integer",
+                            "minimum": 0.0
+                          },
+                          "condition": {
+                            "type": "string",
+                            "description": "When the section applies, e.g. 'only if someone else fills in the form'."
+                          },
+                          "subject": {
+                            "type": "string",
+                            "enum": [
+                              "applicant",
+                              "representative",
+                              "insured",
+                              "contact",
+                              "other"
+                            ],
+                            "description": "Whose data a field or section holds. applicant = person the form is for; representative = person filling in / representing; insured = main insured person when the applicant is co-insured; contact = contact/trusted person; other = e.g. witnesses, institutions."
+                          }
+                        },
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "field_count",
+                          "filled_by",
+                          "section_id",
+                          "subject",
+                          "title"
+                        ]
+                      },
+                      "type": "array"
+                    },
+                    "section_id": {
+                      "type": "string"
+                    },
+                    "fields": {
+                      "items": {
+                        "properties": {
+                          "field_id": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "page": {
+                            "type": "integer",
+                            "minimum": 1.0
+                          },
+                          "type": {
+                            "type": "string",
+                            "enum": [
+                              "text",
+                              "multiline",
+                              "date",
+                              "checkbox",
+                              "choice",
+                              "signature"
+                            ]
+                          },
+                          "options": {
+                            "items": {
+                              "properties": {
+                                "value": {
+                                  "type": "string"
+                                },
+                                "label": {
+                                  "type": "string"
+                                }
+                              },
+                              "additionalProperties": false,
+                              "type": "object",
+                              "required": [
+                                "value",
+                                "label"
+                              ]
+                            },
+                            "type": "array"
+                          },
+                          "required": {
+                            "type": "boolean"
+                          },
+                          "canonical_key": {
+                            "type": "string",
+                            "enum": [
+                              "person.family_name",
+                              "person.given_name",
+                              "person.title",
+                              "person.former_names",
+                              "person.birth_date",
+                              "person.sex",
+                              "person.svnr",
+                              "person.citizenship",
+                              "person.birth_country",
+                              "person.marital_status",
+                              "person.marital_status_since",
+                              "person.phone",
+                              "person.email",
+                              "address.street",
+                              "address.house_number",
+                              "address.stair",
+                              "address.door",
+                              "address.postal_code",
+                              "address.city",
+                              "address.country",
+                              "insurance.health_insurer",
+                              "insurance.pension_insurer",
+                              "insurance.employer",
+                              "care.pflegegeld_level",
+                              "care.pflegegeld_authority",
+                              "care.uses_wheelchair",
+                              "bank.account_holder",
+                              "bank.iban",
+                              "fsw.customer_number"
+                            ],
+                            "description": "Shared personal-data vocabulary. Every form field that holds personal data maps to one of these keys, so one profile fills every form."
+                          },
+                          "fill_policy": {
+                            "type": "string",
+                            "enum": [
+                              "auto",
+                              "confirm",
+                              "institution_only",
+                              "signature_only"
+                            ],
+                            "description": "auto = may be filled from profile/documents; confirm = needs the user's explicit statement or confirmation in this conversation; institution_only = physician/institution section, never filled; signature_only = handwritten, never filled."
+                          },
+                          "format_hint": {
+                            "type": "string"
+                          },
+                          "max_length": {
+                            "type": "integer",
+                            "minimum": 1.0
+                          },
+                          "subject": {
+                            "type": "string",
+                            "enum": [
+                              "applicant",
+                              "representative",
+                              "insured",
+                              "contact",
+                              "other"
+                            ],
+                            "description": "Whose data a field or section holds. applicant = person the form is for; representative = person filling in / representing; insured = main insured person when the applicant is co-insured; contact = contact/trusted person; other = e.g. witnesses, institutions."
+                          },
+                          "health_related": {
+                            "type": "boolean",
+                            "description": "Health content (complaints, impairments, medication). Filled only from the user's own explicit statement for this field; never from documents, never suggested by the assistant."
+                          }
+                        },
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "field_id",
+                          "fill_policy",
+                          "health_related",
+                          "label",
+                          "page",
+                          "required",
+                          "subject",
+                          "type"
+                        ]
+                      },
+                      "type": "array"
+                    },
+                    "next_field_offset": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": 1.0
+                    }
+                  },
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "form_id",
+                    "title",
+                    "view"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "401": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "404": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "409": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "415": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "422": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "500": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "503": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "504": {
+            "description": "Sanitized contract or authentication error"
+          }
+        }
+      }
+    },
+    "/api/v1/tools/prefill_form": {
+      "post": {
+        "summary": "Prefill Form",
+        "operationId": "prefill_form_api_v1_tools_prefill_form_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "form_id": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9_]{2,64}$"
+                  },
+                  "draft_id": {
+                    "type": "string",
+                    "pattern": "^d_[a-z0-9]{6,32}$",
+                    "description": "Update an existing draft instead of creating a new one."
+                  },
+                  "applicant_person_id": {
+                    "type": "string",
+                    "pattern": "^(self|p_[a-z0-9]{6,32})$",
+                    "description": "self = the signed-in user. Other persons are created with update_profile.",
+                    "default": "self"
+                  },
+                  "representative_person_id": {
+                    "type": "string",
+                    "pattern": "^(self|p_[a-z0-9]{6,32})$",
+                    "description": "Person filling in or representing (e.g. the user filling in for their mother)."
+                  },
+                  "use_profile": {
+                    "type": "boolean",
+                    "default": true
+                  },
+                  "document_ids": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array",
+                    "maxItems": 10,
+                    "uniqueItems": true
+                  },
+                  "values": {
+                    "items": {
+                      "oneOf": [
+                        {
+                          "not": {
+                            "required": [
+                              "field_id"
+                            ]
+                          },
+                          "required": [
+                            "key"
+                          ]
+                        },
+                        {
+                          "not": {
+                            "required": [
+                              "key"
+                            ]
+                          },
+                          "required": [
+                            "field_id"
+                          ]
+                        }
+                      ],
+                      "if": {
+                        "properties": {
+                          "origin": {
+                            "const": "document"
+                          }
+                        }
+                      },
+                      "then": {
+                        "required": [
+                          "evidence"
+                        ]
+                      },
+                      "properties": {
+                        "key": {
+                          "type": "string",
+                          "enum": [
+                            "person.family_name",
+                            "person.given_name",
+                            "person.title",
+                            "person.former_names",
+                            "person.birth_date",
+                            "person.sex",
+                            "person.svnr",
+                            "person.citizenship",
+                            "person.birth_country",
+                            "person.marital_status",
+                            "person.marital_status_since",
+                            "person.phone",
+                            "person.email",
+                            "address.street",
+                            "address.house_number",
+                            "address.stair",
+                            "address.door",
+                            "address.postal_code",
+                            "address.city",
+                            "address.country",
+                            "insurance.health_insurer",
+                            "insurance.pension_insurer",
+                            "insurance.employer",
+                            "care.pflegegeld_level",
+                            "care.pflegegeld_authority",
+                            "care.uses_wheelchair",
+                            "bank.account_holder",
+                            "bank.iban",
+                            "fsw.customer_number"
+                          ],
+                          "description": "Shared personal-data vocabulary. Every form field that holds personal data maps to one of these keys, so one profile fills every form."
+                        },
+                        "field_id": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "Form-specific field without a canonical key."
+                        },
+                        "value": {
+                          "type": [
+                            "string",
+                            "boolean",
+                            "integer"
+                          ],
+                          "description": "Dates as YYYY-MM-DD, booleans for checkboxes, option values for choices. Rendering into form formats happens server-side."
+                        },
+                        "origin": {
+                          "type": "string",
+                          "enum": [
+                            "user_stated",
+                            "document"
+                          ],
+                          "description": "Origins the agent may claim. user_stated = the user said or confirmed it in this conversation; document = explicitly contained in an uploaded document (evidence required)."
+                        },
+                        "evidence": {
+                          "properties": {
+                            "document_id": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "page": {
+                              "type": "integer",
+                              "minimum": 1.0
+                            },
+                            "quote": {
+                              "type": "string",
+                              "maxLength": 400,
+                              "minLength": 1
+                            }
+                          },
+                          "additionalProperties": false,
+                          "type": "object",
+                          "required": [
+                            "document_id",
+                            "page",
+                            "quote"
+                          ],
+                          "description": "Verbatim proof inside one of the user's documents."
+                        },
+                        "subject": {
+                          "type": "string",
+                          "enum": [
+                            "applicant",
+                            "representative"
+                          ],
+                          "description": "For canonical keys: whose value this is. Ignored for field_id values.",
+                          "default": "applicant"
+                        }
+                      },
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "value",
+                        "origin"
+                      ]
+                    },
+                    "type": "array",
+                    "maxItems": 200
+                  }
+                },
+                "additionalProperties": false,
+                "type": "object",
+                "required": [
+                  "form_id"
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "draft_id": {
+                      "type": "string"
+                    },
+                    "revision": {
+                      "type": "integer",
+                      "minimum": 1.0
+                    },
+                    "form_id": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "incomplete",
+                        "ready_for_review"
+                      ],
+                      "description": "ready_for_review = every required applicant field is filled; the user must still review, sign and submit."
+                    },
+                    "filled": {
+                      "items": {
+                        "properties": {
+                          "field_id": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "value": {
+                            "type": [
+                              "string",
+                              "boolean",
+                              "integer"
+                            ],
+                            "description": "Dates as YYYY-MM-DD, booleans for checkboxes, option values for choices. Rendering into form formats happens server-side."
+                          },
+                          "origin": {
+                            "type": "string",
+                            "enum": [
+                              "user_stated",
+                              "document",
+                              "profile",
+                              "derived"
+                            ],
+                            "description": "Origins reported by the server. derived = deterministic server transformation of another value (e.g. splitting a street and house number)."
+                          }
+                        },
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "field_id",
+                          "label",
+                          "value",
+                          "origin"
+                        ]
+                      },
+                      "type": "array"
+                    },
+                    "missing_required": {
+                      "items": {
+                        "properties": {
+                          "field_id": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "canonical_key": {
+                            "type": "string",
+                            "enum": [
+                              "person.family_name",
+                              "person.given_name",
+                              "person.title",
+                              "person.former_names",
+                              "person.birth_date",
+                              "person.sex",
+                              "person.svnr",
+                              "person.citizenship",
+                              "person.birth_country",
+                              "person.marital_status",
+                              "person.marital_status_since",
+                              "person.phone",
+                              "person.email",
+                              "address.street",
+                              "address.house_number",
+                              "address.stair",
+                              "address.door",
+                              "address.postal_code",
+                              "address.city",
+                              "address.country",
+                              "insurance.health_insurer",
+                              "insurance.pension_insurer",
+                              "insurance.employer",
+                              "care.pflegegeld_level",
+                              "care.pflegegeld_authority",
+                              "care.uses_wheelchair",
+                              "bank.account_holder",
+                              "bank.iban",
+                              "fsw.customer_number"
+                            ],
+                            "description": "Shared personal-data vocabulary. Every form field that holds personal data maps to one of these keys, so one profile fills every form."
+                          },
+                          "ask": {
+                            "type": "string",
+                            "description": "Suggested plain-language question for the user."
+                          }
+                        },
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "field_id",
+                          "label",
+                          "ask"
+                        ]
+                      },
+                      "type": "array"
+                    },
+                    "needs_confirmation": {
+                      "items": {
+                        "allOf": [
+                          {
+                            "properties": {
+                              "field_id": {
+                                "type": "string"
+                              },
+                              "label": {
+                                "type": "string"
+                              },
+                              "value": {
+                                "type": [
+                                  "string",
+                                  "boolean",
+                                  "integer"
+                                ],
+                                "description": "Dates as YYYY-MM-DD, booleans for checkboxes, option values for choices. Rendering into form formats happens server-side."
+                              },
+                              "origin": {
+                                "type": "string",
+                                "enum": [
+                                  "user_stated",
+                                  "document",
+                                  "profile",
+                                  "derived"
+                                ],
+                                "description": "Origins reported by the server. derived = deterministic server transformation of another value (e.g. splitting a street and house number)."
+                              }
+                            },
+                            "additionalProperties": false,
+                            "type": "object",
+                            "required": [
+                              "field_id",
+                              "label",
+                              "value",
+                              "origin"
+                            ]
+                          }
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array",
+                      "description": "Filled from profile/document into a confirm-policy field; the PDF already contains the value but the user must confirm."
+                    },
+                    "conflicts": {
+                      "items": {
+                        "properties": {
+                          "field_id": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "candidates": {
+                            "items": {
+                              "properties": {
+                                "value": {
+                                  "type": [
+                                    "string",
+                                    "boolean",
+                                    "integer"
+                                  ],
+                                  "description": "Dates as YYYY-MM-DD, booleans for checkboxes, option values for choices. Rendering into form formats happens server-side."
+                                },
+                                "origin": {
+                                  "type": "string",
+                                  "enum": [
+                                    "user_stated",
+                                    "document",
+                                    "profile",
+                                    "derived"
+                                  ],
+                                  "description": "Origins reported by the server. derived = deterministic server transformation of another value (e.g. splitting a street and house number)."
+                                }
+                              },
+                              "additionalProperties": false,
+                              "type": "object",
+                              "required": [
+                                "value",
+                                "origin"
+                              ]
+                            },
+                            "type": "array",
+                            "minItems": 2
+                          }
+                        },
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "field_id",
+                          "label",
+                          "candidates"
+                        ]
+                      },
+                      "type": "array",
+                      "description": "Conflicting sources; the field is left empty until the user decides."
+                    },
+                    "rejected": {
+                      "items": {
+                        "properties": {
+                          "key": {
+                            "type": "string",
+                            "enum": [
+                              "person.family_name",
+                              "person.given_name",
+                              "person.title",
+                              "person.former_names",
+                              "person.birth_date",
+                              "person.sex",
+                              "person.svnr",
+                              "person.citizenship",
+                              "person.birth_country",
+                              "person.marital_status",
+                              "person.marital_status_since",
+                              "person.phone",
+                              "person.email",
+                              "address.street",
+                              "address.house_number",
+                              "address.stair",
+                              "address.door",
+                              "address.postal_code",
+                              "address.city",
+                              "address.country",
+                              "insurance.health_insurer",
+                              "insurance.pension_insurer",
+                              "insurance.employer",
+                              "care.pflegegeld_level",
+                              "care.pflegegeld_authority",
+                              "care.uses_wheelchair",
+                              "bank.account_holder",
+                              "bank.iban",
+                              "fsw.customer_number"
+                            ],
+                            "description": "Shared personal-data vocabulary. Every form field that holds personal data maps to one of these keys, so one profile fills every form."
+                          },
+                          "field_id": {
+                            "type": "string"
+                          },
+                          "code": {
+                            "type": "string",
+                            "enum": [
+                              "unknown_field",
+                              "invalid_value",
+                              "institution_only",
+                              "signature_only",
+                              "evidence_required",
+                              "evidence_not_found",
+                              "not_applicable"
+                            ]
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "code",
+                          "message"
+                        ]
+                      },
+                      "type": "array"
+                    },
+                    "left_for_others": {
+                      "items": {
+                        "properties": {
+                          "section_id": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "filled_by": {
+                            "type": "string",
+                            "enum": [
+                              "applicant",
+                              "physician",
+                              "institution"
+                            ],
+                            "description": "Who completes a section. The assistant only fills applicant sections."
+                          }
+                        },
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "section_id",
+                          "title",
+                          "filled_by"
+                        ]
+                      },
+                      "type": "array"
+                    },
+                    "file": {
+                      "properties": {
+                        "file_ref": {
+                          "type": "string",
+                          "description": "Opaque reference; the app downloads the PDF via the HTTP API. Never shown as a URL to the user by the agent."
+                        },
+                        "filename": {
+                          "type": "string"
+                        },
+                        "bytes": {
+                          "type": "integer",
+                          "minimum": 1.0
+                        }
+                      },
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "file_ref",
+                        "filename",
+                        "bytes"
+                      ]
+                    }
+                  },
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "draft_id",
+                    "revision",
+                    "form_id",
+                    "status",
+                    "filled",
+                    "missing_required",
+                    "needs_confirmation",
+                    "conflicts",
+                    "rejected",
+                    "left_for_others",
+                    "file"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "401": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "404": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "409": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "415": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "422": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "500": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "503": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "504": {
+            "description": "Sanitized contract or authentication error"
+          }
+        }
+      }
+    },
+    "/api/v1/tools/get_profile": {
+      "post": {
+        "summary": "Get Profile",
+        "operationId": "get_profile_api_v1_tools_get_profile_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "person_id": {
+                    "type": "string",
+                    "pattern": "^(self|p_[a-z0-9]{6,32})$",
+                    "description": "self = the signed-in user. Other persons are created with update_profile."
+                  }
+                },
+                "additionalProperties": false,
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "persons": {
+                      "items": {
+                        "properties": {
+                          "person_id": {
+                            "type": "string",
+                            "pattern": "^(self|p_[a-z0-9]{6,32})$",
+                            "description": "self = the signed-in user. Other persons are created with update_profile."
+                          },
+                          "relationship": {
+                            "type": "string",
+                            "enum": [
+                              "self",
+                              "mother",
+                              "father",
+                              "parent_in_law",
+                              "child",
+                              "partner",
+                              "sibling",
+                              "grandparent",
+                              "other_relative",
+                              "client",
+                              "other"
+                            ]
+                          },
+                          "display_name": {
+                            "type": "string"
+                          },
+                          "values": {
+                            "items": {
+                              "properties": {
+                                "key": {
+                                  "type": "string",
+                                  "enum": [
+                                    "person.family_name",
+                                    "person.given_name",
+                                    "person.title",
+                                    "person.former_names",
+                                    "person.birth_date",
+                                    "person.sex",
+                                    "person.svnr",
+                                    "person.citizenship",
+                                    "person.birth_country",
+                                    "person.marital_status",
+                                    "person.marital_status_since",
+                                    "person.phone",
+                                    "person.email",
+                                    "address.street",
+                                    "address.house_number",
+                                    "address.stair",
+                                    "address.door",
+                                    "address.postal_code",
+                                    "address.city",
+                                    "address.country",
+                                    "insurance.health_insurer",
+                                    "insurance.pension_insurer",
+                                    "insurance.employer",
+                                    "care.pflegegeld_level",
+                                    "care.pflegegeld_authority",
+                                    "care.uses_wheelchair",
+                                    "bank.account_holder",
+                                    "bank.iban",
+                                    "fsw.customer_number"
+                                  ],
+                                  "description": "Shared personal-data vocabulary. Every form field that holds personal data maps to one of these keys, so one profile fills every form."
+                                },
+                                "value": {
+                                  "type": [
+                                    "string",
+                                    "boolean",
+                                    "integer"
+                                  ],
+                                  "description": "Dates as YYYY-MM-DD, booleans for checkboxes, option values for choices. Rendering into form formats happens server-side."
+                                },
+                                "origin": {
+                                  "type": "string",
+                                  "enum": [
+                                    "user_stated",
+                                    "document",
+                                    "profile",
+                                    "derived"
+                                  ],
+                                  "description": "Origins reported by the server. derived = deterministic server transformation of another value (e.g. splitting a street and house number)."
+                                },
+                                "updated_at": {
+                                  "type": "string",
+                                  "format": "date-time"
+                                }
+                              },
+                              "additionalProperties": false,
+                              "type": "object",
+                              "required": [
+                                "key",
+                                "value",
+                                "origin",
+                                "updated_at"
+                              ]
+                            },
+                            "type": "array"
+                          }
+                        },
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "person_id",
+                          "relationship",
+                          "display_name",
+                          "values"
+                        ]
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "persons"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "401": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "404": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "409": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "415": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "422": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "500": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "503": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "504": {
+            "description": "Sanitized contract or authentication error"
+          }
+        }
+      }
+    },
+    "/api/v1/tools/update_profile": {
+      "post": {
+        "summary": "Update Profile",
+        "operationId": "update_profile_api_v1_tools_update_profile_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "not": {
+                      "required": [
+                        "create_person"
+                      ]
+                    },
+                    "required": [
+                      "person_id"
+                    ]
+                  },
+                  {
+                    "not": {
+                      "required": [
+                        "person_id"
+                      ]
+                    },
+                    "required": [
+                      "create_person"
+                    ]
+                  }
+                ],
+                "properties": {
+                  "person_id": {
+                    "type": "string",
+                    "pattern": "^(self|p_[a-z0-9]{6,32})$",
+                    "description": "self = the signed-in user. Other persons are created with update_profile."
+                  },
+                  "create_person": {
+                    "properties": {
+                      "relationship": {
+                        "type": "string",
+                        "enum": [
+                          "self",
+                          "mother",
+                          "father",
+                          "parent_in_law",
+                          "child",
+                          "partner",
+                          "sibling",
+                          "grandparent",
+                          "other_relative",
+                          "client",
+                          "other"
+                        ]
+                      },
+                      "display_name": {
+                        "type": "string",
+                        "maxLength": 80,
+                        "minLength": 1
+                      }
+                    },
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "relationship"
+                    ]
+                  },
+                  "values": {
+                    "items": {
+                      "allOf": [
+                        {
+                          "oneOf": [
+                            {
+                              "not": {
+                                "required": [
+                                  "field_id"
+                                ]
+                              },
+                              "required": [
+                                "key"
+                              ]
+                            },
+                            {
+                              "not": {
+                                "required": [
+                                  "key"
+                                ]
+                              },
+                              "required": [
+                                "field_id"
+                              ]
+                            }
+                          ],
+                          "if": {
+                            "properties": {
+                              "origin": {
+                                "const": "document"
+                              }
+                            }
+                          },
+                          "then": {
+                            "required": [
+                              "evidence"
+                            ]
+                          },
+                          "properties": {
+                            "key": {
+                              "type": "string",
+                              "enum": [
+                                "person.family_name",
+                                "person.given_name",
+                                "person.title",
+                                "person.former_names",
+                                "person.birth_date",
+                                "person.sex",
+                                "person.svnr",
+                                "person.citizenship",
+                                "person.birth_country",
+                                "person.marital_status",
+                                "person.marital_status_since",
+                                "person.phone",
+                                "person.email",
+                                "address.street",
+                                "address.house_number",
+                                "address.stair",
+                                "address.door",
+                                "address.postal_code",
+                                "address.city",
+                                "address.country",
+                                "insurance.health_insurer",
+                                "insurance.pension_insurer",
+                                "insurance.employer",
+                                "care.pflegegeld_level",
+                                "care.pflegegeld_authority",
+                                "care.uses_wheelchair",
+                                "bank.account_holder",
+                                "bank.iban",
+                                "fsw.customer_number"
+                              ],
+                              "description": "Shared personal-data vocabulary. Every form field that holds personal data maps to one of these keys, so one profile fills every form."
+                            },
+                            "field_id": {
+                              "type": "string",
+                              "minLength": 1,
+                              "description": "Form-specific field without a canonical key."
+                            },
+                            "value": {
+                              "type": [
+                                "string",
+                                "boolean",
+                                "integer"
+                              ],
+                              "description": "Dates as YYYY-MM-DD, booleans for checkboxes, option values for choices. Rendering into form formats happens server-side."
+                            },
+                            "origin": {
+                              "type": "string",
+                              "enum": [
+                                "user_stated",
+                                "document"
+                              ],
+                              "description": "Origins the agent may claim. user_stated = the user said or confirmed it in this conversation; document = explicitly contained in an uploaded document (evidence required)."
+                            },
+                            "evidence": {
+                              "properties": {
+                                "document_id": {
+                                  "type": "string",
+                                  "minLength": 1
+                                },
+                                "page": {
+                                  "type": "integer",
+                                  "minimum": 1.0
+                                },
+                                "quote": {
+                                  "type": "string",
+                                  "maxLength": 400,
+                                  "minLength": 1
+                                }
+                              },
+                              "additionalProperties": false,
+                              "type": "object",
+                              "required": [
+                                "document_id",
+                                "page",
+                                "quote"
+                              ],
+                              "description": "Verbatim proof inside one of the user's documents."
+                            },
+                            "subject": {
+                              "type": "string",
+                              "enum": [
+                                "applicant",
+                                "representative"
+                              ],
+                              "description": "For canonical keys: whose value this is. Ignored for field_id values.",
+                              "default": "applicant"
+                            }
+                          },
+                          "additionalProperties": false,
+                          "type": "object",
+                          "required": [
+                            "value",
+                            "origin"
+                          ]
+                        }
+                      ],
+                      "required": [
+                        "key"
+                      ]
+                    },
+                    "type": "array",
+                    "maxItems": 50
+                  }
+                },
+                "additionalProperties": false,
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "person_id": {
+                      "type": "string",
+                      "pattern": "^(self|p_[a-z0-9]{6,32})$",
+                      "description": "self = the signed-in user. Other persons are created with update_profile."
+                    },
+                    "updated": {
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "person.family_name",
+                          "person.given_name",
+                          "person.title",
+                          "person.former_names",
+                          "person.birth_date",
+                          "person.sex",
+                          "person.svnr",
+                          "person.citizenship",
+                          "person.birth_country",
+                          "person.marital_status",
+                          "person.marital_status_since",
+                          "person.phone",
+                          "person.email",
+                          "address.street",
+                          "address.house_number",
+                          "address.stair",
+                          "address.door",
+                          "address.postal_code",
+                          "address.city",
+                          "address.country",
+                          "insurance.health_insurer",
+                          "insurance.pension_insurer",
+                          "insurance.employer",
+                          "care.pflegegeld_level",
+                          "care.pflegegeld_authority",
+                          "care.uses_wheelchair",
+                          "bank.account_holder",
+                          "bank.iban",
+                          "fsw.customer_number"
+                        ],
+                        "description": "Shared personal-data vocabulary. Every form field that holds personal data maps to one of these keys, so one profile fills every form."
+                      },
+                      "type": "array"
+                    },
+                    "rejected": {
+                      "items": {
+                        "properties": {
+                          "key": {
+                            "type": "string",
+                            "enum": [
+                              "person.family_name",
+                              "person.given_name",
+                              "person.title",
+                              "person.former_names",
+                              "person.birth_date",
+                              "person.sex",
+                              "person.svnr",
+                              "person.citizenship",
+                              "person.birth_country",
+                              "person.marital_status",
+                              "person.marital_status_since",
+                              "person.phone",
+                              "person.email",
+                              "address.street",
+                              "address.house_number",
+                              "address.stair",
+                              "address.door",
+                              "address.postal_code",
+                              "address.city",
+                              "address.country",
+                              "insurance.health_insurer",
+                              "insurance.pension_insurer",
+                              "insurance.employer",
+                              "care.pflegegeld_level",
+                              "care.pflegegeld_authority",
+                              "care.uses_wheelchair",
+                              "bank.account_holder",
+                              "bank.iban",
+                              "fsw.customer_number"
+                            ],
+                            "description": "Shared personal-data vocabulary. Every form field that holds personal data maps to one of these keys, so one profile fills every form."
+                          },
+                          "code": {
+                            "type": "string",
+                            "enum": [
+                              "invalid_value",
+                              "evidence_required",
+                              "evidence_not_found"
+                            ]
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "key",
+                          "code",
+                          "message"
+                        ]
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "person_id",
+                    "updated",
+                    "rejected"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "401": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "404": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "409": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "415": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "422": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "500": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "503": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "504": {
+            "description": "Sanitized contract or authentication error"
+          }
+        }
+      }
+    },
+    "/api/v1/tools/list_documents": {
+      "post": {
+        "summary": "List Documents",
+        "operationId": "list_documents_api_v1_tools_list_documents_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "person_id": {
+                    "type": "string",
+                    "pattern": "^(self|p_[a-z0-9]{6,32})$",
+                    "description": "self = the signed-in user. Other persons are created with update_profile."
+                  }
+                },
+                "additionalProperties": false,
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "documents": {
+                      "items": {
+                        "properties": {
+                          "document_id": {
+                            "type": "string"
+                          },
+                          "filename": {
+                            "type": "string"
+                          },
+                          "document_type": {
+                            "type": "string",
+                            "enum": [
+                              "entlassungsbrief",
+                              "arztbrief",
+                              "befund_bildgebung",
+                              "laborbefund",
+                              "impfpass",
+                              "sonstiges"
+                            ]
+                          },
+                          "issued_at": {
+                            "type": "string",
+                            "format": "date"
+                          },
+                          "issuer": {
+                            "type": "string"
+                          },
+                          "person_id": {
+                            "type": "string",
+                            "pattern": "^(self|p_[a-z0-9]{6,32})$",
+                            "description": "self = the signed-in user. Other persons are created with update_profile."
+                          },
+                          "page_count": {
+                            "type": "integer",
+                            "minimum": 1.0
+                          },
+                          "extraction_status": {
+                            "type": "string",
+                            "enum": [
+                              "pending",
+                              "ready",
+                              "failed",
+                              "unsupported"
+                            ]
+                          },
+                          "uploaded_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        },
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "document_id",
+                          "filename",
+                          "document_type",
+                          "page_count",
+                          "extraction_status",
+                          "uploaded_at"
+                        ]
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "documents"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "401": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "404": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "409": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "415": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "422": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "500": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "503": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "504": {
+            "description": "Sanitized contract or authentication error"
+          }
+        }
+      }
+    },
+    "/api/v1/tools/extract_document_facts": {
+      "post": {
+        "summary": "Extract Document Facts",
+        "operationId": "extract_document_facts_api_v1_tools_extract_document_facts_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "document_id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "fact_types": {
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "identity",
+                        "recommendation",
+                        "open_task",
+                        "support_need",
+                        "vaccination_entry",
+                        "appointment"
+                      ]
+                    },
+                    "type": "array",
+                    "minItems": 1,
+                    "uniqueItems": true
+                  }
+                },
+                "additionalProperties": false,
+                "type": "object",
+                "required": [
+                  "document_id"
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "document_id": {
+                      "type": "string"
+                    },
+                    "document_type": {
+                      "type": "string",
+                      "enum": [
+                        "entlassungsbrief",
+                        "arztbrief",
+                        "befund_bildgebung",
+                        "laborbefund",
+                        "impfpass",
+                        "sonstiges"
+                      ]
+                    },
+                    "issued_at": {
+                      "type": "string",
+                      "format": "date"
+                    },
+                    "issuer": {
+                      "type": "string"
+                    },
+                    "facts": {
+                      "items": {
+                        "properties": {
+                          "fact_id": {
+                            "type": "string"
+                          },
+                          "type": {
+                            "type": "string",
+                            "enum": [
+                              "identity",
+                              "recommendation",
+                              "open_task",
+                              "support_need",
+                              "vaccination_entry",
+                              "appointment"
+                            ]
+                          },
+                          "sensitivity": {
+                            "type": "string",
+                            "enum": [
+                              "identity",
+                              "administrative",
+                              "health"
+                            ],
+                            "description": "For downstream filtering (e.g. the later MCP layer)."
+                          },
+                          "key": {
+                            "type": "string",
+                            "enum": [
+                              "person.family_name",
+                              "person.given_name",
+                              "person.title",
+                              "person.former_names",
+                              "person.birth_date",
+                              "person.sex",
+                              "person.svnr",
+                              "person.citizenship",
+                              "person.birth_country",
+                              "person.marital_status",
+                              "person.marital_status_since",
+                              "person.phone",
+                              "person.email",
+                              "address.street",
+                              "address.house_number",
+                              "address.stair",
+                              "address.door",
+                              "address.postal_code",
+                              "address.city",
+                              "address.country",
+                              "insurance.health_insurer",
+                              "insurance.pension_insurer",
+                              "insurance.employer",
+                              "care.pflegegeld_level",
+                              "care.pflegegeld_authority",
+                              "care.uses_wheelchair",
+                              "bank.account_holder",
+                              "bank.iban",
+                              "fsw.customer_number"
+                            ],
+                            "description": "identity facts only."
+                          },
+                          "value": {
+                            "type": [
+                              "string",
+                              "boolean",
+                              "integer"
+                            ],
+                            "description": "identity facts only."
+                          },
+                          "category": {
+                            "type": "string",
+                            "enum": [
+                              "rehabilitation",
+                              "kur",
+                              "pflegegeld",
+                              "mobile_pflege",
+                              "hauskrankenpflege",
+                              "hausarzt_kontrolle",
+                              "facharzt_kontrolle",
+                              "behandlungstermine",
+                              "ernaehrungsberatung",
+                              "heilbehelf_hilfsmittel",
+                              "krankentransport",
+                              "fahrtkosten",
+                              "rezeptgebuehrenbefreiung",
+                              "sozialberatung",
+                              "wohnraum_sicherheit",
+                              "psychosoziale_unterstuetzung",
+                              "sonstiges"
+                            ],
+                            "description": "recommendation and open_task facts only."
+                          },
+                          "setting": {
+                            "type": "string",
+                            "enum": [
+                              "stationaer",
+                              "ambulant",
+                              "zu_hause",
+                              "unbestimmt"
+                            ]
+                          },
+                          "rehab_field": {
+                            "type": "string",
+                            "enum": [
+                              "atemwege",
+                              "herz_kreislauf",
+                              "bewegungs_stuetzapparat",
+                              "neurologie",
+                              "rheumatologie",
+                              "stoffwechsel",
+                              "haut",
+                              "onkologie",
+                              "psychiatrie",
+                              "sonstige"
+                            ],
+                            "description": "rehabilitation/kur facts only, and only when the document names the field explicitly. Used to find a suitable facility; never explained or interpreted. Forces sensitivity=health."
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "empfohlen",
+                              "zu_pruefen",
+                              "geplant",
+                              "organisiert"
+                            ],
+                            "description": "As written in the document."
+                          },
+                          "area": {
+                            "type": "string",
+                            "enum": [
+                              "koerperpflege",
+                              "haushalt",
+                              "einkauf",
+                              "essen",
+                              "mobilitaet",
+                              "medikamente",
+                              "organisation",
+                              "transport",
+                              "sonstiges"
+                            ],
+                            "description": "support_need facts only."
+                          },
+                          "summary": {
+                            "type": "string",
+                            "maxLength": 200,
+                            "description": "Short administrative restatement without diagnosis or medical reasoning."
+                          },
+                          "timing_text": {
+                            "type": "string",
+                            "maxLength": 120
+                          },
+                          "responsible_text": {
+                            "type": "string",
+                            "maxLength": 120
+                          },
+                          "date": {
+                            "type": "string",
+                            "format": "date",
+                            "description": "vaccination_entry and appointment facts."
+                          },
+                          "evidence": {
+                            "properties": {
+                              "document_id": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "page": {
+                                "type": "integer",
+                                "minimum": 1.0
+                              },
+                              "quote": {
+                                "type": "string",
+                                "maxLength": 400,
+                                "minLength": 1
+                              }
+                            },
+                            "additionalProperties": false,
+                            "type": "object",
+                            "required": [
+                              "document_id",
+                              "page",
+                              "quote"
+                            ],
+                            "description": "Verbatim proof inside one of the user's documents."
+                          }
+                        },
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "fact_id",
+                          "type",
+                          "sensitivity",
+                          "evidence"
+                        ]
+                      },
+                      "type": "array"
+                    },
+                    "medical_content_excluded": {
+                      "const": true,
+                      "description": "Always true: diagnoses, findings, medication and medical reasoning are never extracted."
+                    },
+                    "truncated": {
+                      "type": "boolean"
+                    }
+                  },
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "document_id",
+                    "document_type",
+                    "facts",
+                    "medical_content_excluded",
+                    "truncated"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "401": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "404": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "409": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "415": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "422": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "500": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "503": {
+            "description": "Sanitized contract or authentication error"
+          },
+          "504": {
+            "description": "Sanitized contract or authentication error"
+          }
+        }
+      }
+    },
+    "/api/v1/statistik": {
+      "get": {
+        "summary": "Statistics",
+        "operationId": "statistics_api_v1_statistik_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
               }
             }
           }
@@ -28,8 +4207,8 @@
     },
     "/api/v1/leistungen/suche": {
       "post": {
-        "summary": "Search",
-        "operationId": "search_api_v1_leistungen_suche_post",
+        "summary": "Legacy Pdf Search",
+        "operationId": "legacy_pdf_search_api_v1_leistungen_suche_post",
         "requestBody": {
           "content": {
             "application/json": {
@@ -61,111 +4240,54 @@
               }
             }
           }
-        }
+        },
+        "deprecated": true
       }
     },
-    "/api/v1/zustaendigkeit": {
+    "/api/v1/documents": {
       "post": {
-        "summary": "Authority",
-        "operationId": "authority_api_v1_zustaendigkeit_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SituationRequest"
-              }
-            }
-          },
-          "required": true
-        },
+        "summary": "Upload Document",
+        "operationId": "upload_document_api_v1_documents_post",
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AuthorityResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
+                "schema": {}
               }
             }
           }
         }
       }
     },
-    "/api/v1/antrag": {
-      "post": {
-        "summary": "Application",
-        "operationId": "application_api_v1_antrag_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ApplicationRequest"
-              }
-            }
-          },
-          "required": true
-        },
+    "/api/v1/session": {
+      "delete": {
+        "summary": "Delete Session",
+        "operationId": "delete_session_api_v1_session_delete",
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApplicationResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
+                "schema": {}
               }
             }
           }
         }
       }
     },
-    "/api/v1/quellen": {
+    "/api/v1/drafts/{ref}/pdf": {
       "get": {
-        "summary": "Inventory",
-        "operationId": "inventory_api_v1_quellen_get",
+        "summary": "Draft Pdf",
+        "operationId": "draft_pdf_api_v1_drafts__ref__pdf_get",
         "parameters": [
           {
-            "name": "limit",
-            "in": "query",
-            "required": false,
+            "name": "ref",
+            "in": "path",
+            "required": true,
             "schema": {
-              "type": "integer",
-              "maximum": 100,
-              "minimum": 1,
-              "default": 50,
-              "title": "Limit"
-            }
-          },
-          {
-            "name": "offset",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "minimum": 0,
-              "default": 0,
-              "title": "Offset"
+              "type": "string",
+              "title": "Ref"
             }
           }
         ],
@@ -174,9 +4296,7 @@
             "description": "Successful Response",
             "content": {
               "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/InventoryResponse"
-                }
+                "schema": {}
               }
             }
           },
@@ -186,26 +4306,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/statistik": {
-      "get": {
-        "summary": "Statistics",
-        "operationId": "statistics_api_v1_statistik_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "type": "object",
-                  "title": "Response Statistics Api V1 Statistik Get"
                 }
               }
             }
@@ -338,8 +4438,14 @@
             "type": "string",
             "title": "Excerpt"
           },
-          "source": {
-            "$ref": "#/components/schemas/Source"
+          "citation": {
+            "type": "string",
+            "title": "Citation"
+          },
+          "read": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Read"
           },
           "id": {
             "type": "string",
@@ -350,133 +4456,11 @@
         "required": [
           "title",
           "excerpt",
-          "source",
+          "citation",
+          "read",
           "id"
         ],
         "title": "AnswerSource"
-      },
-      "ApplicationRequest": {
-        "properties": {
-          "anliegen": {
-            "type": "string",
-            "maxLength": 500,
-            "minLength": 2,
-            "title": "Anliegen"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "anliegen"
-        ],
-        "title": "ApplicationRequest"
-      },
-      "ApplicationResponse": {
-        "properties": {
-          "formulare": {
-            "items": {
-              "$ref": "#/components/schemas/SearchHit"
-            },
-            "type": "array",
-            "title": "Formulare"
-          },
-          "unterlagen": {
-            "items": {
-              "$ref": "#/components/schemas/SearchHit"
-            },
-            "type": "array",
-            "title": "Unterlagen"
-          },
-          "stellen": {
-            "items": {
-              "$ref": "#/components/schemas/Carrier"
-            },
-            "type": "array",
-            "title": "Stellen"
-          },
-          "quellen": {
-            "items": {
-              "$ref": "#/components/schemas/SearchHit"
-            },
-            "type": "array",
-            "title": "Quellen"
-          },
-          "offene_punkte": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Offene Punkte"
-          },
-          "hinweis": {
-            "type": "string",
-            "title": "Hinweis",
-            "default": "Checkliste zur Vorbereitung, keine Einreichung und keine Anspruchszusage. Keine personenbezogenen Felder werden ausgefüllt."
-          }
-        },
-        "type": "object",
-        "required": [
-          "formulare",
-          "unterlagen",
-          "stellen",
-          "quellen",
-          "offene_punkte"
-        ],
-        "title": "ApplicationResponse"
-      },
-      "AuthorityResponse": {
-        "properties": {
-          "traeger": {
-            "items": {
-              "$ref": "#/components/schemas/Carrier"
-            },
-            "type": "array",
-            "title": "Traeger"
-          },
-          "quellen": {
-            "items": {
-              "$ref": "#/components/schemas/SearchHit"
-            },
-            "type": "array",
-            "title": "Quellen"
-          },
-          "offene_punkte": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Offene Punkte"
-          },
-          "hinweis": {
-            "type": "string",
-            "title": "Hinweis",
-            "default": "Belegte Nennungen im Bestand; die individuelle Zuständigkeit ist damit nicht verbindlich festgestellt."
-          }
-        },
-        "type": "object",
-        "required": [
-          "traeger",
-          "quellen",
-          "offene_punkte"
-        ],
-        "title": "AuthorityResponse"
-      },
-      "Carrier": {
-        "properties": {
-          "name": {
-            "type": "string",
-            "title": "Name"
-          },
-          "beleg": {
-            "$ref": "#/components/schemas/SearchHit"
-          }
-        },
-        "type": "object",
-        "required": [
-          "name",
-          "beleg"
-        ],
-        "title": "Carrier"
       },
       "HTTPValidationError": {
         "properties": {
@@ -490,99 +4474,6 @@
         },
         "type": "object",
         "title": "HTTPValidationError"
-      },
-      "InventoryEntry": {
-        "properties": {
-          "document_id": {
-            "type": "string",
-            "title": "Document Id"
-          },
-          "title": {
-            "type": "string",
-            "title": "Title"
-          },
-          "filename": {
-            "type": "string",
-            "title": "Filename"
-          },
-          "sha256": {
-            "type": "string",
-            "title": "Sha256"
-          },
-          "seiten_indexiert": {
-            "type": "integer",
-            "title": "Seiten Indexiert"
-          },
-          "datenstand": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Datenstand"
-          },
-          "importiert_am": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Importiert Am"
-          }
-        },
-        "type": "object",
-        "required": [
-          "document_id",
-          "title",
-          "filename",
-          "sha256",
-          "seiten_indexiert",
-          "datenstand",
-          "importiert_am"
-        ],
-        "title": "InventoryEntry"
-      },
-      "InventoryResponse": {
-        "properties": {
-          "gesamt": {
-            "type": "integer",
-            "title": "Gesamt"
-          },
-          "quellen": {
-            "items": {
-              "$ref": "#/components/schemas/InventoryEntry"
-            },
-            "type": "array",
-            "title": "Quellen"
-          },
-          "limit": {
-            "type": "integer",
-            "title": "Limit"
-          },
-          "offset": {
-            "type": "integer",
-            "title": "Offset"
-          },
-          "hinweis": {
-            "type": "string",
-            "title": "Hinweis",
-            "default": "Datenstand bezeichnet den angegebenen Quellenstand, nicht den Importzeitpunkt. Null bedeutet: nicht erfasst."
-          }
-        },
-        "type": "object",
-        "required": [
-          "gesamt",
-          "quellen",
-          "limit",
-          "offset"
-        ],
-        "title": "InventoryResponse"
       },
       "QuestionRequest": {
         "properties": {
@@ -671,22 +4562,6 @@
           "hits"
         ],
         "title": "SearchResponse"
-      },
-      "SituationRequest": {
-        "properties": {
-          "lebenssituation": {
-            "type": "string",
-            "maxLength": 500,
-            "minLength": 2,
-            "title": "Lebenssituation"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "lebenssituation"
-        ],
-        "title": "SituationRequest"
       },
       "Source": {
         "properties": {

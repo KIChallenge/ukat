@@ -41,3 +41,18 @@ def test_scanned_pdf_is_not_reported_as_indexed(tmp_path):
     assert result["indexed_pages"] == 0
     assert result["empty_pages"] == [1]
     assert result["sha256"] == hashlib.sha256(pdf.read_bytes()).hexdigest()
+
+
+def test_legacy_dashboard_search_preserves_real_pdf_references(tmp_path,monkeypatch):
+    from fastapi.testclient import TestClient
+    from backend.main import create_app
+    from tests.fixtures import FixtureExecutor
+    store=populated_store(tmp_path)
+    monkeypatch.setenv('SV_KNOWLEDGE_DB',str(store.path))
+    with TestClient(create_app(FixtureExecutor(),telemetry_path=tmp_path/'queries.sqlite')) as client:
+        response=client.post('/api/v1/leistungen/suche',json={'query':'Rehabilitation'})
+        assert response.status_code==200
+        hit=response.json()['hits'][0]
+        assert hit['source']=={'document_id':'reha','filename':'reha.pdf','sha256':'a'*64,'page':1}
+        assert 'PDF' in response.json()['notice']
+        assert client.post('/api/v1/leistungen/suche',json={'query':'Reha','limit':1.0}).status_code==422

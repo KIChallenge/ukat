@@ -1,178 +1,167 @@
-# Schnittstelle für das Dashboard-Team
+# Dashboard API contract
 
-Stand: 5. November 2026, Backend-Ausbau gemäß Prioritäten 14:30. Alle
-Fachfunktionen verwenden freigegebene Unterlagen, ohne Benutzerkonten.
-Abfragen erzeugen ausschließlich anonyme Einträge im lokalen Themenprotokoll.
-Fallverwaltung, Uploads und Formularexport sind noch nicht implementiert.
+5 November 2026. Active repository: **private** `Samuelk0nrad/sv-ki-challenge`.
+Backend changes are on `codex/backend-ausbau`; availability on the live server
+must be checked via `/health`. Local verification is not a live deployment.
 
-> Aktuelle Umsteuerung: Die Fachwerkzeuge werden auf Samuels Paket
-> `sv-knowledge` und dessen 13 englische Vertragsnamen umgestellt.
-> `leistungen_suchen` wird durch `search_knowledge` ersetzt. Die unten
-> beschriebenen deutschen Werkzeuge sind der bisherige Entwurfsstand und
-> werden nicht weitergebaut. Verbindlicher neuer Vertrag folgt mit
-> `knowledge/contracts/sv-lotse-tools.schema.json`; siehe `docs/aufgaben.md`.
+## Canonical tool endpoints
 
-## Bisheriger Entwurfsstand 14:30
+`POST /api/v1/tools/{name}` accepts exactly the request object defined in
+`knowledge/contracts/sv-lotse-tools.schema.json` and returns the corresponding
+response object. The same names, descriptions, arguments and results are
+available through MCP at `/mcp`. `GET /api/v1/tools` lists `name`, `description`,
+`privacy`, `available`. All 14 names are registered, including planned tools;
+`available: false` means the installed library cannot execute that tool yet.
 
-### Quellen und Vorbereitung
-
-- `POST /api/v1/zustaendigkeit` mit `{"lebenssituation":"Rehabilitation"}`:
-  `traeger` (Name + `beleg` als Fundstelle), `quellen`, `offene_punkte`, `hinweis`.
-  Das sind belegte Nennungen, keine endgültige Zuständigkeitsentscheidung.
-- `POST /api/v1/antrag` mit `{"anliegen":"Rehabilitation"}`:
-  `formulare`, `unterlagen` (beides Fundstellen), `stellen` (Name + Beleg),
-  `quellen`, `offene_punkte`, `hinweis`. Keine persönlichen Angaben senden;
-  das Backend füllt keine personenbezogenen Formularfelder aus.
-- `GET /api/v1/quellen?limit=50&offset=0`: `gesamt`, `quellen`, `limit`,
-  `offset`, `hinweis`. Jede Quelle enthält `document_id`, `title`, `filename`,
-  `sha256`, `seiten_indexiert`, `datenstand` und `importiert_am`.
-  `datenstand: null` heißt unbekannt; Importdatum ist kein Gültigkeitsdatum.
-
-### Anonyme Statistik
-
-`GET /api/v1/statistik` liefert:
-
-```json
-{
-  "gesamt": 12,
-  "ohne_treffer": 3,
-  "themen": [{"thema":"rehabilitation","anzahl":8,"ohne_treffer":1}],
-  "wissensluecken": [{"thema":"rehabilitation","frage_kurz":"Frage zum Thema rehabilitation","anzahl":1,"zuletzt":"2026-11-05T13:30:00+00:00"}],
-  "letzte_abfragen": [{"thema":"rehabilitation","frage_kurz":"Frage zum Thema rehabilitation","trefferzahl":0,"zeitpunkt":"2026-11-05T13:30:00+00:00"}],
-  "quelle": "Lokales anonymes Abfrageprotokoll",
-  "hinweis": "Es werden ausschließlich feste Themenzusammenfassungen gespeichert."
-}
-```
-
-Leerer Bestand: Zähler `0`, alle Listen leer. `wissensluecken` fasst
-Nulltreffer pro Thema zusammen; `letzte_abfragen` enthält maximal 50
-Einträge, neueste zuerst. Zeiten sind UTC/ISO 8601; im Dashboard lokal
-darstellen. Statistikabrufe und interne Suchläufe zählen nicht als Fragen.
-
-**Datenschutz:** `frage_kurz` ist absichtlich keine abgeschnittene Originalfrage.
-Es wird nur ein festes Themenlabel gespeichert. Damit gelangen auch
-unbekannte Personennamen, SV-Nummern und Geburtstage nicht in diese
-Statistik. Unbekannte Themen heißen `sonstiges`; Detailfragen für die
-Knowledge Base müssen separat mit synthetischen Beispielen abgestimmt werden.
-
-### Azure-Antwort
-
-`POST /api/v1/frage` mit `{"frage":"Was ist Rehabilitationsgeld?"}`.
-`frage`: getrimmt 2–500 Zeichen; keine weiteren Felder. Nur synthetische
-Situationen verwenden und im Frontend darauf hinweisen. Die Frage wird an
-Azure übertragen; das anonyme Statistikprotokoll ist keine Anonymisierung
-dieser Übertragung. Der Azure-Schlüssel bleibt ausschließlich auf dem Server.
-
-Antwortfelder:
-
-| Feld | Bedeutung |
+| Public tools | Private tools |
 | --- | --- |
-| `status` | `belegt` oder `nicht_belegt` |
-| `antwort` | Anzeigetext; bei `belegt` geprüfte Originalzitate mit `[Q1]` usw. |
-| `quellen` | Verwendete Fundstellen wie unten, ergänzt um `id` (`Q1`, ...); IDs gelten nur für diese Antwort |
-| `aussagen` | Liste mit `text`, `quellen_id`, `beleg`; `text` entspricht dem technisch geprüften Originalbeleg |
-| `modell` | Konfigurierter Azure-Deployment-Name oder `null`, wenn keine belegte Modellantwort vorliegt |
-| `hinweis` | Grenzen der Orientierung; sichtbar anzeigen |
+| `search_knowledge`, `read_law_section`, `read_source_page`, `list_sources` | `get_profile`, `update_profile` |
+| `list_benefits`, `get_benefit`, `lookup_medication` | `list_documents`, `extract_document_facts` |
+| `list_forms`, `get_form` | `prefill_form` |
 
-Bei der Belegprüfung werden Leerraum und PDF-Silbentrennungen zwischen
-Buchstaben vereinheitlicht; Zahlenbereiche bleiben erhalten. Ein zusätzliches
-äußeres Anführungszeichenpaar darf entfallen.
-
-Das Backend veröffentlicht nur überprüfte Zitate, keine frei formulierten
-Modell-Paraphrasen. Ein echtes Zitat garantiert noch keine fachliche
-Relevanz oder Aktualität. Quellen mit Datei und PDF-Seite sichtbar neben
-der Antwort anzeigen; Text als Klartext rendern.
-
-Ohne Treffer oder bei nicht belegbarer Ausgabe kommt HTTP 200 mit
-`status: "nicht_belegt"`, `antwort: "Das weiß ich nicht. …"`, `quellen: []`,
-`aussagen: []`, `modell: null`. Keine leeren Quellenkarten anzeigen und kein
-Ergebnis als Anspruchsentscheidung darstellen.
-
-Fehler (jeweils JSON mit `detail`):
-
-- HTTP 422: ungültige Frage.
-- HTTP 429: gemeinsames KI-Budget ausgeschöpft; `Retry-After: 60`. Wiederholen nach Wartezeit ermöglichen.
-- HTTP 503: Azure serverseitig nicht konfiguriert oder Zugang abgelehnt; Suche und übrige Werkzeuge bleiben verfügbar.
-- HTTP 502: KI-Dienst oder KI-Ausgabe fehlerhaft/unvollständig.
-- HTTP 504: Zeitüberschreitung. Eingabe erhalten und Wiederholen anbieten.
-
-Während des Aufrufs Ladezustand anzeigen und doppeltes Absenden verhindern.
-Die Standardgrenzen sind zehn Aufrufe pro Minute je Backend-Prozess,
-höchstens zwei gleichzeitig und 30 Sekunden für den Azure-HTTP-Aufruf.
-Die Statistik zählt die gefundenen Fundstellen vor dem Modellaufruf;
-`nicht_belegt` nach der Modellprüfung ist nicht automatisch ein Nulltreffer.
-
-## Lokal verbinden
-
-Backend: `http://127.0.0.1:8765`
-
-Interaktive OpenAPI-Dokumentation: `http://127.0.0.1:8765/docs`
-
-CORS erlaubt `http://localhost:5173` und `http://127.0.0.1:5173`.
-Weitere Frontend-Adressen müssen in `SV_CORS_ORIGINS` eingetragen werden.
+Use `/api/...` in the dashboard. `/v1/tools/...` is a local compatibility alias
+and is **not** routed to the API by the current production nginx configuration.
+There are no German MCP tool names or `/zustaendigkeit` / `/antrag` endpoints.
 
 ```javascript
-const response = await fetch(`${backendUrl}/api/v1/leistungen/suche`, {
+const response = await fetch(`${apiBase}/api/v1/tools/search_knowledge`, {
   method: "POST",
   headers: { "Content-Type": "application/json" },
-  body: JSON.stringify({ query: "Rehabilitation", limit: 5 }),
+  body: JSON.stringify({ query: "Pflegegeld", limit: 5 }),
 });
-if (!response.ok) throw new Error(`Suche fehlgeschlagen: ${response.status}`);
-const result = await response.json();
+const body = await response.json();
+if (!response.ok) throw new Error(body.error?.message ?? "Search failed");
 ```
 
-## Antwortvertrag
+Search results are in `results`, with `title`, `content`, `citation` and
+`read: { tool, args }`, plus contract-specific metadata. Render `content` and
+`citation` as plain text. For “Read more”, call the named reader with its exact
+arguments. Do not turn a citation into an invented file URL. Source-page
+numbers may differ from printed page labels. `source_status` distinguishes
+searched, missing-index and unavailable source types; zero results with
+unavailable sources is not proof that the answer is absent from the corpus.
+
+The JSON contract defines byte limits, strict integers, filters, pagination
+and supported IDs. `search_knowledge.query` is limited to **512 UTF-8 bytes**,
+not 512 characters. Use the published `next`/offset values for reader windows.
+
+Errors have `{ "error": { "code", "message", "retryable" } }`:
+
+| HTTP | Meaning |
+| --- | --- |
+| 400 | Arguments violate the contract / invalid multipart input |
+| 401 | Private operation requires a verified server-side account |
+| 404 | Unknown record or tool not implemented by the installed library |
+| 409 | Document extraction pending |
+| 413 / 415 | Upload too large / unsupported type |
+| 422 | Document extraction failed |
+| 500 | Sanitized internal failure |
+| 503 | Search unavailable or output exceeds budget |
+| 504 | Tool deadline exceeded |
+
+Keep the input, show a readable error, and offer retry only when appropriate.
+Private bodies and validation errors never echo invalid submitted values.
+
+## Private forms, profiles and documents
+
+Private tool calls, uploads, downloads and deletion require
+`Authorization: Bearer <token>`. The current prototype maps one server-side
+secret to one **synthetic test account**. This is not multi-user authentication.
+Dashboard personas and `X-Session-Id` do not grant access. Do not embed the
+shared token in a public JS bundle or store real personal/health information.
+Without configured authentication, private operations stay disabled.
+
+- Upload: `POST /api/v1/documents`, multipart `file` (PDF/JPEG/PNG, up to
+  15 MiB and 30 pages), optional `person_id`. Returns a document entry and
+  `facts` count. Processing runs immediately; `extraction_status` can be
+  `ready`, `unsupported`, or `failed`. Check status before extracting facts.
+- Extract: `POST /api/v1/tools/extract_document_facts` with `document_id` and
+  optional `fact_types`, as defined in the contract. Display each fact's
+  evidence page/quote and sensitivity; the extraction is not a diagnosis.
+- Prefill: `POST /api/v1/tools/prefill_form` with the contract request.
+  Render missing fields, rejected inputs and conflicts. An incomplete draft
+  must remain visibly incomplete; never represent a generated file as submitted.
+- Download: authenticated `GET /api/v1/drafts/{file_ref}/pdf` (also accepts
+  the owned `draft_id`), `application/pdf`, fixed filename `form-draft.pdf`,
+  `Cache-Control: no-store`. Fetch as a blob with Authorization, then offer a
+  download. A bare link cannot send the Bearer header.
+- Delete: `DELETE /api/v1/session` deletes the account's private profile,
+  documents and drafts; response `{ "deleted": <record count> }`.
+
+Private records are separate from the public search index and expire after
+24 hours on access. The current implementation **persists** drafts/documents;
+it is not a stateless anonymous demo. Private HTTP responses use `no-store`.
+Production nginx still has a 64 KiB limit; the upload location needs a scoped
+16 MiB limit before larger uploads can be used live.
+
+If Azure is configured, the Knowledge package also sends document text/images
+to Azure for extraction/transcription. Without Azure, text PDFs use rules;
+photos/scans are unsupported. Documents are not sent to the embedding provider.
+Only synthetic or supplied anonymized challenge examples may be used here.
+
+## Azure answers
+
+`POST /api/v1/frage` with `{ "frage": "Was ist Pflegegeld?" }`, 2–500 trimmed
+characters. The backend calls `search_knowledge` and Azure; the browser never
+needs an Azure key. Questions are transmitted to Azure when evidence exists;
+the anonymous statistics log does not anonymize that transmission.
+
+Response: `status` (`belegt` / `nicht_belegt`), `antwort`, `quellen`, `aussagen`,
+`modell`, `hinweis`. Each source has **`id`, `title`, `excerpt`, `citation`,
+`read`**. Migrate the old `quellen[].source.filename/page` rendering to
+`citation` and `read`. Claims have `text`, `quellen_id`, `beleg`.
+
+The response consists of verified original quotations. A source quote is not
+an entitlement decision or a guarantee of clinical relevance. Render text,
+source labels and the orientation notice visibly. No evidence yields HTTP 200,
+`nicht_belegt`, an honest “Das weiß ich nicht.” and empty sources/claims.
+
+Question validation uses HTTP 422 (`detail`). Azure errors use `detail`:
+429 with `Retry-After: 60` (shared budget), 503 (not configured/access denied),
+502 (upstream/invalid model output), 504 (timeout). Retrieval errors before
+Azure use the tool `error` object above. Support both error shapes. The model
+budget is 10 calls/minute per process, at most two concurrent calls; default
+Azure timeout 30 seconds. Avoid duplicate submission and preserve input.
+
+## Anonymous dashboard statistics
+
+`GET /api/v1/statistik` returns:
 
 ```json
 {
-  "query": "Rehabilitation",
-  "hits": [
-    {
-      "title": "Titel der importierten Quelle",
-      "excerpt": "Originalauszug aus einer einzelnen PDF-Seite",
-      "source": {
-        "document_id": "stabile-dokumentkennung",
-        "filename": "datei.pdf",
-        "sha256": "SHA-256 des vollständigen Quelldokuments",
-        "page": 1
-      }
-    }
-  ],
-  "notice": "Hinweis auf Grenzen der Suche"
+  "gesamt": 3,
+  "ohne_treffer": 1,
+  "themen": [{"thema":"pflege","anzahl":3,"ohne_treffer":1}],
+  "wissensluecken": [{"tool_name":"search_knowledge","thema":"pflege","anzahl":1,"zuletzt":"2026-11-05T15:00:00+00:00"}],
+  "letzte_abfragen": [{"zeitpunkt":"2026-11-05T15:00:00+00:00","tool_name":"search_knowledge","thema":"pflege","trefferzahl":0}],
+  "quelle": "Lokales anonymes Werkzeugprotokoll.",
+  "hinweis": "Only tool name, fixed topic, result count and UTC timestamp."
 }
 ```
 
-`page` ist die PDF-Seite, gezählt ab 1, nicht zwingend die gedruckte
-Seitennummer. `excerpt` ist Klartext; in React als Text rendern, nie als HTML.
-Es gibt derzeit keinen Download-Endpunkt; aus dem Dateinamen keinen Link erfinden.
+No `frage_kurz`, question text, tool arguments, form values, account IDs,
+document IDs or tokens are stored. Unknown topics are `sonstiges`.
+`gesamt` counts successful tool calls; zero-hit knowledge gaps count only
+successful `search_knowledge` calls. Technical failures do not count as gaps.
+Azure's internal search counts once; evaluations do not record queries.
+Recent calls: at most 50, newest first. Empty data: zero counters/empty lists.
+Render UTC timestamps in local time. Statistics do not collect private content.
 
-## Zustände und Fehler
+## Transition and health
 
-- Vor Suche: Eingabefeld mit Beispiel „Rehabilitation“.
-- Während Suche: Ladezustand und wiederholtes Absenden verhindern.
-- `hits: []`: „Keine passende Fundstelle gefunden. Versuche einen anderen Suchbegriff.“
-- `GET /health` mit `knowledge_ready: false`: „Die Wissensbasis ist noch nicht importiert.“
-- HTTP 422: ungültige Eingabe; `query` nach Trimmen 2–500 Zeichen,
-  `limit` ganzzahlig 1–10; weitere Felder sind nicht zulässig.
-- Netzwerkfehler/5xx: verständliche Fehlermeldung mit Wiederholen-Option.
-- Fundstellen sind keine bestätigten Leistungsansprüche. Quellenhinweise immer anzeigen.
+`POST /api/v1/leistungen/suche` temporarily preserves the old `{ query, hits,
+notice }` shape for the existing dashboard. It searches the **old PDF-only
+SQLite database** (`SV_KNOWLEDGE_DB`), not the new laws/EKO/benefits index.
+This deliberately avoids invented PDF filenames/hashes for non-PDF sources.
+The notice labels the limited corpus. It is not a new German MCP tool and is
+not included in the new tool statistics. Migrate to `search_knowledge` for the
+complete knowledge corpus.
 
-## Gemeinsame MCP-Werkzeuge
+`GET /health` returns `status`, `runtime_ready`, `knowledge_ready`,
+`available_tools`, `tool_count`, `version`. HTTP 200 alone does not establish
+knowledge readiness. Show a “knowledge unavailable” state when readiness is
+false. The old `indexed_pages` field is not part of the new health contract.
 
-Am Endpunkt `/mcp`, alle als lesend gekennzeichnet und mit denselben
-Fachfunktionen wie REST:
-
-| Werkzeug | Eingabe | REST-Gegenstück |
-| --- | --- | --- |
-| `leistungen_suchen` | `query`, optional `limit` (1–10, Standard 5) | `POST /api/v1/leistungen/suche` |
-| `zustaendigkeit_finden` | `lebenssituation` | `POST /api/v1/zustaendigkeit` |
-| `antrag_vorbereiten` | `anliegen` | `POST /api/v1/antrag` |
-| `quellen_auflisten` | optional `limit` (1–100, Standard 50), `offset` (ab 0) | `GET /api/v1/quellen` |
-
-Die drei Texteingaben sind jeweils 2–500 Zeichen nach Trimmen; unbekannte
-Argumente werden abgelehnt. Kein Werkzeug füllt persönliche Felder aus.
-Antragsvorbereitung und Zuständigkeit liefern bei fehlenden Belegen offene
-Punkte, keine geratenen Stellen oder Formulare. Die konservativen Regeln
-berücksichtigen explizite Kontakt-/Zuständigkeitsbelege und Negationen;
-eine individuelle Versicherungszuordnung erfordert fachliche Prüfung.
-Azure `/api/v1/frage` ist eine zusätzliche REST-Funktion, kein fünftes MCP-Werkzeug.
+Local API: `http://127.0.0.1:8765`, interactive schema `/docs`.
+Default CORS: localhost/127.0.0.1 port 5173. Production frontend and API share
+`https://svagent.markusstoeger.com`; configure extra origins server-side.
