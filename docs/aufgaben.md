@@ -1,5 +1,21 @@
 # Gemeinsame Aufgabenliste — Team ukat
 
+## Prioritäten — Stand 14:30, 5. November 2026
+
+| Reihenfolge | Aufgabe | Verantwortlich | Status | Abnahme |
+| --- | --- | --- | --- | --- |
+| 1 | PR #1 merge-fertig machen | Markus + Codex | in Arbeit | Aktuelles `main` integriert, Tests grün, PR aus Draft nehmen; Merge separat |
+| 2 | `zustaendigkeit_finden`, `antrag_vorbereiten`, `quellen_auflisten` | Markus + Codex | offen | Quellen in jeder Ausgabe, verständliche Werkzeugbeschreibungen; keine personenbezogenen Formularfelder |
+| 3 | Anonymes Abfrageprotokoll und `GET /api/v1/statistik` | Markus + Codex | offen | Thema, Trefferzahl und Zeit; keine Namen, SV-Nummern oder Geburtsdaten; Dashboard-Vertrag ergänzt |
+| 4 | `wissen/testfragen.yaml` und Trefferquoten-Skript | Markus + Codex | offen | Erwartete Quelle/Seite je Frage; reproduzierbare Quote und sichtbare Wissenslücken |
+| 5 | Azure: `POST /api/v1/frage` | Markus + Codex | offen | Quellenpflicht, ehrliches „weiß ich nicht“, Schlüssel nur serverseitig |
+
+**Betrieb:** Gepushte Änderungen am verfolgten Branch werden nach etwa zwei
+Minuten auf `svagent.markusstoeger.com` live. Vor **jedem** Push die Tests
+ausführen. Quellen-PDFs kommen nach `wissen/quellen/`; den automatischen
+Import und den Deploy-Workflow betreut Claude. Nach dem Merge von PR #1
+stellt Claude den Server auf `main` um. Hosting wird von Codex nicht verändert.
+
 Vor jeder Aufgabe lesen. Vor Beginn den Status auf **in Arbeit** setzen;
 nach Abschluss Ergebnis und verbleibende Einschränkungen eintragen.
 Änderungen an gemeinsam genutzten Schnittstellen hier festhalten.
@@ -10,7 +26,7 @@ nach Abschluss Ergebnis und verbleibende Einschränkungen eintragen.
 | --- | --- |
 | Markus + Codex | `backend/`: Suche, Azure, Geschäftslogik, MCP-Werkzeuge und Dashboard-API; zugehörige Backend-Tests |
 | Person 2 | Dashboard und Frontend |
-| Person 3 | Synthesizer: sensible Daten behandeln, lesbare und strukturierte Ausgaben |
+| Person 3 | Knowledge Base: freigegebene Quellen-PDFs unter `wissen/quellen/`, Quellenqualität und fachliche Prüfung |
 | Claude | Hosting, Deploy-Workflow und Connector-Anbindung; eigener Branch und eigener Worktree; keine Änderungen an `backend/` |
 
 Claude konfiguriert das Backend über die Variablen aus `.env.example`,
@@ -25,9 +41,9 @@ Backend-Konfiguration zuerst hier als Abhängigkeit festhalten.
 | Backend lokal als Grundlage starten | Codex | erledigt | Port 8765; 61 PDF-Seiten lokal importiert; keine Modellaufrufe und keine privaten Fälle |
 | Laufende Hosting-Arbeiten an Claude abgeben | Codex | erledigt | Eigene Tunnel beendet; nicht committete Hosting-Entwürfe samt Testentwurf unter `.local/hosting-handoff/` gesichert und aus dem aktiven Arbeitsstand genommen; Backend unverändert |
 | Hosting, Deploy-Workflow und echte Connector-Anbindung | Claude | zugewiesen | Eigener Branch/Worktree; Backend über Umgebungsvariablen konfigurieren |
-| Azure-Assistent, nächste Backend-Ausbaustufe | Codex | offen | Vorgehensweise gemeinsam besprechen, bevor neue Funktionen umgesetzt werden |
+| Azure-Assistent, nächste Backend-Ausbaustufe | Codex | offen | Nach Prioritäten 1–4, siehe Stand 14:30 |
 | Dashboard und Frontend | Person 2 | zugewiesen | API-Vertrag: `docs/frontend-api.md` |
-| Synthesizer | Person 3 | zugewiesen | Ein-/Ausgabe und Freigabeverhalten später gemeinsam abstimmen |
+| Knowledge Base | Person 3 | zugewiesen | Quellen unter `wissen/quellen/`; erwartete Quelle/Seite für Evaluationsfragen fachlich prüfen |
 
 ## Hosting-Erkenntnisse aus den bisherigen Versuchen
 
