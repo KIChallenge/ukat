@@ -6,8 +6,8 @@ import QuellenSuche from './QuellenSuche.jsx'
 
 // Eine Antwort des Lotsen: Text als Markdown mit Quellenverweisen, aufklappbare Quellen mit markierten
 // Belegstellen, Aktionen. Ein Abzeichen gibt es nur, wenn die Antwort nicht belegt oder aufgezeichnet ist.
-// Mit Erklärung (KI-Umschreibung aus dem Stream) steht sie oben; die geprüften Originalzitate bleiben getrennt
-// darunter sichtbar (docs/frontend-api.md: Umschreibung nie mit wörtlichen Zitaten vermischen).
+// Mit Erklärung zeigen wir den Gesprächstext. Originalbelege bleiben in den aufklappbaren Quellen,
+// statt den gleichen Inhalt als zweiten Textblock in der Unterhaltung zu wiederholen.
 export default function Antwort({ nachricht, gesperrt = false, onWiederholen }) {
   const { daten, demo } = nachricht
   const belegt = daten.status === 'belegt'
@@ -58,7 +58,7 @@ export default function Antwort({ nachricht, gesperrt = false, onWiederholen }) 
       {!belegt && <QuellenSuche frage={nachricht.frage} />}
 
       <div className="aktionen">
-        <KopierKnopf text={[daten.erklaerung?.text, daten.antwort].filter(Boolean).join('\n\n')} />
+        <KopierKnopf text={daten.erklaerung?.text || daten.antwort} />
         <button
           type="button"
           className="icon-knopf icon-knopf--klein"
@@ -74,20 +74,9 @@ export default function Antwort({ nachricht, gesperrt = false, onWiederholen }) 
   )
 }
 
-// Erklärung und geprüfte Zitate; ohne Erklärung nur die Zitate (gleiches Bild wie der Zwischenstand beim Streamen).
+// Ohne Erklärung bleibt die vorhandene Antwort sichtbar, etwa bei einer ehrlichen Nichtwissen-Antwort.
 function AntwortText({ daten, quellenIds, onVerweis }) {
-  const erklaerung = daten.erklaerung?.text
-  if (!erklaerung) return <Markdown text={daten.antwort} quellenIds={quellenIds} onVerweis={onVerweis} />
-  return (
-    <>
-      <Markdown text={erklaerung} quellenIds={quellenIds} onVerweis={onVerweis} />
-      {daten.antwort && (
-        <div className="belege">
-          <Markdown text={daten.antwort} quellenIds={quellenIds} onVerweis={onVerweis} />
-        </div>
-      )}
-    </>
-  )
+  return <Markdown text={daten.erklaerung?.text || daten.antwort} quellenIds={quellenIds} onVerweis={onVerweis} />
 }
 
 function KopierKnopf({ text }) {
