@@ -1,0 +1,78 @@
+# Frontend notes (hand-over file for people and AI sessions)
+
+Read this first when you continue the frontend in a new session. Keep it current: update the status table and
+"Open questions" whenever something changes. No secrets in this file (the repository is public).
+
+## Goal
+Dashboard for the SV-Lotse (KI Challenge 2026, Use Case 1): find benefits and documents of the Austrian social
+insurance, always with sources. Jury criteria that matter for the UI: transparency (sources, limits, "unknown stays
+unknown"), usability and understandable language, a convincing 15-minute demo, realistic path to production.
+Hard limit of the product: no diagnoses, no interpretation of medical findings, no therapy or medication advice.
+
+## Stack and how to run
+Vite 8 + React 19, plain CSS with variables (`src/index.css`), no UI framework. Node >= 20.19 (or >= 22.12).
+
+```
+cd frontend
+npm ci            # exact versions from package-lock.json (the server does the same)
+npm run dev       # http://localhost:5173 (strictPort: fails instead of switching to 5174)
+npm run build     # production build into dist/
+```
+Windows: if `npm` is "not recognized" in a terminal that was opened before Node was installed, restart the app that
+hosts the terminal, or call `& 'C:\Program Files\nodejs\npm.cmd' run dev`.
+
+The dev server proxies `/api` and `/health` to `https://svagent.markusstoeger.com` (override with
+`VITE_PROXY_TARGET=http://127.0.0.1:8765` in `frontend/.env.local`). Code always calls relative paths (`/api/...`).
+The server builds `frontend/` automatically (`npm ci && npm run build`) and serves `dist/` on the same domain.
+
+## Structure (`src/`)
+| File | Purpose |
+| --- | --- |
+| `main.jsx`, `App.jsx` | Entry; owns "who is logged in" and the font-size switch |
+| `api.js` | The only place that talks to the backend (`anfrage`, `getHealth`, `sucheLeistungen`, `beschreibeFehler`) |
+| `text.js` | Pure helpers: `lesbar` (joins PDF hyphenation, maps symbol-font checkboxes to a box), `teileNachTreffern` (highlighting) |
+| `storage.js` | localStorage with try/catch (must work without storage) |
+| `personas.js` | Demo personas (fictional) + guest; example searches that return hits |
+| `components/` | `Header`, `LoginScreen`, `Dashboard`, `SearchPanel`, `HitCard`, `BackendStatus` |
+
+## Backend contract (source of truth: `docs/frontend-api.md` on the backend branches)
+- `GET /health` -> `{status, knowledge_ready, indexed_pages, version}`
+- `POST /api/v1/leistungen/suche` `{query (2-500), limit (1-10)}` -> `{query, hits[{title, excerpt, source{document_id, filename, sha256, page}}], notice}`
+- Added on `codex/backend-ausbau` (check the current doc, may change): `POST /api/v1/frage` `{frage}` ->
+  `{status: belegt|nicht_belegt, antwort, quellen[{id: Q1...}], aussagen[], modell, hinweis}`, errors 422/429(Retry-After)/502/503/504;
+  `POST /api/v1/zustaendigkeit`, `POST /api/v1/antrag`, `GET /api/v1/quellen`, `GET /api/v1/statistik`.
+- Rules from the contract: render all text as plain text, never invent download links, always show the notice,
+  show loading state, block double submit, offer retry, empty list = friendly message.
+
+## Conventions
+- UI language German; code identifiers and comments mostly German (keep consistent), explanations to the team in English.
+- Never `dangerouslySetInnerHTML`. Never secrets in code or in `VITE_*` variables (they end up in the public bundle).
+- Colors/radii only via CSS variables in `:root`. Accessibility: labels, `aria-live` for results, visible focus, AA contrast.
+- One small commit per step, message style `feat: ...` (German), trailer for AI assistance if used.
+- Before every commit: `npm run build`, secret scan (`git grep --cached -i -E "api[_-]?key|password|secret"`).
+- Git identity in this repo: GitHub noreply address (keeps the private e-mail out of public history).
+
+## Status
+| Step | Content | State |
+| --- | --- | --- |
+| 0-4 | Setup, Vite+React, backend status, search with sources, design + demo login | done (4 local commits) |
+| push | `git push -u origin frontend/start`, then pull request | blocked: GitHub login |
+| 5 | Ask mode (`/frage`): verified quotes, source cards, "nicht belegt", 429/503/504 | next (build against documented response) |
+| 6 | "Mein Fall": saved sources per persona, checklist, print | planned |
+| 7 | Guided flow with `/zustaendigkeit` + `/antrag` | planned |
+| 8 | Insights view: `/statistik` (topics, knowledge gaps), `/quellen` | planned |
+| 9 | Forms and documents (stateless prefill, depends on knowledge tools) | planned |
+| 10 | Demo polish: replay mode (recorded answers), mobile + beamer check | planned |
+| 11 | Freeze 07:00, backup video 08:00, rehearsal 09:00, jury 10:00 (Fri 6 Nov) | planned |
+
+## Open questions / risks
+- Push: stored GitHub credential was rejected (401). Re-login needed; if 403, ask Markus to add the account as collaborator.
+- Azure key returns 401 on both `-we-01` and `-we-02` hosts for us and for the backend. Ask organisers (Q&A 17:00, room 1.68).
+- Server Node version must satisfy Vite 8; a failing server build silently keeps the old site online. Add a CI build step.
+- Tool names: Samuel's English contract vs Markus's German tools. REST paths `/api/v1/*` should stay stable for the frontend.
+- Personas are browser-only. Real login (ID Austria / OIDC) is a roadmap item, not part of the demo.
+- Demo safety net: recorded-answer replay mode so the demo survives network or Azure failures.
+
+## Continuing in a new session (prompt template)
+"Read frontend/NOTES.md and frontend/src. Continue with step <N> of the status table. Explain new concepts briefly (I am a
+beginner), verify each step in the browser and with `npm run build`, commit locally, ask before pushing."
