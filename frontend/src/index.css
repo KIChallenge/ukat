@@ -1,25 +1,229 @@
-/* Platzhalter-Styles für Schritt 1. Das echte Design (Farben, Abstände) kommt in Schritt 4. */
+/* Design-Grundlage: alle Farben, Radien usw. stehen EINMAL hier als Variablen.
+   Wer das Aussehen ändern will, ändert nur diese Zeilen. Kontraste sind auf WCAG AA (mind. 4,5:1) ausgelegt. */
+:root {
+  color-scheme: light;
+  --farbe-text: #1c2430;
+  --farbe-text-leise: #4a5361;
+  --farbe-grund: #f4f6f9;
+  --farbe-flaeche: #ffffff;
+  --farbe-rand: #c9ced6;
+  --farbe-marke: #0b5cad;
+  --farbe-marke-dunkel: #084482;
+  --farbe-marke-hell: #e6f0fa;
+  --farbe-ok: #1a7f4b;
+  --farbe-ok-grund: #eaf6ef;
+  --farbe-warn: #8a5300;
+  --farbe-warn-grund: #fff4e0;
+  --farbe-fehler: #b00020;
+  --farbe-fehler-grund: #fdecee;
+  --farbe-neutral: #6b7585;
+  --farbe-treffer: #fff3a3;
+  --radius: 10px;
+  --schatten: 0 1px 2px rgba(16, 24, 40, 0.06);
+}
+
+/* Größere Schrift: alle Maße sind in rem, deshalb wächst die ganze Seite mit. */
+html.gross {
+  font-size: 125%;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
 body {
   margin: 0;
-  font-family: system-ui, 'Segoe UI', sans-serif;
-  line-height: 1.5;
+  background: var(--farbe-grund);
+  color: var(--farbe-text);
+  font-family: system-ui, 'Segoe UI', Roboto, sans-serif;
+  line-height: 1.55;
 }
 
-.seite {
-  max-width: 720px;
-  margin: 0 auto;
-  padding: 2rem 1rem;
+h1,
+h2,
+h3 {
+  line-height: 1.25;
 }
 
+h1 {
+  margin: 0 0 0.5rem;
+  font-size: 1.75rem;
+}
+
+h2 {
+  margin: 2rem 0 0.75rem;
+  font-size: 1.3rem;
+}
+
+/* Tastaturbedienung: der Fokus ist immer deutlich sichtbar */
+:focus-visible {
+  outline: 3px solid var(--farbe-marke);
+  outline-offset: 2px;
+}
+
+/* „Zum Inhalt springen“ für Tastatur- und Screenreader-Nutzer; erst bei Fokus sichtbar */
+.skip {
+  position: absolute;
+  left: 0.5rem;
+  top: -4rem;
+  z-index: 10;
+  padding: 0.5rem 1rem;
+  background: var(--farbe-flaeche);
+  border: 2px solid var(--farbe-marke);
+  border-radius: 6px;
+}
+
+.skip:focus {
+  top: 0.5rem;
+}
+
+/* Knöpfe */
 button {
   font: inherit;
   padding: 0.5rem 1rem;
+  color: var(--farbe-text);
+  background: var(--farbe-flaeche);
+  border: 1px solid var(--farbe-neutral);
+  border-radius: 8px;
   cursor: pointer;
+}
+
+button:hover:not(:disabled) {
+  background: var(--farbe-marke-hell);
 }
 
 button:disabled {
   cursor: default;
-  opacity: 0.5;
+  opacity: 0.55;
+}
+
+.suche button[type='submit'] {
+  color: #fff;
+  background: var(--farbe-marke);
+  border-color: var(--farbe-marke);
+  font-weight: 600;
+}
+
+.suche button[type='submit']:hover:not(:disabled) {
+  background: var(--farbe-marke-dunkel);
+}
+
+.knopf--leise {
+  padding: 0.3rem 0.75rem;
+  font-size: 0.9rem;
+}
+
+.knopf--leise[aria-pressed='true'] {
+  background: var(--farbe-marke-hell);
+  border-color: var(--farbe-marke);
+  font-weight: 600;
+}
+
+/* Kopfzeile */
+.kopf {
+  background: var(--farbe-flaeche);
+  border-bottom: 1px solid var(--farbe-rand);
+}
+
+.kopf__inhalt {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: center;
+  justify-content: space-between;
+  max-width: 880px;
+  margin: 0 auto;
+  padding: 0.6rem 1rem;
+}
+
+.kopf__marke {
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--farbe-marke);
+}
+
+.kopf__aktionen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.75rem;
+  align-items: center;
+}
+
+.kopf__person {
+  font-size: 0.95rem;
+}
+
+/* Hauptbereich */
+.seite {
+  max-width: 880px;
+  margin: 0 auto;
+  padding: 1.5rem 1rem 3rem;
+}
+
+.lead {
+  margin: 0 0 0.75rem;
+  font-size: 1.1rem;
+}
+
+.situation {
+  margin: 0 0 1rem;
+  padding: 0.6rem 1rem;
+  background: var(--farbe-marke-hell);
+  border-radius: var(--radius);
+  color: var(--farbe-text);
+}
+
+/* Demo-Anmeldung */
+.personen {
+  list-style: none;
+  margin: 1.25rem 0;
+  padding: 0;
+  display: grid;
+  gap: 0.75rem;
+}
+
+@media (min-width: 640px) {
+  .personen {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.person {
+  display: flex;
+  gap: 0.9rem;
+  align-items: flex-start;
+  width: 100%;
+  height: 100%;
+  padding: 0.9rem 1rem;
+  text-align: left;
+  border-radius: var(--radius);
+  border-color: var(--farbe-rand);
+  box-shadow: var(--schatten);
+}
+
+.person:hover:not(:disabled) {
+  border-color: var(--farbe-marke);
+}
+
+.person__avatar {
+  flex: none;
+  width: 2.5rem; /* feste Breite, damit Emojis unterschiedlicher Breite den Text nicht verschieben */
+  font-size: 2rem;
+  line-height: 1;
+  text-align: center;
+}
+
+.person__text {
+  display: grid;
+  gap: 0.15rem;
+}
+
+.person__kurz,
+.person__situation {
+  font-size: 0.9rem;
+  color: var(--farbe-text-leise);
 }
 
 /* Suchformular */
@@ -38,28 +242,30 @@ button:disabled {
   flex: 1;
   min-width: 0;
   font: inherit;
-  padding: 0.5rem 0.75rem;
-  border: 1px solid #8a94a3;
-  border-radius: 6px;
+  padding: 0.55rem 0.75rem;
+  color: var(--farbe-text);
+  background: var(--farbe-flaeche);
+  border: 1px solid var(--farbe-neutral);
+  border-radius: 8px;
 }
 
 .suche input[aria-invalid='true'] {
-  border-color: #b00020;
+  border-color: var(--farbe-fehler);
 }
 
 .suche__fehler {
   margin: 0.4rem 0 0;
-  color: #b00020;
+  color: var(--farbe-fehler);
 }
 
 .beispiele {
   margin: 0.75rem 0 0;
-  color: #4a5361;
+  color: var(--farbe-text-leise);
 }
 
 .beispiele__knopf {
   margin: 0 0.25rem 0.25rem 0;
-  padding: 0.15rem 0.6rem;
+  padding: 0.15rem 0.7rem;
   border-radius: 999px;
 }
 
@@ -70,6 +276,7 @@ button:disabled {
 
 .ergebnisse__titel {
   margin: 0 0 0.75rem;
+  font-size: 1.1rem;
 }
 
 .trefferliste {
@@ -81,9 +288,11 @@ button:disabled {
 }
 
 .treffer {
-  padding: 0.75rem 1rem;
-  border: 1px solid #c9ced6;
-  border-radius: 6px;
+  padding: 0.85rem 1rem;
+  background: var(--farbe-flaeche);
+  border: 1px solid var(--farbe-rand);
+  border-radius: var(--radius);
+  box-shadow: var(--schatten);
 }
 
 .treffer__titel {
@@ -98,25 +307,27 @@ button:disabled {
 .treffer__quelle {
   margin: 0;
   font-size: 0.85rem;
-  color: #4a5361;
+  color: var(--farbe-text-leise);
+  overflow-wrap: anywhere;
 }
 
 mark {
-  background: #fff3a3;
+  background: var(--farbe-treffer);
+  color: inherit;
   padding: 0 0.1em;
 }
 
 .meldung {
   padding: 0.75rem 1rem;
-  border: 1px solid #c9ced6;
-  border-left: 6px solid #8a94a3;
-  border-radius: 6px;
-  background: #f3f4f6;
+  background: #eef0f3;
+  border: 1px solid var(--farbe-rand);
+  border-left: 6px solid var(--farbe-neutral);
+  border-radius: var(--radius);
 }
 
 .meldung--fehler {
-  border-color: #b00020;
-  background: #fdecee;
+  border-color: var(--farbe-fehler);
+  background: var(--farbe-fehler-grund);
 }
 
 .meldung p {
@@ -126,7 +337,7 @@ mark {
 .hinweis {
   margin-top: 1rem;
   font-size: 0.85rem;
-  color: #4a5361;
+  color: var(--farbe-text-leise);
 }
 
 /* Statusleiste: Zustand erkennt man am Text UND an Farbe/Rand, nie nur an der Farbe. */
@@ -136,11 +347,11 @@ mark {
   gap: 0.5rem 1rem;
   align-items: center;
   justify-content: space-between;
-  margin-top: 1.5rem;
+  margin-top: 2rem;
   padding: 0.75rem 1rem;
-  border: 1px solid #c9ced6;
+  border: 1px solid var(--farbe-rand);
   border-left-width: 6px;
-  border-radius: 6px;
+  border-radius: var(--radius);
 }
 
 .status__text {
@@ -148,21 +359,21 @@ mark {
 }
 
 .status--laden {
-  border-color: #8a94a3;
-  background: #f3f4f6;
+  border-color: var(--farbe-neutral);
+  background: #eef0f3;
 }
 
 .status--ok {
-  border-color: #1a7f4b;
-  background: #eaf6ef;
+  border-color: var(--farbe-ok);
+  background: var(--farbe-ok-grund);
 }
 
 .status--warnung {
-  border-color: #b26a00;
-  background: #fff4e0;
+  border-color: var(--farbe-warn);
+  background: var(--farbe-warn-grund);
 }
 
 .status--fehler {
-  border-color: #b00020;
-  background: #fdecee;
+  border-color: var(--farbe-fehler);
+  background: var(--farbe-fehler-grund);
 }

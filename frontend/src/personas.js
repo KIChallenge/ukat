@@ -1,0 +1,58 @@
+// Demo-Personen für die Demo-Anmeldung. Alles frei erfunden, keine echten Daten, keine Sozialversicherungsnummern.
+// Die Anmeldung läuft nur im Browser (das Backend kennt keine Konten); gespeichert wird nur die Personen-ID.
+// Später: echte Anmeldung (z. B. ID Austria über OpenID Connect) ersetzt diese Datei.
+//
+// beispiele: Suchbegriffe, die im aktuellen Wissensbestand Treffer liefern (am 5.11. mit dem Live-Backend geprüft).
+export const PERSONAS = [
+  {
+    id: 'anna',
+    name: 'Anna Berger',
+    avatar: '👩',
+    kurz: '47 · pflegt ihre Mutter',
+    situation: 'Ihre Mutter ist chronisch krank und kommt allein nicht mehr zurecht.',
+    begruessung: 'Guten Tag, Anna! Hier findest du Unterlagen rund um Pflege und Unterstützung.',
+    beispiele: ['Pflegegeld', 'Pflege', 'Heilbehelf'],
+  },
+  {
+    id: 'maria',
+    name: 'Maria Beispiel',
+    avatar: '👵',
+    kurz: '78 · nach dem Spitalsaufenthalt',
+    situation: 'Sie hat einen Entlassungsbrief bekommen, darin wird eine Rehabilitation empfohlen.',
+    begruessung: 'Guten Tag, Frau Beispiel! Hier finden Sie Informationen zu Reha und nächsten Schritten.',
+    beispiele: ['Rehabilitation', 'Heilbehelf', 'Spital'],
+  },
+  {
+    id: 'sabine',
+    name: 'Sabine Novak',
+    avatar: '👩‍👧',
+    kurz: '34 · Mutter von Luca (4)',
+    situation: 'Sie möchte wissen, welche Angebote und Leistungen es für Familien gibt.',
+    begruessung: 'Guten Tag, Sabine! Hier findest du Unterlagen für dich und Luca.',
+    beispiele: ['Kinderbetreuungsgeld', 'Mutter-Kind-Pass', 'Impfung'],
+  },
+  {
+    id: 'olena',
+    name: 'Olena Kovalenko',
+    avatar: '🧑',
+    kurz: '39 · möchte etwas für ihre Gesundheit tun',
+    situation: 'Sie interessiert sich für Vorsorge und Gesundheitsangebote.',
+    begruessung: 'Guten Tag, Olena! Hier findest du Informationen zu Vorsorge und Gesundheit.',
+    beispiele: ['Vorsorgeuntersuchung', 'Impfung', 'Kur'],
+  },
+]
+
+// Ohne Anmeldung weiterarbeiten: ein neutraler Gast.
+export const GAST = {
+  id: 'gast',
+  name: 'Gast',
+  avatar: '🙂',
+  kurz: 'ohne Anmeldung',
+  situation: '',
+  begruessung: 'Willkommen! Suche nach Leistungen und Unterlagen.',
+  beispiele: ['Rehabilitation', 'Krankengeld', 'Kur', 'Zahnersatz'],
+}
+
+export function findePerson(id) {
+  return PERSONAS.find((person) => person.id === id) ?? (id === GAST.id ? GAST : null)
+}

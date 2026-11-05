@@ -2,10 +2,9 @@ import { useState } from 'react'
 import { QUERY_MAX, QUERY_MIN, beschreibeFehler, sucheLeistungen } from '../api.js'
 import HitCard from './HitCard.jsx'
 
-const BEISPIELE = ['Rehabilitation', 'Krankengeld', 'Kur', 'Zahnersatz']
-
 // Suchformular + Ergebnisliste. Zustände: idle (noch nichts gesucht), loading, ok, error.
-export default function SearchPanel() {
+// beispiele: Suchbegriffe als Schnellauswahl, passend zur angemeldeten Person.
+export default function SearchPanel({ beispiele = [] }) {
   const [eingabe, setEingabe] = useState('')
   const [eingabeFehler, setEingabeFehler] = useState('') // Prüfung VOR dem Senden
   const [state, setState] = useState({ status: 'idle' })
@@ -72,7 +71,7 @@ export default function SearchPanel() {
 
       <p className="beispiele">
         Beispiele:{' '}
-        {BEISPIELE.map((beispiel) => (
+        {beispiele.map((beispiel) => (
           <button
             key={beispiel}
             type="button"

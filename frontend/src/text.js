@@ -5,6 +5,9 @@
 // Der Originaltext bleibt im Backend unverändert.
 export function lesbar(text) {
   return text
+    // Formulare enthalten Ankreuzfelder als Symbolschrift-Zeichen (Private Use Area, z. B. U+F0A3);
+    // ohne die Schrift zeigt der Browser dafür ein Kästchen mit Fragezeichen. Wir zeigen ein neutrales Kästchen.
+    .replace(/[-]/g, '☐')
     .replace(/([a-zäöüß])-\s*\n\s*([a-zäöüß])/g, '$1$2')
     .replace(/\s*\n\s*/g, ' ')
     .replace(/ {2,}/g, ' ')
