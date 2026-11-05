@@ -7,6 +7,7 @@ repository may become public). Time stamps are Thu 5 Nov 2026, local time.
 | Topic | Fact (as of 16:55) |
 | --- | --- |
 | Repos | `origin` = public `KIChallenge/ukat` (FINAL submission only). `private` = closed `Samuelk0nrad/sv-ki-challenge` (daily work, write access confirmed). |
+| Branch `feat/chat-ui` | 5 Nov evening, Samuel: chat UI (Claude/ChatGPT-style) built on top of `frontend/start` (`66d0f60`). Replaces the tab dashboard; see section 3 and status row "Chat UI". |
 | Branch `frontend/start` | local `19b2d1b` (4 commits ahead of origin); `private/frontend/start` = `88c4634`; `origin/frontend/start` = `4f42715` (old, step 6). The newest local commit(s) are not pushed until a push is approved. |
 | Live site | `https://svagent.markusstoeger.com/` serves `frontend/start` revision `3d16bb4` (per `docs/frontend-api.md`; 65 s question timeout, "Mehr lesen" without repeated text), built from private `Samuelk0nrad/sv-ki-challenge`. Pushes are NOT published automatically: Codex deploys the frontend separately. Markus asked for >= 55 s timeout and a loading text without "30 Sekunden": both done (65 s, "bis zu einer Minute"). Statistics include team test calls: never present them as real-user counts. |
 | Live endpoints today | New backend is public (`/health` version `0.2.0`, `runtime_ready` and `knowledge_ready` true, checked 5 Nov): `/api/v1/tools/*`, `/api/v1/frage`, `/api/v1/statistik` answer. `/frage` also returns `erklaerung`, `usage`, `modus`, `ablauf`, `abbruch`, and accepts `sprache`, `leichte_sprache`; the UI ignores these so far. |
@@ -41,14 +42,16 @@ Private tool calls need a server-side Bearer token: only through a local proxy h
 ## 3. Structure (`src/`)
 | File | Purpose |
 | --- | --- |
-| `main.jsx`, `App.jsx` | Entry; owns "who is logged in" and the font-size switch |
+| `main.jsx`, `App.jsx` | Entry (fonts: self-hosted Roboto / Roboto Condensed via `@fontsource`); owns the demo account, font size and demo mode |
+| `konto.js` | Demo sign-in without real auth: any name (+ optional e-mail) or a persona; stored only in the browser (`sv.konto`). Same name/e-mail = same chats |
+| `chats.js`, `useChats.js` | Chat sessions per account in localStorage (`sv.chats.v1.<kontoId>`), date groups for the sidebar, ask/retry/rename/delete. The backend answers each question on its own (no conversation context) |
+| `markdown.js` | Prepares answers for Markdown: verbatim quotes „…“ are made readable and escaped (PDF line breaks must not become lists/headings), `[Q1]` becomes a source chip |
 | `api.js` | The only place that talks to the backend (also: search fallback decision, error texts) |
 | `api/normalisieren.js` | Pure adapter: `normalisiereSuche/Frage/Lesen/Health/Statistik`, `fehlerAusAntwort`, `speicherId`, `utf8Bytes` |
 | `text.js` | Pure helpers: `lesbar`, `teileNachTreffern`, `markiereBelege` |
 | `storage.js`, `praesentation.js` | localStorage with try/catch; `?praesentation=1` flag |
-| `fall.js`, `FallKontext.jsx` | "Mein Fall": helpers + React context (merken, schritte), storage `sv.fall.v2.<person>` (v1 is converted once on load and then left untouched) |
 | `personas.js` | Demo personas (fictional; hero = Lena Berger) + guest |
-| `components/` | `Header`, `LoginScreen`, `Dashboard`, `AskPanel` + `AntwortAnzeige`, `SearchPanel`, `HitCard`, `MehrLesen`, `FallPanel`, `MerkenKnopf`, `BackendStatus` |
+| `components/` | `LoginScreen`, `ChatApp` (layout, sidebar drawer on < 768 px), `Seitenleiste` (chat list, account menu), `Willkommen` (empty chat), `Eingabe` (composer: Enter sends, Shift+Enter new line), `ChatVerlauf`, `Antwort` + `Markdown` (react-markdown + GFM, no raw HTML, no images), `Quellen` + `QuellenKarte` + `MehrLesen`, `QuellenSuche` ("Selbst in den Quellen nachsehen" for unverified answers), `BackendStatus`, `Markenzeichen` (official SV logo from sozialversicherung.at, `src/assets/`; use approved for the prototype; favicon `public/favicon.png`). Tabs, "Mein Fall", search panel removed on `feat/chat-ui` (still in git history) |
 | `mock/` | Demo mode: `frageDaten.json` = recorded real search excerpts (new `/frage` shape, `read: null`, not AI answers; the UI labels them) |
 
 ## 4. Backend contract (NEW; the UI is migrated, see status row 6c)
@@ -85,7 +88,8 @@ Private tool calls need a server-side Bearer token: only through a local proxy h
 | 6b | Truth fixes (DEMO-PLAN rank 1) | done (`90a4fd4`) |
 | 6c | Contract migration: adapter for the new shapes with fallback to the old search; health, errors, read-more, degraded notice, statistik normaliser (`getStatistik`, no screen); recorded data and "Mein Fall" storage migrated | done. Tested on the real public backend (dev proxy, 375 px): `search_knowledge`, `read_law_section`, `get_benefit` via "Mehr lesen", real `/frage` with highlighted quotes. Real error bodies checked with curl. Only simulated: 429 countdown, 503/504, `knowledge_ready` false, degraded notice. Old-search fallback was tested before the switch. `getStatistik` only checked as a pure normaliser. |
 | rank 2 | Grenze + Nicht-belegt states (client pattern, referral) | planned (independent of design) |
-| UI direction | Messenger + live Fall-Akte vs guided path: decided by Opus checkpoint A2 into `frontend/UI-DIRECTION.md` | pending (do before rank 4/5) |
+| UI direction | Decided by the team (Samuel, 5 Nov evening): chat UI like Claude/ChatGPT in SV design (`#008e5c`, text `#475256`, `#f2f5f5`, Roboto; darker `#007a4f` for text/buttons because `#008e5c` on white is only 4.2:1) | done on `feat/chat-ui` |
+| Chat UI | Sidebar with sessions (rename, delete, date groups), demo sign-in, Markdown answers with source chips, collapsible sources with highlighted quotes, retry/copy, 429 countdown, demo mode via `?praesentation=1` account menu. Checked with headless Chromium against the live backend (nicht belegt, 429, live search) and with recorded/injected data (belegt, Markdown, tables). No file upload yet (deliberately postponed). By team decision the UI shows no prototype/disclaimer texts (no "kein offizielles Angebot", no composer privacy hint, no backend `hinweis`/model line, no "Belegt" badge; "Nicht belegt" stays) | done, not merged |
 | rank 3 | Replay layer with Samuel's recorded fixtures in the NEW contract shape | waiting for Samuel |
 | rank 4-9 | Visual foundation, Lotse path, document step, Antrag preview, Mein Fall auto-filled, presenter mode | planned (see DEMO-PLAN) |
 | rank 10-11 | README + submission check, backup video | planned |

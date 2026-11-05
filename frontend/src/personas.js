@@ -6,6 +6,7 @@
 export const PERSONAS = [
   {
     id: 'lena',
+    anrede: 'Frau Berger',
     name: 'Lena Berger',
     avatar: '👩',
     kurz: '47 · Tochter von Anna Berger (fiktiv)',
@@ -17,6 +18,7 @@ export const PERSONAS = [
   },
   {
     id: 'maria',
+    anrede: 'Frau Beispiel',
     name: 'Maria Beispiel',
     avatar: '👵',
     kurz: '78 · nach dem Spitalsaufenthalt',
@@ -28,6 +30,7 @@ export const PERSONAS = [
   },
   {
     id: 'sabine',
+    anrede: 'Frau Novak',
     name: 'Sabine Novak',
     avatar: '👩‍👧',
     kurz: '34 · Mutter von Luca (4)',
@@ -39,6 +42,7 @@ export const PERSONAS = [
   },
   {
     id: 'olena',
+    anrede: 'Frau Kovalenko',
     name: 'Olena Kovalenko',
     avatar: '🧑',
     kurz: '39 · möchte etwas für ihre Gesundheit tun',

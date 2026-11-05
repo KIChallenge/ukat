@@ -37,16 +37,16 @@ export default function MehrLesen({ fundstelle }) {
 
   return (
     <>
-      {nachgeladen.trim() !== '' && <p className="treffer__auszug">{lesbar(nachgeladen)}</p>}
-      {status === 'fertig' && zustand.nichtsMehr && <p className="hinweis hinweis--eng">Kein weiterer Text verfügbar.</p>}
+      {nachgeladen.trim() !== '' && <p className="quelle__auszug">{lesbar(nachgeladen)}</p>}
+      {status === 'fertig' && zustand.nichtsMehr && <p className="quelle__zitat">Kein weiterer Text verfügbar.</p>}
       {status === 'fehler' && (
-        <p className="suche__fehler" role="alert">
+        <p className="quelle__fehler" role="alert">
           {zustand.message}
         </p>
       )}
       {zeigeKnopf && (
-        <p className="nicht-drucken treffer__mehr">
-          <button type="button" className="knopf--leise" disabled={status === 'laedt'} onClick={laden}>
+        <p className="quelle__mehr">
+          <button type="button" className="knopf knopf--text" disabled={status === 'laedt'} onClick={laden}>
             {status === 'laedt' ? 'Wird geladen …' : status === 'fehler' ? 'Erneut versuchen' : 'Mehr lesen'}
           </button>
         </p>
