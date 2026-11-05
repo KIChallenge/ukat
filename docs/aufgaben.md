@@ -390,3 +390,35 @@ Formularkatalog ausgewiesen; keine privaten Werte oder erfundenen PDF-Links.
 in isolierter Server-Vorschau: beide Antworten belegt; Rückfrage nennt
 Pflegegeldantrag und Beilagen. Öffentlicher Deploy und Browserabnahme folgen
 erst nach PR/CI. Kein allgemeiner Nachweis fachlicher Vollständigkeit.
+
+### Öffentliche Browserabnahme abgeschlossen
+
+PR #7 nach erfolgreicher CI unter Python 3.12/3.14 gemergt. Öffentlich aktiv:
+Backend und Frontend aus `5bcffcfc41f9110de41d1e1cf2049407119a4f18`,
+https://svagent.markusstoeger.com/. Damit ist auch Samuels neues
+Streaming-Frontend aus PR #5 veröffentlicht. Passender bestehender Parser-4-
+Index unverändert, keine Neuindexierung und keine neue API-Form.
+
+Im echten Browser auf der öffentlichen Domain, gleicher Chat:
+1. Exakte Frage nach der Mutter, die nicht mehr alleine leben kann: belegte,
+   gestreamte Antwort mit Betreuung zu Hause, betreuten Wohnformen und Pflegegeld;
+   Wiener Geltungsbereich ausdrücklich markiert, Rückfrage nach Bundesland.
+2. „Welche dokumente gibt es dazu.“: belegte Antwort mit Pflegegeldantrag und
+   FSW-Antrag/Beilage, jeweils mit Quellenverweisen und regionalem Vorbehalt.
+Keine erzeugte Überschrift „Ungeprüfte KI-Paraphrase“ in diesen Antworten.
+
+**Offen und Samuel zugeordnet (Markus ausdrücklich bestätigt):** „Mehr lesen“
+erhält bei aktiver Demo-Sitzung HTTP 403, da `frontend/src/api.js` für den
+öffentlichen POST-Leseaufruf kein `X-CSRF-Token` mitsendet. Gleiches get_form
+mit korrektem Sitzungstoken öffentlich HTTP 200 samt vollständiger Beschreibung.
+Samuel soll den bestehenden Sitzungsadapter für diese API-Aufrufe verwenden;
+Token nur im Speicher, bei veraltetem Token einmal erneuern. Keine Umgehung
+der Backend-Prüfung. Codex hat keine Frontend-Datei geändert. Der separat
+bekannte Abmeldefehler bleibt ebenfalls auf Markus' Wunsch zurückgestellt.
+Der Chat-Deploy wurde nach erfolgreicher Zwei-Fragen-Abnahme beibehalten;
+die Quellenleser-Prüfung ist ausdrücklich nicht erfolgreich abgeschlossen.
+
+Rückweg für beide Builds und geschützte Konfiguration:
+`/etc/svagent/backups/20261105T203046Z-chat-dialogue`.
+Browsernachweis lokal außerhalb Git: `.local/care-dialogue-live-5bcffcf.png`;
+403-Befund separat `.local/care-dialogue-live-source-reader-403.png`.
