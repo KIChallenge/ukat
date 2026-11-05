@@ -201,3 +201,17 @@ außerhalb Git `.local/evaluation-cli-20261105.json`. Remote-Fehler und
 ungültige URLs werden ohne Zugangsdaten ausgegeben; unabhängiges Review
 und elf Evaluationtests grün. Die Änderung betrifft den CLI-Runner,
 der laufende Backend-Dienst bleibt auf der geprüften Revision `1d51175`.
+
+## Zusammenführung unseres Backend-Branches nach main
+
+Markus hat präzisiert: nur `codex/backend-ausbau` in das private `main`
+übernehmen, keine zusätzlichen Frontend- oder Knowledge-Branches mergen.
+Konfliktfreier Merge auf Basis des vorhandenen `main` (`afe9951`) und
+unseres Backend-Stands (`444c7fc`). `knowledge/` und `frontend/` bleiben
+gegenüber dem bisherigen `main` unverändert; dessen bereits bestehende
+Samuel-Merges werden erhalten. Vollständige Tests des integrierten Stands:
+158 bestanden unter Python 3.12 und 3.14, jeweils ein datenabhängiger Test
+übersprungen. Unabhängiges Integrationsreview ohne blockierende Befunde.
+Dieser Merge ist kein Deployment: der Server bleibt auf `1d51175`, das
+Frontend auf dem separat geprüften Build. Vor einem späteren Deploy von
+`main` den zu dessen Knowledge-Parser passenden Build/Index bereitstellen.
