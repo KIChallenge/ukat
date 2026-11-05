@@ -55,3 +55,52 @@ def catalog_evidence(name, arguments, payload) -> list[EvidenceHit]:
         hits.append(EvidenceHit(title=title, excerpt=excerpt,
             citation='Formularkatalog: ' + title, read={'tool': 'get_form', 'args': read_arguments}))
     return hits
+
+
+AUTHORITIES = {'pva': 'Pensionsversicherungsanstalt (PVA)', 'svs': 'Sozialversicherungsanstalt der Selbständigen (SVS)',
+               'bvaeb': 'Versicherungsanstalt öffentlich Bediensteter, Eisenbahnen und Bergbau (BVAEB)',
+               'oegk': 'Österreichische Gesundheitskasse (ÖGK)', 'auva': 'Allgemeine Unfallversicherungsanstalt (AUVA)',
+               'fsw': 'Fonds Soziales Wien (FSW)', 'krankenanstalt': 'Krankenanstalt', 'aerztin_arzt': 'Ärztin bzw. Arzt'}
+
+
+def benefit_evidence(arguments, payload) -> list[EvidenceHit]:
+    """One curated benefit card as quotable catalogue text.
+
+    The whole entry (summary, conditions, responsible authority, how to apply,
+    required documents, open points) is one excerpt, so a question such as
+    "Welche Unterlagen brauche ich?" can be answered from the catalogue. The
+    citation names the catalogue, never the legal basis behind an entry; legal
+    text must still be read separately before it is quoted as law.
+    """
+    name = payload.get('name')
+    if not isinstance(name, str) or not name.strip():
+        return []
+
+    def texts(field, key=None):
+        items = payload.get(field) or []
+        values = [i.get(key) if key and isinstance(i, dict) else i for i in items] if isinstance(items, list) else []
+        return [v.strip() for v in values if isinstance(v, str) and v.strip()]
+
+    lines = ['Leistung: ' + name]
+    summary = payload.get('summary')
+    if isinstance(summary, str) and summary.strip():
+        lines.append('Kurzbeschreibung: ' + summary.strip())
+    lines += ['Voraussetzung: ' + t for t in texts('key_conditions', 'text')]
+    for entry in payload.get('responsible') or []:
+        if isinstance(entry, dict) and isinstance(entry.get('authority'), str):
+            stelle = AUTHORITIES.get(entry['authority'], entry['authority'])
+            when = entry.get('applies_when')
+            lines.append('Zuständig: ' + stelle + (' – ' + when.strip() if isinstance(when, str) and when.strip() else ''))
+    lines += ['So beantragen: ' + t for t in texts('how_to_apply')]
+    lines += ['Benötigte Unterlagen: ' + t for t in texts('required_documents')]
+    lines += ['Noch offen laut Katalog: ' + t for t in texts('unknowns')]
+    if len(lines) == 1:
+        return []
+    # Whole lines only: never cut a condition in the middle.
+    excerpt = lines[0]
+    for line in lines[1:]:
+        if len(excerpt) + 1 + len(line) > MAX_EXCERPT_CHARS:
+            break
+        excerpt += '\n' + line
+    return [EvidenceHit(title=name, excerpt=excerpt, citation='Leistungskatalog: ' + name,
+                        read={'tool': 'get_benefit', 'args': deepcopy(arguments)})]

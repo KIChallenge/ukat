@@ -452,3 +452,25 @@ Vorlage/Felder lesen, synthetische Angaben anzeigen und bestätigen lassen,
 prefill_form aufrufen, fehlende/bestätigungsbedürftige/abgelehnte Werte zeigen,
 PDF-Entwurf über den Sitzungs-Cookie herunterladen. Kein neuer Backend-Endpunkt
 erforderlich. Übergabe als Nachricht für Markus vorbereiten; nicht selbst senden.
+
+## Offen: Leistungswahl bei „Hilfe im Alltag“ (Prompt-Tuning, Branch `feat/plan-steps`)
+
+Gefunden beim lokalen Test des Schrittplans (5. November). Verlauf: „Meine
+Mutter braucht Hilfe im Alltag“ → Rückfrage „Hilfe zu Hause“ → Bundesland
+„Das weiß ich nicht“. Der Agent landete bei der **medizinischen
+Hauskrankenpflege**; die Antwort sagt selbst, dass diese keine Grundpflege
+und keine Haushaltshilfe umfasst. Für Hilfe im Alltag passt meist das
+**Pflegegeld** (bzw. regionale mobile Dienste) besser.
+
+- Planer (`backend/planner.py`) und Agent (`backend/agent.py`): „Hilfe im
+  Alltag / zu Hause“ zuerst auf Pflegegeld und Unterstützung im Alltag
+  ausrichten; Hauskrankenpflege nur, wenn medizinische Pflege gemeint ist.
+- Erst mit mehreren echten Testgesprächen abnehmen (gleicher Verlauf,
+  Varianten mit Spital-Entlassung und mit Bundesland).
+- Status: **offen**, nicht umgesetzt.
+
+Im selben Branch umgesetzt (noch nicht deployed): Leistungskatalog-Einträge
+sind vollständig zitierbar (Voraussetzungen, Zuständigkeit, Antragsweg,
+benötigte Unterlagen), sodass „Welche Unterlagen brauche ich?“ aus dem
+Katalog belegt werden kann; Agent-Grenzen auf 20 Planungsrunden und 24
+Werkzeugaufrufe angehoben.

@@ -178,6 +178,14 @@ class PrivateStore:
                      result["extractor"], now, document_id))
             self.conn.commit()
 
+    def drafts(self, session: str) -> list[dict]:
+        """Draft metadata only (no inputs, no PDF bytes), oldest first."""
+        with self.lock:
+            self._purge()
+            return [dict(r) for r in self.conn.execute(
+                "SELECT draft_id, form_id, revision, updated_at FROM drafts WHERE session=? ORDER BY updated_at",
+                (session,))]
+
     def documents(self, session: str) -> list[dict]:
         with self.lock:
             self._purge()

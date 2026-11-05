@@ -129,14 +129,16 @@ def test_graph_state_does_not_leak_passages_between_invocations(tmp_path):
     assert len(planner.requests[1]['messages']) == 2
 
 
-def test_graph_round_limit_allows_only_four_plans_and_six_total_attempts(tmp_path):
+def test_graph_round_limit_stops_after_max_rounds_then_falls_back(tmp_path):
     executor = FixtureExecutor()
-    planner = Planner([choice(call('search_knowledge', {'query': 'Quantenphysik'}, i)) for i in range(4)])
+    rounds = PublicAgent.MAX_ROUNDS
+    planner = Planner([choice(call('search_knowledge', {'query': 'Quantenphysik'}, i)) for i in range(rounds)])
     agent = PublicAgent(planner, service(tmp_path, executor))
     result = asyncio.run(agent.gather('Quantenphysik', UsageMeter()))
-    assert len(planner.requests) == 4
+    assert len(planner.requests) == rounds
     assert result.reason == 'round_limit' and result.mode == 'rueckfall'
-    assert len(executor.calls) == len(result.steps) == 5
+    # one tool call per round plus the fallback search
+    assert len(executor.calls) == len(result.steps) == rounds + 1
 
 
 def test_direct_structured_tool_invocation_disables_inherited_tracing(tmp_path, monkeypatch):

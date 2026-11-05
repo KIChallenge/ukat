@@ -6,6 +6,7 @@ import { leseSpeicher, schreibeSpeicher } from '../storage.js'
 import { useChats } from '../useChats.js'
 import ChatVerlauf from './ChatVerlauf.jsx'
 import Eingabe from './Eingabe.jsx'
+import PlanLeiste from './PlanLeiste.jsx'
 import Seitenleiste from './Seitenleiste.jsx'
 import Willkommen from './Willkommen.jsx'
 
@@ -24,6 +25,9 @@ export default function ChatApp({ konto, onAbmelden, grosseSchrift, onSchriftUms
   const feldRef = useRef(null)
 
   const { laeuft } = chats
+  const plan = aktiv?.plan ?? null
+  // Die Plan-Spalte gibt es, sobald ein Chat offen ist; vor der ersten Antwort zeigt sie, dass der Plan noch entsteht
+  const mitPlan = aktiv !== null
 
   // Nach Chatwechsel oder „Neuer Chat“ gleich weiterschreiben können (nicht auf Touch-Geräten: dort öffnet das die Tastatur)
   useEffect(() => {
@@ -76,7 +80,9 @@ export default function ChatApp({ konto, onAbmelden, grosseSchrift, onSchriftUms
   )
 
   return (
-    <div className={`app${eingeklappt ? ' app--eingeklappt' : ''}${schublade ? ' app--schublade' : ''}`}>
+    <div
+      className={`app${eingeklappt ? ' app--eingeklappt' : ''}${schublade ? ' app--schublade' : ''}${mitPlan ? ' app--plan' : ''}`}
+    >
       <a className="skip" href="#frage">
         Zur Eingabe springen
       </a>
@@ -99,6 +105,8 @@ export default function ChatApp({ konto, onAbmelden, grosseSchrift, onSchriftUms
         onAbmelden={onAbmelden}
       />
       {schublade && <div className="schleier" aria-hidden="true" onClick={() => setSchublade(false)} />}
+
+      {mitPlan && <PlanLeiste plan={plan} />}
 
       <main className="haupt" id="inhalt">
         <header className="kopfleiste">

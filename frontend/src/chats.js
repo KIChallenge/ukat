@@ -1,10 +1,12 @@
 // Unterhaltungen (Chats) je Konto, nur im Browser gespeichert. Reine Funktionen ohne React.
 //
-// Chat      = { id, titel, erstellt, geaendert, nachrichten: Nachricht[] }      (Zeiten in ms seit 1970)
+// Chat      = { id, titel, erstellt, geaendert, nachrichten: Nachricht[], plan?: Plan }   (Zeiten in ms seit 1970)
+//             plan: Schrittplan aus dem Ereignis `plan` (siehe plan.js)
 // Nachricht = { id, rolle: 'nutzer', text, zeit }
 //           | { id, rolle: 'lotse', frage, zeit, status: 'laedt'|'ok'|'fehler', daten?, demo?, fehler? }
 //
 // Wichtig: Das Backend beantwortet jede Frage für sich, es kennt den bisherigen Verlauf nicht.
+import { normalisierePlan } from './plan.js'
 import { leseSpeicher, schreibeSpeicher } from './storage.js'
 
 const praefix = (kontoId) => `sv.chats.v1.${kontoId}`
@@ -28,6 +30,7 @@ export function titelAus(frage) {
 function reparieren(chat) {
   return {
     ...chat,
+    plan: normalisierePlan(chat.plan),
     nachrichten: chat.nachrichten.map((nachricht) =>
       nachricht.rolle === 'lotse' && nachricht.status === 'laedt'
         ? {

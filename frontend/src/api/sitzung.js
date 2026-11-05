@@ -149,3 +149,17 @@ export async function streameFrage(frage, { signal }) {
   }
   return leseEreignisse(response.body)
 }
+
+// PDF-Entwurf eines Antrags (GET /api/v1/drafts/{ref}/pdf). Das Demo-Cookie weist die Sitzung aus; GET braucht kein
+// CSRF-Token. Liefert ein Blob oder wirft einen Fehler mit status.
+export async function ladeEntwurf(ref) {
+  const response = await fetch(`${API_BASE}/api/v1/drafts/${encodeURIComponent(ref)}/pdf`, {
+    credentials: 'same-origin',
+    signal: AbortSignal.timeout(20000),
+  })
+  if (!response.ok) {
+    const daten = await response.json().catch(() => null)
+    throw fehlerAusAntwort(response.status, daten, response.headers.get('Retry-After'))
+  }
+  return response.blob()
+}
