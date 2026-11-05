@@ -1,0 +1,40 @@
+form_id: fsw_wg_bedarfsmeldung
+purpose: >-
+  Bedarfsmeldung für einen Platz in einer Senior:innen-Wohngemeinschaft (Basispaket) des Fonds Soziales Wien:
+  Angaben zur Wohngemeinschaft, zur Kundin bzw. zum Kunden und zum Unterstützungsbedarf.
+benefit_ids: [fsw_pflege_betreuung_wien]
+submission:
+  channels: [post]
+  address: Fonds Soziales Wien, Beratungszentrum Pflege und Betreuung, Guglgasse 7–9, 1030 Wien (Tel. 01 24 5 24)
+attachments: []
+
+sections:
+  - id: wohngemeinschaft
+    title: 1 Wohngemeinschaft
+    subject: other
+    fields: [Name Partnerorganisation, Strassenname der Adresse WG, Hausnr der Adresse WG, Stiege der Adresse WG,
+             Tuernr der Adresse WG, PLZ der Adresse WG, Ort der Adresse WG, Ansprechperson]
+  - id: kundendaten
+    title: 2 Persönliche Kund:innendaten
+    fields: [Familienname Kundin, Vorname Kundin, FSW Kundinnennummer  1, Geburtsdatum Kundin, Geschlecht Kundin,
+             Akademischer Grad Titel Kundin, FSW Plegegeldstufe]
+  - id: bedarf
+    title: 3 Pflege- und Betreuungsbedarf
+    fields: [Kundin selbststaendig Hilfe, Kundin Mobilitaet Notsituation, Kundin Unterstuetzung]
+  - id: unterschrift
+    title: Begründung und Unterschrift
+    pages: [2]
+
+fields:
+  Familienname Kundin: {key: person.family_name, required: true}
+  Vorname Kundin: {key: person.given_name, required: true}
+  FSW Kundinnennummer  1: {key: fsw.customer_number, label: "FSW-Kund:innennummer (falls vorhanden)"}
+  Geburtsdatum Kundin: {key: person.birth_date, required: true, label: "Geburtsdatum"}
+  Geschlecht Kundin: {key: person.sex, map: {male: maennlich, female: weiblich, diverse: "divers#2Finter#2Foffen"},
+                      labels: {maennlich: männlich, weiblich: weiblich, "divers#2Finter#2Foffen": divers/inter/offen}}
+  Akademischer Grad Titel Kundin: {key: person.title}
+  FSW Plegegeldstufe: {key: care.pflegegeld_level, label: "Pflegegeldstufe"}
+  Kundin selbststaendig Hilfe: {yesno: {ja: Ja, nein: Nein}, label: "Kann selbständig Hilfe holen"}
+  Kundin Mobilitaet Notsituation: {yesno: {ja: Ja, nein: Nein}, label: "Ausreichende Mobilität für Notsituationen"}
+  Kundin Unterstuetzung: {health: true, label: "In welchen Bereichen wird Unterstützung benötigt?"}
+  Datum 7: {format: date, compose: "{today}", policy: confirm, label: "Datum der Unterschrift"}

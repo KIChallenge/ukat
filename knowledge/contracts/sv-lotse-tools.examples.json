@@ -1,0 +1,958 @@
+{
+  "version": 1,
+  "notice": "Contract fixtures. Legal and guide quotes are taken from the provided data (BPGG § 4, ÖGK Serviceratgeber 2026, Entlassungsbefund.pdf, which states that all persons are fictitious). Benefit facts, responsibilities, IDs, offsets, file refs and timestamps are illustrative and are verified during benefit curation (step 2/4). Nothing here is measured behaviour.",
+  "request_cases": [
+    {
+      "tool": "search_knowledge",
+      "name": "colloquial-care-question",
+      "valid": true,
+      "input": {
+        "query": "Mutter braucht Hilfe im Alltag Pflegegeld beantragen",
+        "region": "wien"
+      }
+    },
+    {
+      "tool": "search_knowledge",
+      "name": "laws-only-extended",
+      "valid": true,
+      "input": {
+        "query": "Anspruchsvoraussetzungen Pflegegeld sechs Monate",
+        "source_types": [
+          "law"
+        ],
+        "scope": "extended",
+        "limit": 4
+      }
+    },
+    {
+      "tool": "search_knowledge",
+      "name": "trimmed-query",
+      "valid": true,
+      "input": {
+        "query": "  Rezeptgebührenbefreiung  "
+      },
+      "normalized_query": "Rezeptgebührenbefreiung"
+    },
+    {
+      "tool": "search_knowledge",
+      "name": "empty-query",
+      "valid": false,
+      "input": {
+        "query": ""
+      },
+      "why": "query must be non-empty after trimming"
+    },
+    {
+      "tool": "search_knowledge",
+      "name": "unknown-field",
+      "valid": false,
+      "input": {
+        "query": "Reha",
+        "bucket": "laws"
+      },
+      "why": "unknown fields are rejected"
+    },
+    {
+      "tool": "search_knowledge",
+      "name": "limit-too-high",
+      "valid": false,
+      "input": {
+        "query": "Reha",
+        "limit": 25
+      },
+      "why": "limit is 1–10"
+    },
+    {
+      "tool": "search_knowledge",
+      "name": "null-optional",
+      "valid": false,
+      "input": {
+        "query": "Reha",
+        "region": null
+      },
+      "why": "omit unused optional fields; explicit null is invalid"
+    },
+    {
+      "tool": "read_law_section",
+      "name": "bpgg-4",
+      "valid": true,
+      "input": {
+        "law_id": "BPGG",
+        "unit": "PARA",
+        "number": "4",
+        "offset": 0
+      }
+    },
+    {
+      "tool": "read_law_section",
+      "name": "missing-number",
+      "valid": false,
+      "input": {
+        "law_id": "BPGG"
+      },
+      "why": "number is required"
+    },
+    {
+      "tool": "read_source_page",
+      "name": "guide-reha-page",
+      "valid": true,
+      "input": {
+        "source_id": "oegk_serviceratgeber_2026",
+        "page": 25
+      }
+    },
+    {
+      "tool": "read_source_page",
+      "name": "unknown-source",
+      "valid": false,
+      "input": {
+        "source_id": "random.pdf",
+        "page": 1
+      },
+      "why": "source_id is a closed enum"
+    },
+    {
+      "tool": "list_benefits",
+      "name": "after-hospital",
+      "valid": true,
+      "input": {
+        "life_situation": "nach_krankenhausaufenthalt",
+        "region": "wien"
+      }
+    },
+    {
+      "tool": "get_benefit",
+      "name": "pflegegeld-summary",
+      "valid": true,
+      "input": {
+        "benefit_id": "pflegegeld"
+      }
+    },
+    {
+      "tool": "get_benefit",
+      "name": "bad-id",
+      "valid": false,
+      "input": {
+        "benefit_id": "Pflege Geld"
+      },
+      "why": "benefit_id pattern ^[a-z0-9_]{2,64}$"
+    },
+    {
+      "tool": "lookup_medication",
+      "name": "by-name",
+      "valid": true,
+      "input": {
+        "query": "Akineton 2 mg"
+      }
+    },
+    {
+      "tool": "lookup_medication",
+      "name": "by-number",
+      "valid": true,
+      "input": {
+        "pharma_nr": "0001318"
+      }
+    },
+    {
+      "tool": "lookup_medication",
+      "name": "both-keys",
+      "valid": false,
+      "input": {
+        "query": "Akineton",
+        "pharma_nr": "0001318"
+      },
+      "why": "exactly one of query / pharma_nr"
+    },
+    {
+      "tool": "list_forms",
+      "name": "for-benefit",
+      "valid": true,
+      "input": {
+        "benefit_id": "pflegegeld"
+      }
+    },
+    {
+      "tool": "get_form",
+      "name": "summary",
+      "valid": true,
+      "input": {
+        "form_id": "pva_pflegegeld"
+      }
+    },
+    {
+      "tool": "get_form",
+      "name": "fields-section",
+      "valid": true,
+      "input": {
+        "form_id": "pva_pflegegeld",
+        "view": "fields",
+        "section_id": "1_persoenliche_angaben"
+      }
+    },
+    {
+      "tool": "get_form",
+      "name": "fields-without-section",
+      "valid": false,
+      "input": {
+        "form_id": "pva_pflegegeld",
+        "view": "fields"
+      },
+      "why": "view=fields requires section_id"
+    },
+    {
+      "tool": "prefill_form",
+      "name": "mother-from-letter",
+      "valid": true,
+      "input": {
+        "form_id": "pva_pflegegeld",
+        "applicant_person_id": "p_mother01",
+        "representative_person_id": "self",
+        "document_ids": [
+          "doc_entl01"
+        ],
+        "values": [
+          {
+            "key": "person.marital_status",
+            "value": "verwitwet",
+            "origin": "document",
+            "evidence": {
+              "document_id": "doc_entl01",
+              "page": 1,
+              "quote": "Familienstand Verwitwet"
+            }
+          },
+          {
+            "key": "person.phone",
+            "value": "+43 660 1234567",
+            "origin": "user_stated"
+          }
+        ]
+      }
+    },
+    {
+      "tool": "prefill_form",
+      "name": "document-without-evidence",
+      "valid": false,
+      "input": {
+        "form_id": "pva_pflegegeld",
+        "values": [
+          {
+            "key": "person.birth_date",
+            "value": "1948-03-14",
+            "origin": "document"
+          }
+        ]
+      },
+      "why": "origin=document requires evidence"
+    },
+    {
+      "tool": "prefill_form",
+      "name": "key-and-field",
+      "valid": false,
+      "input": {
+        "form_id": "pva_pflegegeld",
+        "values": [
+          {
+            "key": "person.phone",
+            "field_id": "Telefon",
+            "value": "1",
+            "origin": "user_stated"
+          }
+        ]
+      },
+      "why": "exactly one of key / field_id"
+    },
+    {
+      "tool": "prefill_form",
+      "name": "agent-claims-profile-origin",
+      "valid": false,
+      "input": {
+        "form_id": "pva_pflegegeld",
+        "values": [
+          {
+            "key": "person.phone",
+            "value": "1",
+            "origin": "profile"
+          }
+        ]
+      },
+      "why": "the agent may only claim user_stated or document; profile values are merged server-side"
+    },
+    {
+      "tool": "prefill_form",
+      "name": "read-draft-state",
+      "valid": true,
+      "input": {
+        "form_id": "pva_pflegegeld",
+        "draft_id": "d_7k2m9q"
+      }
+    },
+    {
+      "tool": "update_profile",
+      "name": "create-mother",
+      "valid": true,
+      "input": {
+        "create_person": {
+          "relationship": "mother",
+          "display_name": "Anna Berger"
+        },
+        "values": [
+          {
+            "key": "person.family_name",
+            "value": "Berger",
+            "origin": "user_stated"
+          },
+          {
+            "key": "person.given_name",
+            "value": "Anna",
+            "origin": "user_stated"
+          }
+        ]
+      }
+    },
+    {
+      "tool": "update_profile",
+      "name": "both-targets",
+      "valid": false,
+      "input": {
+        "person_id": "self",
+        "create_person": {
+          "relationship": "mother"
+        }
+      },
+      "why": "exactly one of person_id / create_person"
+    },
+    {
+      "tool": "update_profile",
+      "name": "field-id-not-allowed",
+      "valid": false,
+      "input": {
+        "person_id": "self",
+        "values": [
+          {
+            "field_id": "Telefon",
+            "value": "1",
+            "origin": "user_stated"
+          }
+        ]
+      },
+      "why": "profile stores canonical keys only"
+    },
+    {
+      "tool": "list_documents",
+      "name": "all",
+      "valid": true,
+      "input": {}
+    },
+    {
+      "tool": "extract_document_facts",
+      "name": "recommendations-only",
+      "valid": true,
+      "input": {
+        "document_id": "doc_entl01",
+        "fact_types": [
+          "recommendation",
+          "open_task"
+        ]
+      }
+    },
+    {
+      "tool": "extract_document_facts",
+      "name": "diagnosis-type",
+      "valid": false,
+      "input": {
+        "document_id": "doc_entl01",
+        "fact_types": [
+          "diagnosis"
+        ]
+      },
+      "why": "there is no diagnosis fact type"
+    },
+    {
+      "tool": "list_sources",
+      "name": "core-laws",
+      "valid": true,
+      "input": {
+        "source_type": "law",
+        "tier": "core",
+        "limit": 50
+      }
+    },
+    {
+      "tool": "list_sources",
+      "name": "limit-too-high",
+      "valid": false,
+      "input": {
+        "limit": 500
+      },
+      "why": "limit is 1–100"
+    },
+    {
+      "tool": "prefill_form",
+      "name": "representative-key-values",
+      "valid": true,
+      "input": {
+        "form_id": "pva_pflegegeld",
+        "values": [
+          {
+            "key": "person.family_name",
+            "value": "Berger",
+            "origin": "user_stated"
+          },
+          {
+            "key": "person.family_name",
+            "subject": "representative",
+            "value": "Huber",
+            "origin": "user_stated"
+          }
+        ]
+      }
+    }
+  ],
+  "response_cases": [
+    {
+      "tool": "search_knowledge",
+      "name": "pflegegeld-mixed",
+      "output": {
+        "version": 1,
+        "results": [
+          {
+            "source_type": "benefit",
+            "title": "Pflegegeld",
+            "citation": "SV-Lotse Leistungskatalog: Pflegegeld",
+            "region": "at",
+            "insurers": [],
+            "content": "Monatliche Geldleistung als Beitrag zu pflegebedingten Mehraufwendungen, wenn der Pflegebedarf voraussichtlich mindestens sechs Monate dauert und durchschnittlich mehr als 65 Stunden im Monat beträgt.",
+            "offset": 0,
+            "next_offset": null,
+            "total_chars": 200,
+            "content_complete": true,
+            "match": "hybrid",
+            "read": {
+              "tool": "get_benefit",
+              "args": {
+                "benefit_id": "pflegegeld"
+              }
+            }
+          },
+          {
+            "source_type": "law",
+            "title": "Bundespflegegeldgesetz – Anspruchsvoraussetzungen",
+            "citation": "§ 4 BPGG",
+            "tier": "core",
+            "in_force_from": "2015-01-01",
+            "region": "at",
+            "insurers": [],
+            "content": "§ 4. (1) Das Pflegegeld gebührt bei Zutreffen der übrigen Anspruchsvoraussetzungen, wenn auf Grund einer körperlichen, geistigen oder psychischen Behinderung oder einer Sinnesbehinderung der ständige Betreuungs- und Hilfsbedarf (Pflegebedarf) voraussichtlich mindestens sechs Monate andauern wird oder würde.",
+            "offset": 0,
+            "next_offset": 308,
+            "total_chars": 4100,
+            "content_complete": false,
+            "match": "hybrid",
+            "read": {
+              "tool": "read_law_section",
+              "args": {
+                "law_id": "BPGG",
+                "unit": "PARA",
+                "number": "4",
+                "offset": 308
+              }
+            }
+          }
+        ],
+        "limits": {
+          "results": 6
+        },
+        "applied_filters": {
+          "source_types": [
+            "benefit",
+            "law",
+            "guide",
+            "fee_schedule",
+            "eko",
+            "form"
+          ],
+          "scope": "core",
+          "region": "wien"
+        },
+        "source_status": {
+          "benefit": {
+            "state": "searched",
+            "mode": "hybrid",
+            "degraded": false
+          },
+          "law": {
+            "state": "searched",
+            "mode": "hybrid",
+            "degraded": false
+          },
+          "guide": {
+            "state": "searched",
+            "mode": "hybrid",
+            "degraded": false
+          },
+          "fee_schedule": {
+            "state": "searched",
+            "mode": "hybrid",
+            "degraded": false
+          },
+          "eko": {
+            "state": "searched",
+            "mode": "hybrid",
+            "degraded": false
+          },
+          "form": {
+            "state": "searched",
+            "mode": "hybrid",
+            "degraded": false
+          }
+        },
+        "partial": false,
+        "truncated": false
+      }
+    },
+    {
+      "tool": "search_knowledge",
+      "name": "embedding-down-keyword-fallback",
+      "output": {
+        "version": 1,
+        "results": [],
+        "limits": {
+          "results": 6
+        },
+        "applied_filters": {
+          "source_types": [
+            "law"
+          ],
+          "scope": "core"
+        },
+        "source_status": {
+          "benefit": {
+            "state": "skipped",
+            "mode": "none",
+            "degraded": false
+          },
+          "law": {
+            "state": "searched",
+            "mode": "keyword",
+            "degraded": true
+          },
+          "guide": {
+            "state": "skipped",
+            "mode": "none",
+            "degraded": false
+          },
+          "fee_schedule": {
+            "state": "skipped",
+            "mode": "none",
+            "degraded": false
+          },
+          "eko": {
+            "state": "skipped",
+            "mode": "none",
+            "degraded": false
+          },
+          "form": {
+            "state": "skipped",
+            "mode": "none",
+            "degraded": false
+          }
+        },
+        "partial": true,
+        "truncated": false
+      },
+      "note": "Empty + partial=true: a no-match under degraded search proves nothing."
+    },
+    {
+      "tool": "read_source_page",
+      "name": "guide-reha",
+      "output": {
+        "source_id": "oegk_serviceratgeber_2026",
+        "title": "Die ÖGK im Überblick – Leistungen und Services 2026",
+        "page": 25,
+        "page_count": 59,
+        "printed_pages": "48–49",
+        "as_of": "2026-01-01",
+        "content": "Medizinische Maßnahmen der Rehabilitation\nWir wollen, dass Sie wieder möglichst ohne fremde Hilfe und Betreuung ein eigenständiges Leben führen können. Deshalb haben wir im Anschluss an die Krankenbehandlung medizinische Maßnahmen der Rehabilitation in unserem Leistungskatalog.",
+        "offset": 1480,
+        "next_offset": 1758,
+        "total_chars": 6200,
+        "content_complete": false
+      },
+      "note": "Content is the cleaned column text (reading order restored, hyphenation and photo credits removed)."
+    },
+    {
+      "tool": "get_benefit",
+      "name": "rehabilitation-summary",
+      "output": {
+        "benefit_id": "medizinische_rehabilitation",
+        "name": "Medizinische Rehabilitation",
+        "category": "behandlung_reha_nachsorge",
+        "view": "summary",
+        "summary": "Aufenthalt in einem Rehabilitationszentrum, damit Sie wieder möglichst selbstständig leben können. Muss im Vorhinein beantragt werden und braucht eine medizinische Begründung Ihrer Ärztin bzw. Ihres Arztes.",
+        "key_conditions": [
+          {
+            "text": "Antrag vor Beginn des Aufenthalts",
+            "basis": {
+              "citation": "ÖGK Serviceratgeber 2026, S. 48–49",
+              "read": {
+                "tool": "read_source_page",
+                "args": {
+                  "source_id": "oegk_serviceratgeber_2026",
+                  "page": 25
+                }
+              }
+            }
+          },
+          {
+            "text": "Medizinische Begründung durch die behandelnde Ärztin bzw. den behandelnden Arzt"
+          }
+        ],
+        "responsible": [
+          {
+            "authority": "pva",
+            "applies_when": "illustrative: erwerbstätige Versicherte bzw. Pensionsversicherte (wird kuratiert)"
+          },
+          {
+            "authority": "oegk",
+            "applies_when": "illustrative: Pensionist:innen und Angehörige (wird kuratiert)"
+          }
+        ],
+        "how_to_apply": [
+          "Antrag gemeinsam mit der behandelnden Ärztin bzw. dem behandelnden Arzt ausfüllen",
+          "Ärztlichen Teil ausfüllen lassen",
+          "Beim zuständigen Träger einreichen"
+        ],
+        "forms": [
+          "sv_reha_kur_antrag"
+        ],
+        "required_documents": [
+          "Aktuelle Befunde in Kopie"
+        ],
+        "legal_basis": [
+          {
+            "citation": "illustrative: wird kuratiert"
+          }
+        ],
+        "unknowns": [
+          "Zuständigkeit hängt vom Versicherungsverhältnis ab und wird vor der Antragstellung geklärt"
+        ],
+        "as_of": "2026-01-01"
+      }
+    },
+    {
+      "tool": "lookup_medication",
+      "name": "green-box",
+      "output": {
+        "items": [
+          {
+            "pharma_nr": "0001318",
+            "name": "Akineton 2 mg Tabl.",
+            "pack_size": "50 St",
+            "box": "green",
+            "approval": "none_required",
+            "restrictions": [],
+            "kvp_eur": 6.05,
+            "as_of": "2026-09-23"
+          }
+        ],
+        "total_matches": 2,
+        "truncated": false
+      },
+      "note": "kvp_eur assumes the price column is in cents; verified in step 2."
+    },
+    {
+      "tool": "get_form",
+      "name": "pflegegeld-summary",
+      "output": {
+        "form_id": "pva_pflegegeld",
+        "title": "Antrag auf Pflegegeld nach dem Bundespflegegeldgesetz (BPGG)",
+        "view": "summary",
+        "authority": "pva",
+        "purpose": "Erstmalige Zuerkennung, Erhöhung oder Weitergewährung nach Befristung von Pflegegeld.",
+        "submission": {
+          "channels": [
+            "post"
+          ],
+          "address": "Pensionsversicherungsanstalt, Friedrich-Hillegeist-Straße 1, 1020 Wien"
+        },
+        "attachments": [
+          "Nachweis der Aufenthaltsberechtigung (nur bei anderer Staatsbürgerschaft)"
+        ],
+        "sections": [
+          {
+            "section_id": "0_antragsart",
+            "title": "Art des Antrags",
+            "filled_by": "applicant",
+            "field_count": 1,
+            "subject": "applicant"
+          },
+          {
+            "section_id": "1_persoenliche_angaben",
+            "title": "1 Persönliche Angaben",
+            "filled_by": "applicant",
+            "field_count": 22,
+            "subject": "applicant"
+          },
+          {
+            "section_id": "2_ausfuellende_person",
+            "title": "Angaben zur ausfüllenden Person",
+            "filled_by": "applicant",
+            "field_count": 13,
+            "condition": "nur wenn eine andere Person den Antrag ausfüllt",
+            "subject": "representative"
+          }
+        ]
+      },
+      "note": "Section list and counts are illustrative until the form registry is built (step 4)."
+    },
+    {
+      "tool": "prefill_form",
+      "name": "pflegegeld-incomplete",
+      "output": {
+        "draft_id": "d_7k2m9q",
+        "revision": 1,
+        "form_id": "pva_pflegegeld",
+        "status": "incomplete",
+        "filled": [
+          {
+            "field_id": "Fam.Name",
+            "label": "Familienname",
+            "value": "Berger",
+            "origin": "profile"
+          },
+          {
+            "field_id": "Vorname",
+            "label": "Vorname",
+            "value": "Anna",
+            "origin": "profile"
+          },
+          {
+            "field_id": "Geburtsdatum",
+            "label": "Geburtsdatum",
+            "value": "1948-03-14",
+            "origin": "document"
+          },
+          {
+            "field_id": "Adresse Straße",
+            "label": "Adresse - Straße, Gasse, Platz",
+            "value": "Musterstraße",
+            "origin": "derived"
+          },
+          {
+            "field_id": "Hausnummer, Stiege, Tür",
+            "label": "Hausnummer, Stiege, Tür",
+            "value": "12",
+            "origin": "derived"
+          },
+          {
+            "field_id": "PLZ",
+            "label": "Postleitzahl",
+            "value": "1030",
+            "origin": "derived"
+          },
+          {
+            "field_id": "Ort",
+            "label": "Ort",
+            "value": "Wien",
+            "origin": "derived"
+          }
+        ],
+        "missing_required": [
+          {
+            "field_id": "VSNR_1",
+            "label": "Versicherungsnummer",
+            "canonical_key": "person.svnr",
+            "ask": "Wie lautet die 10-stellige Sozialversicherungsnummer Ihrer Mutter? Sie steht auf ihrer e-card."
+          },
+          {
+            "field_id": "Antrag Pflg",
+            "label": "Art des Antrags",
+            "ask": "Bezieht Ihre Mutter schon Pflegegeld (dann Erhöhung) oder ist es der erste Antrag?"
+          }
+        ],
+        "needs_confirmation": [
+          {
+            "field_id": "Personenstand",
+            "label": "Personenstand",
+            "value": "verwitwet",
+            "origin": "document"
+          }
+        ],
+        "conflicts": [],
+        "rejected": [],
+        "left_for_others": [],
+        "file": {
+          "file_ref": "f_3hq8x1",
+          "filename": "Pflegegeld-Antrag_Berger_Entwurf.pdf",
+          "bytes": 524288
+        }
+      }
+    },
+    {
+      "tool": "extract_document_facts",
+      "name": "discharge-letter",
+      "output": {
+        "document_id": "doc_entl01",
+        "document_type": "entlassungsbrief",
+        "issued_at": "2026-10-29",
+        "issuer": "Abteilung für Innere Medizin und Onkologie – Entlassungsmanagement",
+        "facts": [
+          {
+            "fact_id": "f1",
+            "type": "identity",
+            "sensitivity": "identity",
+            "key": "person.family_name",
+            "value": "Berger",
+            "evidence": {
+              "document_id": "doc_entl01",
+              "page": 1,
+              "quote": "Name Anna Berger"
+            }
+          },
+          {
+            "fact_id": "f2",
+            "type": "identity",
+            "sensitivity": "identity",
+            "key": "person.birth_date",
+            "value": "1948-03-14",
+            "evidence": {
+              "document_id": "doc_entl01",
+              "page": 1,
+              "quote": "Geburtsdatum 14.03.1948"
+            }
+          },
+          {
+            "fact_id": "f3",
+            "type": "recommendation",
+            "sensitivity": "health",
+            "category": "rehabilitation",
+            "setting": "stationaer",
+            "rehab_field": "onkologie",
+            "status": "zu_pruefen",
+            "summary": "Stationäre Rehabilitation soll geprüft werden.",
+            "timing_text": "nach Abschluss der geplanten Strahlentherapie",
+            "responsible_text": "Behandelnde Ärztin bzw. behandelnder Arzt",
+            "evidence": {
+              "document_id": "doc_entl01",
+              "page": 5,
+              "quote": "Empfehlung: Prüfung einer stationären onkologischen Rehabilitation nach Abschluss der geplanten Strahlentherapie."
+            }
+          },
+          {
+            "fact_id": "f4",
+            "type": "recommendation",
+            "sensitivity": "health",
+            "category": "pflegegeld",
+            "status": "zu_pruefen",
+            "summary": "Anspruch auf Pflegegeld soll geprüft werden.",
+            "responsible_text": "Patientin mit Unterstützung der Sozialberatung",
+            "evidence": {
+              "document_id": "doc_entl01",
+              "page": 7,
+              "quote": "Pflegegeldanspruch prüfen"
+            }
+          },
+          {
+            "fact_id": "f5",
+            "type": "recommendation",
+            "sensitivity": "health",
+            "category": "mobile_pflege",
+            "setting": "zu_hause",
+            "status": "empfohlen",
+            "summary": "Mobile Hauskrankenpflege zu Hause wird empfohlen.",
+            "responsible_text": "Entlassungsmanagement und soziale Dienste",
+            "evidence": {
+              "document_id": "doc_entl01",
+              "page": 4,
+              "quote": "Mobile Hauskrankenpflege zur Unterstützung bei pflegerischen Aufgaben"
+            }
+          },
+          {
+            "fact_id": "f6",
+            "type": "support_need",
+            "sensitivity": "health",
+            "area": "koerperpflege",
+            "summary": "Unterstützung beim Duschen.",
+            "evidence": {
+              "document_id": "doc_entl01",
+              "page": 3,
+              "quote": "Pflegebedarf: Unterstützung beim Duschen, bei der Haushaltsführung"
+            }
+          },
+          {
+            "fact_id": "f7",
+            "type": "open_task",
+            "sensitivity": "administrative",
+            "category": "rezeptgebuehrenbefreiung",
+            "summary": "Rezeptgebührenbefreiung prüfen.",
+            "responsible_text": "Patientin bzw. zuständiger Sozialversicherungsträger",
+            "evidence": {
+              "document_id": "doc_entl01",
+              "page": 7,
+              "quote": "Rezeptgebührenbefreiung prüfen"
+            }
+          },
+          {
+            "fact_id": "f8",
+            "type": "open_task",
+            "sensitivity": "administrative",
+            "category": "hausarzt_kontrolle",
+            "summary": "Termin zur hausärztlichen Kontrolle vereinbaren.",
+            "responsible_text": "Patientin bzw. unterstützende Vertrauensperson",
+            "evidence": {
+              "document_id": "doc_entl01",
+              "page": 7,
+              "quote": "Termin zur hausärztlichen Kontrolle vereinbaren"
+            }
+          }
+        ],
+        "medical_content_excluded": true,
+        "truncated": false
+      },
+      "note": "Main diagnosis, secondary diagnoses, therapy and medication in the letter are deliberately absent. Quotes are verbatim and can contain medical terms (f3); summaries never do."
+    },
+    {
+      "tool": "get_benefit",
+      "name": "not-found-error",
+      "output": {
+        "error": {
+          "code": "not_found",
+          "message": "Unknown benefit_id 'pflegegelt'. Use list_benefits or search_knowledge.",
+          "retryable": false
+        }
+      }
+    },
+    {
+      "tool": "extract_document_facts",
+      "name": "pending-error",
+      "output": {
+        "error": {
+          "code": "extraction_pending",
+          "message": "The document is still being processed. Try again shortly.",
+          "retryable": true
+        }
+      }
+    },
+    {
+      "tool": "list_sources",
+      "name": "pdf-sources",
+      "output": {
+        "total": 1,
+        "limit": 50,
+        "offset": 0,
+        "sources": [
+          {
+            "source_id": "oegk_serviceratgeber_2026",
+            "source_type": "guide",
+            "title": "Die ÖGK im Überblick – Leistungen und Services 2026",
+            "abbreviation": "ÖGK Serviceratgeber 2026",
+            "unit_count": 59,
+            "as_of": "2026-01-01",
+            "searchable": true
+          }
+        ]
+      }
+    }
+  ]
+}

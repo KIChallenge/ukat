@@ -1,0 +1,70 @@
+form_id: sv_reha_kur_antrag
+purpose: >-
+  Antrag auf Rehabilitations-, Kur- bzw. Erholungsaufenthalt. Seite 1 füllt die antragstellende Person aus,
+  Seite 2 (ärztliche Stellungnahme) die behandelnde Ärztin bzw. der behandelnde Arzt.
+benefit_ids: [medizinische_rehabilitation]
+submission:
+  channels: [post, in_person]
+  notes: Beim zuständigen Sozialversicherungsträger einreichen; die ärztliche Stellungnahme muss vorher ausgefüllt sein.
+attachments:
+  - Ärztliche Stellungnahme (Seite 2), ausgefüllt von der behandelnden Ärztin bzw. dem behandelnden Arzt.
+notes:
+  - Die Zuordnung zur Rehabilitations- bzw. Indikationsgruppe auf Seite 2 trifft ausschließlich die Ärztin bzw. der Arzt.
+
+sections:
+  - id: antragsteller
+    title: Angaben der antragstellenden Person
+    fields: [zuständiger SV-träger, VSNR_1, Patient(in), Anschrift Patient(in), Personenstand, Telefonnummer, Anschrift,
+             Versicherte(r) beschäftigt]
+  - id: versicherte_person
+    title: Versicherte(r)
+    subject: insured
+    condition: nur auszufüllen, wenn die Patientin bzw. der Patient eine angehörige (mitversicherte) Person ist
+    fields: [Versicherte(r), VSNR_2]
+  - id: leistungen
+    title: Bezug von Leistungen, Versicherung, frühere Aufenthalte
+    pages: [1]
+  - id: patientendaten_arzt
+    title: Patientendaten im ärztlichen Teil
+    fields: [Familienname, Vorname, Geburtsjahr, Geschlecht]
+  - id: aerztliche_stellungnahme
+    title: Ärztliche Stellungnahme
+    filled_by: physician
+    pages: [2]
+
+fields:
+  zuständiger SV-träger: {key: insurance.health_insurer, required: true, label: Zuständiger Sozialversicherungsträger,
+                          ask: "Bei welcher Krankenkasse sind Sie versichert (z. B. ÖGK, SVS, BVAEB)?"}
+  VSNR_1: {key: person.svnr, required: true, label: Versicherungsnummer,
+           ask: "Wie lautet die 10-stellige Sozialversicherungsnummer? Sie steht auf der e-card."}
+  Patient(in): {compose: "{person.family_name} {person.given_name}", required: true, label: "Patient(in): Familienname, Vorname"}
+  Anschrift Patient(in): {compose: "{address.postal_code} {address.city}, {address.street} {address.house_number}[/{address.stair}][/{address.door}]",
+                          required: true, label: Anschrift der Patientin bzw. des Patienten}
+  Personenstand: {key: person.marital_status}
+  Telefonnummer: {key: person.phone}
+  Anschrift: {compose: "{address.postal_code} {address.city}, {address.street} {address.house_number}[/{address.stair}][/{address.door}]",
+              label: "Anschrift (Angaben der versicherten Person)"}
+  Versicherte(r) beschäftigt: {key: insurance.employer, label: "Beschäftigt bei (Dienstgeber, Dienstort, Telefon)"}
+  Versicherte(r): {label: "Name der versicherten Person"}
+  VSNR_2: {label: "Versicherungsnummer der versicherten Person"}
+  Pensionsversicherung: {yesno: {ja: j, nein: n}, label: "Leistungen aus der Pensionsversicherung"}
+  Arbeitslosenversicherung: {yesno: {ja: j, nein: n}, label: "Leistungen aus der Arbeitslosenversicherung"}
+  Unfallversicherung: {yesno: {ja: j, nein: n}, label: "Leistungen aus der Unfallversicherung"}
+  Bundesamt: {yesno: {ja: j, nein: n}, label: "Leistungen vom Bundesamt für Soziales und Behindertenwesen"}
+  Sozialhilfeträger: {yesno: {ja: j, nein: n}, label: "Leistungen von einem Sozialhilfeträger"}
+  öffentlich-rechtl. DVH: {yesno: {ja: j, nein: n}, label: "Leistungen aus einem öffentlich-rechtlichen Dienstverhältnis"}
+  Pensionsantrag: {yesno: {ja: j, nein: n}, label: "Pensionsantrag gestellt"}
+  freiwillig versichert: {yesno: {ja: j, nein: n}}
+  Pflegegeld: {yesno: {ja: j, nein: n}, label: "Bezug von Pflegegeld"}
+  Von welcher Anstalt: {key: care.pflegegeld_authority, label: "Pflegegeld von welcher Stelle"}
+  Stufe1: {key: care.pflegegeld_level, label: "Pflegegeldstufe"}
+  Pensionsbezug: {yesno: {ja: j, nein: n}}
+  freiwillig versichert1: {yesno: {ja: j, nein: n}}
+  pensions- unfallversichert: {yesno: {ja: j, nein: n}}
+  Pflegegeld1: {yesno: {ja: j, nein: n}}
+  Aufenthalt innerhalb von  Jahren: {yesno: {ja: j, nein: n}, label: "Früherer Aufenthalt in den letzten Jahren"}
+  Datum: {format: date}
+  Familienname: {key: person.family_name}
+  Vorname: {key: person.given_name}
+  Geburtsjahr: {key: person.birth_date, format: year}
+  Geschlecht: {key: person.sex, map: {male: m, female: w}}

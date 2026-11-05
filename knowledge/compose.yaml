@@ -1,0 +1,10 @@
+services:
+  qdrant:
+    image: qdrant/qdrant:v1.18.2
+    ports:
+      # Not 6333: avoids clashing with other local Qdrant instances.
+      - "${QDRANT_PORT:-6343}:6333"
+      - "${QDRANT_GRPC_PORT:-6344}:6334"
+    volumes:
+      - ./var/qdrant:/qdrant/storage
+    restart: unless-stopped

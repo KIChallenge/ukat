@@ -1,0 +1,39 @@
+form_id: fsw_einrichtungswunsch
+purpose: >-
+  Beilage zum FSW-Antrag: Wunsch nach einem Platz in einem Wohn- und Pflegehaus in Wien – dringend in ganz Wien
+  oder nur in bestimmten Bezirken bzw. Einrichtungen – und wer bei einem freien Platz kontaktiert werden soll.
+benefit_ids: [fsw_pflege_betreuung_wien]
+submission:
+  channels: [post, email, fax]
+  address: Fonds Soziales Wien – Kund:innenservice, Guglgasse 7–9, 1030 Wien (kundinnenservice@fsw.at)
+attachments: []
+notes:
+  - Wird zusammen mit dem Antrag auf Förderung von Leistungen eingereicht.
+
+sections:
+  - id: kundin
+    title: Name und Geburtsdatum der Kundin bzw. des Kunden
+    fields: [Familienname KundIn, Vorname KundIn, Geburtsdatum KundIn 3]
+  - id: einrichtungswunsch
+    title: 1 Einrichtungswunsch für Wohnen und Pflege
+    fields: [Dringend 4, Bezirke dringend 4, Zeit 4, Bezirke Zeit 4]
+  - id: kontakt
+    title: 2 Kontaktaufnahme bei freiem Platz
+    subject: contact
+    fields: [Kontaktaufnahme mit mir 3, Kontaktaufnahme folgende Person 3, Name Kontaktaufnahme 3,
+             Telefonnummer Kontaktaufnahme 4, E-Mail Adresse Kontaktaufnahme 4]
+  - id: datum
+    title: Datum
+    fields: [Datum 3]
+
+fields:
+  Familienname KundIn: {key: person.family_name, required: true}
+  Vorname KundIn: {key: person.given_name, required: true}
+  Geburtsdatum KundIn 3: {key: person.birth_date, required: true, label: "Geburtsdatum"}
+  Dringend 4: {label: "Dringend: Der FSW soll in ganz Wien nach einem Platz suchen"}
+  Bezirke dringend 4: {label: "Bevorzugte Bezirke (dringend)"}
+  Zeit 4: {label: "Ich habe Zeit, auf einen bestimmten Platz zu warten"}
+  Bezirke Zeit 4: {label: "Nur diese Bezirke oder Einrichtungen"}
+  Kontaktaufnahme mit mir 3: {label: "Kontakt mit mir"}
+  Kontaktaufnahme folgende Person 3: {label: "Kontakt mit folgender Person"}
+  Datum 3: {format: date, compose: "{today}", policy: confirm, label: "Datum"}
