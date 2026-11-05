@@ -23,8 +23,8 @@ export default function AkteAnsicht({ akte, onBeleg }) {
         Ihre Akte: {leistung.name} {akte.aufgezeichnet && <AufgezeichnetChip hinweis="Echte Antworten der öffentlichen Werkzeuge vom 5. November 2026" />}
       </h2>
       <p className="hinweis hinweis--eng">
-        Aufgebaut aus Ihrem Satz „{akte.satz}“ über eine feste Abfolge öffentlicher Quellen, ohne KI-Modell. Das ist keine
-        Anspruchsprüfung. Auf die Belege können Sie klicken.
+        Das habe ich aus Ihrem Satz „{akte.satz}“ in öffentlichen Quellen gefunden, ohne künstliche Intelligenz. Das ist keine
+        Anspruchsprüfung. Auf die Quellen können Sie tippen.
       </p>
       {akte.nurStichwoerter && <p className="hinweis hinweis--eng">Eingeschränkte Suche: nur Stichwörter</p>}
 
@@ -121,7 +121,7 @@ function LeereAkte() {
   return (
     <article className="akte" aria-label="Akte, noch leer">
       <h2 className="akte__titel">Ihre Akte</h2>
-      <p>Hier entsteht Ihre Akte. Erzählen Sie links in einem Satz, was Sie brauchen, oder wählen Sie einen Vorschlag.</p>
+      <p>Hier entsteht Ihre Akte. Erzählen Sie im Gespräch in einem Satz, was Sie brauchen, oder wählen Sie einen Vorschlag.</p>
       <ul className="akte-leer">
         {zeilen.map((zeile) => (
           <li key={zeile} className="akte__karte akte__karte--offen">

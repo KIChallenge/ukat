@@ -1,7 +1,7 @@
 import { belegFuerBedingung } from '../gespraech/wege.js'
 import { ersterSatz, lesbar } from '../text.js'
 import AngabeTag from './AngabeTag.jsx'
-import BelegChip from './BelegChip.jsx'
+import { QuellenZeile } from './WegKarte.jsx'
 
 // Leistungskarte in der Akte: Beschreibung, Voraussetzungen mit Belegen, nächste Schritte und – bei JEDER Leistung,
 // auch wenn es kurz ist – der gestrichelte graue Block „Das wissen wir nicht“.
@@ -15,12 +15,13 @@ export default function LeistungKarte({ leistung, onBeleg, angabe = false, offen
           <h4>Wichtige Voraussetzungen</h4>
           <ul>
             {leistung.bedingungen.map((bedingung) => (
-              <li key={bedingung.text}>
-                {bedingung.text}{' '}
-                {bedingung.zitat && <BelegChip beleg={belegFuerBedingung(leistung, bedingung)} onBeleg={onBeleg} />}
-              </li>
+              <li key={bedingung.text}>{bedingung.text}</li>
             ))}
           </ul>
+          <QuellenZeile
+            belege={leistung.bedingungen.filter((b) => b.zitat).map((b) => belegFuerBedingung(leistung, b))}
+            onBeleg={onBeleg}
+          />
         </>
       )}
 

@@ -4,12 +4,12 @@ import Icon from './Icon.jsx'
 // Die Routenlinie: senkrecht am Rand der Akte (Desktop), waagerecht und kompakt auf kleinen Bildschirmen.
 // Erledigte Stationen sind gefüllt, die aktuelle trägt aria-current. Nicht benutzbare Stationen bleiben mit der Tastatur
 // erreichbar (aria-disabled statt disabled), tun aber nichts.
-export default function Routenlinie({ erledigt, aktuell, praesentation, zaehler = {}, onWahl }) {
+export default function Routenlinie({ erledigt, aktuell, zaehler = {}, onWahl }) {
   return (
     <nav className="routenlinie nicht-drucken" aria-label="Ihr Weg">
       <ol>
         {ROUTE.map((station, index) => {
-          const benutzbar = istBenutzbar(station, praesentation)
+          const benutzbar = istBenutzbar(station)
           const klassen = ['route__knoten']
           if (erledigt.has(station.id)) klassen.push('route__knoten--erledigt')
           if (index === aktuell) klassen.push('route__knoten--aktuell')

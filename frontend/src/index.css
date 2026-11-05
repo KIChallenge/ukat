@@ -4,25 +4,25 @@
   color-scheme: light;
   /* Marke: tiefes Blaugrün. Alle Paare sind auf WCAG AA (mind. 4,5:1) geprüft. */
   --farbe-text: #1b2a2f;
-  --farbe-text-leise: #4c5a5f;
+  --farbe-text-leise: #3d4a4e;
   --farbe-grund: #f7f6f2;
   --farbe-flaeche: #ffffff;
   --farbe-rand: #d5d8d4;
-  --farbe-marke: #0f6b5c;
-  --farbe-marke-dunkel: #0a4f44;
+  --farbe-marke: #0a5446;
+  --farbe-marke-dunkel: #073d33;
   --farbe-marke-hell: #e3f1ee;
   --farbe-neutral: #5f6b70;
   --farbe-treffer: #fff3a3;
-  --farbe-fehler: #b00020;
+  --farbe-fehler: #8f0019;
   --farbe-fehler-grund: #fdecee;
   /* Vertrauenssprache: genau vier Zustände, überall gleich verwendet */
-  --belegt: #17724a; /* Beleg vorhanden */
+  --belegt: #0f5c39; /* Beleg vorhanden */
   --belegt-grund: #e7f4ec;
-  --pruefen: #8a5300; /* laut Brief zu prüfen, bitte bestätigen */
+  --pruefen: #744400; /* laut Brief zu prüfen, bitte bestätigen */
   --pruefen-grund: #fff3dd;
-  --offen: #566066; /* weiß ich nicht (gestrichelter Rand) */
+  --offen: #444e53; /* weiß ich nicht (gestrichelter Rand) */
   --offen-grund: #eef0ef;
-  --grenze: #5d3a8c; /* medizinische Grenze: violett, kein Fehler */
+  --grenze: #4b2d75; /* medizinische Grenze: violett, kein Fehler */
   --grenze-grund: #f0eaf8;
   /* frühere Namen bleiben als Alias, damit nichts doppelt gepflegt wird */
   --farbe-ok: var(--belegt);
@@ -37,12 +37,17 @@
 }
 
 /* Größere Schrift: alle Maße sind in rem, deshalb wächst die ganze Seite mit. */
+/* Grundschrift 20 px (für Menschen über 50), zwei größere Stufen unter „Einstellungen“. Alle Maße sind in rem. */
 html {
-  font-size: 112.5%; /* 18 px Grundschrift */
+  font-size: 125%;
 }
 
-html.gross {
-  font-size: 137.5%;
+html.schrift-1 {
+  font-size: 143.75%; /* 23 px */
+}
+
+html.schrift-2 {
+  font-size: 162.5%; /* 26 px */
 }
 
 *,
@@ -56,7 +61,7 @@ body {
   background: var(--farbe-grund);
   color: var(--farbe-text);
   font-family: var(--schrift-lotse);
-  line-height: 1.55;
+  line-height: 1.6;
 }
 
 h1,
@@ -100,6 +105,8 @@ h2 {
 /* Knöpfe */
 button {
   font: inherit;
+  min-height: 48px;
+  min-width: 48px;
   padding: 0.5rem 1rem;
   color: var(--farbe-text);
   background: var(--farbe-flaeche);
@@ -133,41 +140,62 @@ button:disabled {
   font-size: 0.9rem;
 }
 
+.knopf--haupt {
+  color: #fff;
+  background: var(--farbe-marke);
+  border-color: var(--farbe-marke);
+  font-weight: 600;
+}
+
+.knopf--haupt:hover:not(:disabled) {
+  background: var(--farbe-marke-dunkel);
+}
+
+.knopf--gefahr {
+  color: #fff;
+  background: var(--farbe-fehler);
+  border-color: var(--farbe-fehler);
+  font-weight: 600;
+}
+
+.knopf--gefahr:hover:not(:disabled) {
+  background: #6e0012;
+}
+
 .knopf--leise[aria-pressed='true'] {
   background: var(--farbe-marke-hell);
   border-color: var(--farbe-marke);
   font-weight: 600;
 }
 
-/* Kopfzeile */
+/* Kopfzeile: eine dünne Zeile, links der Name, rechts „Einstellungen“ */
 .kopf {
+  flex: none;
   background: var(--farbe-flaeche);
   border-bottom: 1px solid var(--farbe-rand);
 }
 
 .kopf__inhalt {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem 1rem;
+  gap: 0.75rem;
   align-items: center;
-  justify-content: space-between;
-  max-width: 1320px;
+  max-width: 1600px;
+  min-height: 56px;
   margin: 0 auto;
-  padding: 0.6rem 1rem;
+  padding: 0.25rem 1rem;
 }
 
-.kopf__titel {
-  display: grid;
+.kopf__marke {
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: var(--farbe-marke);
 }
 
-.kopf__unter {
-  font-size: 0.8rem;
-  color: var(--farbe-text-leise);
-}
-
-.schrift {
+.kopf__einst {
   display: inline-flex;
-  gap: 0.25rem;
+  align-items: center;
+  gap: 0.4rem;
+  margin-left: auto;
 }
 
 .initialen {
@@ -183,28 +211,37 @@ button:disabled {
   border-radius: 50%;
 }
 
-.kopf__marke {
-  font-size: 1.15rem;
-  font-weight: 700;
-  color: var(--farbe-marke);
-}
-
-.kopf__aktionen {
+/* Hauptbereich: füllt den Rest der Höhe, das Gespräch scrollt darin */
+.app {
+  position: relative; /* hält unsichtbaren Text für Screenreader (.nur-lesen) im Rahmen */
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem 0.75rem;
-  align-items: center;
+  flex-direction: column;
+  height: 100dvh;
+  overflow: clip;
 }
 
-.kopf__person {
-  font-size: 0.95rem;
-}
-
-/* Hauptbereich */
 .seite {
-  max-width: 1320px;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  max-width: 1600px;
   margin: 0 auto;
-  padding: 1.5rem 1rem 3rem;
+  padding: 0 1rem;
+}
+
+.fuss {
+  flex: none;
+  padding: 0.25rem 1rem;
+  font-size: 0.85rem;
+  color: var(--farbe-text-leise);
+  text-align: center;
+  border-top: 1px solid var(--farbe-rand);
+  background: var(--farbe-flaeche);
+}
+
+.fuss p {
+  margin: 0;
+  line-height: 1.35;
 }
 
 .lead {
@@ -620,7 +657,6 @@ button:disabled {
   margin: 0 0 0.5rem;
   padding: 0.4rem 0.6rem;
   border-left: 4px solid transparent;
-  transition: opacity 0.4s ease, background 0.4s ease;
 }
 
 .brief__absatz--grau {
@@ -872,26 +908,24 @@ mark {
   vertical-align: -0.2em;
 }
 
-/* Rahmen: Gespräch 42 % links, Akte 58 % rechts */
+/* Rahmen: vorher steht das Gespräch allein in der Mitte (höchstens 760 px), danach Gespräch 55 % und Akte 45 % */
 .rahmen {
   display: grid;
-  gap: 1.5rem;
+  gap: 1.25rem;
+  height: 100%;
   grid-template-columns: minmax(0, 1fr);
-  padding-bottom: 3.5rem; /* Platz für den festen Streifen */
+  grid-template-rows: minmax(0, 1fr);
 }
 
 .pane h2:first-child {
   margin-top: 0;
 }
 
-.pane--gespraech {
-  max-width: 68ch;
-}
-
 .akte-innen {
   display: grid;
   gap: 1rem;
   grid-template-columns: minmax(0, 1fr);
+  align-content: start;
 }
 
 .akte-inhalt {
@@ -996,9 +1030,11 @@ mark {
   display: flex;
   align-items: center;
   gap: 0.6rem;
-  height: 44px;
-  padding: 0 1rem;
+  height: 48px;
+  padding: 0 0.75rem;
+  font-size: 0.8rem;
   font-weight: 600;
+  white-space: nowrap;
   color: #fff;
   background: var(--farbe-marke);
   border: 0;
@@ -1009,10 +1045,13 @@ mark {
   background: var(--farbe-marke-dunkel);
 }
 
+.streifen[hidden] {
+  display: none;
+}
+
 .streifen__hinweis {
   margin-left: auto;
   font-weight: 400;
-  font-size: 0.85rem;
 }
 
 /* Klein: Akte nur als Vollbild auf Abruf */
@@ -1039,9 +1078,16 @@ mark {
 
 @media (min-width: 900px) {
   .rahmen {
-    grid-template-columns: 42fr 58fr;
-    align-items: start;
-    padding-bottom: 0;
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 0.75rem 0;
+  }
+
+  .rahmen--akte {
+    max-width: none;
+    margin: 0;
+    grid-template-columns: 55fr 45fr;
+    align-items: stretch;
   }
 
   .streifen {
@@ -1049,9 +1095,7 @@ mark {
   }
 
   .pane--akte {
-    position: sticky;
-    top: 0.75rem;
-    max-height: calc(100vh - 1.5rem);
+    height: 100%;
     overflow-y: auto;
     padding: 1rem;
     background: var(--farbe-flaeche);
@@ -1060,51 +1104,17 @@ mark {
     box-shadow: var(--schatten);
   }
 
-  .akte-innen {
-    grid-template-columns: 9.5rem minmax(0, 1fr);
-    gap: 1.25rem;
-  }
-
-  /* senkrechte Linie mit Stationen */
-  .routenlinie ol {
-    flex-direction: column;
-    justify-content: flex-start;
-    gap: 0;
-  }
-
-  .route__eintrag {
-    position: relative;
-    justify-content: flex-start;
-  }
-
-  .route__eintrag:not(:last-child) {
-    margin-bottom: 0.7rem;
-  }
-
-  .route__eintrag:not(:last-child)::after {
-    content: '';
-    position: absolute;
-    left: calc(1.375rem - 1px);
-    top: 2.5rem;
-    bottom: -0.95rem;
-    width: 2px;
-    background: var(--farbe-marke);
-    opacity: 0.45;
-  }
-
-  .route__knoten {
-    grid-auto-flow: column;
-    justify-items: start;
-    align-items: center;
-    gap: 0.6rem;
-    width: 100%;
-    font-size: 0.95rem;
-    text-align: left;
+  .rahmen:not(.rahmen--akte) .pane--akte {
+    display: none;
   }
 
   .route__text,
   .route__knoten--aktuell .route__text {
     display: block;
+  }
+
+  .nur-klein {
+    display: none !important;
   }
 }
 
@@ -1179,38 +1189,21 @@ mark {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  max-width: none;
-  /* Rahmen wird vom Seitenkopf gefüllt: Protokoll scrollt, die Eingabe bleibt unten sichtbar */
-  height: calc(100dvh - 13rem);
-  min-height: 24rem;
-}
-
-.gespraech__kopf {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  margin-bottom: 0.5rem;
-}
-
-.gespraech__titel {
-  margin: 0;
-  font-size: 1.25rem;
+  min-height: 0;
+  height: 100%;
 }
 
 .log {
+  position: relative;
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 0.5rem 0.25rem 0.75rem;
-  border-top: 1px solid var(--farbe-rand);
-  scroll-behavior: auto;
+  padding: 0.75rem 0.25rem 0.75rem;
 }
 
 .log__liste {
   display: grid;
-  gap: 0.6rem;
+  gap: 0.9rem;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -1233,7 +1226,7 @@ mark {
 .msg--status,
 .msg--datum {
   justify-content: center;
-  font-size: 0.8rem;
+  font-size: 0.85rem;
   color: var(--farbe-text-leise);
   text-align: center;
 }
@@ -1255,9 +1248,9 @@ mark {
   flex: none;
   display: grid;
   place-items: center;
-  width: 1.9rem;
-  height: 1.9rem;
-  font-size: 0.85rem;
+  width: 2.2rem;
+  height: 2.2rem;
+  font-size: 0.95rem;
   font-weight: 700;
   color: #fff;
   background: var(--farbe-marke);
@@ -1266,8 +1259,8 @@ mark {
 
 .blase {
   min-width: 0;
-  max-width: min(100%, 34rem);
-  padding: 0.55rem 0.8rem;
+  max-width: min(100%, 38rem);
+  padding: 0.7rem 1rem;
   border: 1px solid var(--farbe-rand);
   border-radius: 14px;
   overflow-wrap: anywhere;
@@ -1295,7 +1288,7 @@ mark {
 
 .blase__zeit {
   margin: 0.25rem 0 0 !important;
-  font-size: 0.72rem;
+  font-size: 0.8rem;
   color: var(--farbe-text-leise);
   text-align: right;
 }
@@ -1307,7 +1300,7 @@ mark {
 }
 
 .blase__warum {
-  font-size: 0.85rem;
+  font-size: 0.95rem;
   color: var(--farbe-text-leise);
 }
 
@@ -1321,18 +1314,24 @@ mark {
 .chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
-  margin: 0.75rem 0 0 2.4rem;
+  gap: 0.6rem;
+  margin: 0.9rem 0 0 2.7rem;
 }
 
 .chip {
-  padding: 0.45rem 0.9rem;
-  min-height: 2.75rem;
+  padding: 0.5rem 1rem;
+  min-height: 48px;
   color: var(--farbe-marke);
   background: var(--farbe-flaeche);
-  border: 1px solid var(--farbe-marke);
+  border: 2px solid var(--farbe-marke);
   border-radius: 999px;
   text-align: left;
+}
+
+.chip--mehr {
+  color: var(--farbe-text);
+  border-color: var(--farbe-neutral);
+  border-style: dashed;
 }
 
 .nur-lesen {
@@ -1345,9 +1344,8 @@ mark {
 }
 
 .composer {
-  position: sticky;
-  bottom: 0;
-  padding: 0.6rem 0 0;
+  flex: none;
+  padding: 0.5rem 0 0.25rem;
   background: var(--farbe-grund);
   border-top: 1px solid var(--farbe-rand);
 }
@@ -1355,21 +1353,21 @@ mark {
 .composer__zeile {
   display: flex;
   align-items: flex-end;
-  gap: 0.4rem;
+  gap: 0.5rem;
 }
 
 .composer textarea {
   flex: 1;
   min-width: 0;
-  min-height: 2.75rem;
+  min-height: 52px;
   max-height: 8rem;
-  resize: vertical;
+  resize: none;
   font: inherit;
-  padding: 0.6rem 0.75rem;
+  padding: 0.7rem 0.9rem;
   color: var(--farbe-text);
   background: var(--farbe-flaeche);
-  border: 1px solid var(--farbe-neutral);
-  border-radius: 12px;
+  border: 2px solid var(--farbe-neutral);
+  border-radius: 14px;
 }
 
 .composer__knopf,
@@ -1377,8 +1375,8 @@ mark {
   display: grid;
   place-items: center;
   flex: none;
-  width: 2.75rem;
-  height: 2.75rem;
+  width: 52px;
+  height: 52px;
   padding: 0;
   border-radius: 50%;
 }
@@ -1393,25 +1391,20 @@ mark {
   background: var(--farbe-marke-dunkel);
 }
 
-.composer .sprache {
-  margin: 0.4rem 0 0;
+.datenschutz {
   font-size: 0.85rem;
+  color: var(--farbe-text-leise);
 }
 
-.composer .hinweis {
-  margin: 0.25rem 0 0.4rem;
+.datenschutz summary {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  cursor: pointer;
 }
 
-@media (max-width: 899px) {
-  .pane--gespraech {
-    height: calc(100dvh - 9rem);
-    min-height: 22rem;
-    padding-bottom: 44px; /* der feste Streifen verdeckt sonst die Eingabe */
-  }
-
-  .composer {
-    bottom: 44px;
-  }
+.datenschutz p {
+  margin: 0 0 0.5rem;
 }
 
 @media print {
@@ -1617,8 +1610,644 @@ details.akte__karte > summary {
   }
 }
 
+@media (min-width: 900px) {
+  .rail--links {
+    left: 0;
+    right: auto;
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .rail {
     animation: einblenden 200ms ease-out;
+  }
+}
+
+/* =====================================================================================================
+   Version für Menschen über 50: Gespräch im Vordergrund, große Schrift, große Tippflächen
+   ===================================================================================================== */
+
+/* Tippflächen: mindestens 48 px, auch für Zusammenfassungen und Verweise */
+summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  min-height: 48px;
+  cursor: pointer;
+}
+
+.verweis-knopf {
+  min-height: 48px;
+  padding: 0.25rem 0.25rem;
+}
+
+.beleg-chip {
+  min-height: 48px;
+  padding: 0.25rem 0.9rem;
+  font-size: 0.9rem;
+}
+
+.route__knoten {
+  min-height: 48px;
+}
+
+.nur-klein {
+  display: inline-flex;
+}
+
+select {
+  font: inherit;
+  min-height: 48px;
+  padding: 0.4rem 0.6rem;
+  color: var(--farbe-text);
+  background: var(--farbe-flaeche);
+  border: 2px solid var(--farbe-neutral);
+  border-radius: 8px;
+}
+
+/* Klein: Gespräch über die ganze Höhe, darunter der feste Streifen */
+@media (max-width: 899px) {
+  .seite {
+    padding: 0 0.75rem;
+  }
+
+  .rahmen {
+    gap: 0;
+  }
+
+  .app--streifen .fuss {
+    margin-bottom: 48px; /* Platz für den festen Streifen */
+  }
+
+  .avatar {
+    display: none; /* mehr Breite für die Nachrichten */
+  }
+
+  .chips {
+    margin-left: 0;
+    flex-direction: column;
+  }
+
+  .chip {
+    width: 100%;
+  }
+
+  .kopf__inhalt {
+    padding: 0.25rem 0.75rem;
+  }
+
+  .fuss {
+    padding: 0.15rem 0.75rem;
+    font-size: 0.78rem;
+  }
+
+}
+
+/* Einstellungen */
+.einst-grund {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  justify-content: flex-end;
+  background: rgba(16, 24, 40, 0.45);
+}
+
+.einst {
+  display: grid;
+  align-content: start;
+  gap: 1.1rem;
+  width: min(30rem, 100%);
+  height: 100%;
+  padding: 1.25rem;
+  overflow-y: auto;
+  background: var(--farbe-flaeche);
+}
+
+.einst h2 {
+  margin: 0;
+}
+
+.einst__gruppe {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.einst__gruppe legend,
+.einst__beschriftung {
+  padding: 0;
+  font-weight: 700;
+}
+
+.einst__haken {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 48px;
+  font-weight: 700;
+}
+
+.einst__haken input,
+.stufe input {
+  width: 1.5rem;
+  height: 1.5rem;
+  flex: none;
+}
+
+.einst__zeile {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.stufen {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+  gap: 0.5rem;
+}
+
+.stufe {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 48px;
+  padding: 0.25rem 0.6rem;
+  background: var(--farbe-flaeche);
+  border: 2px solid var(--farbe-neutral);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.stufe--an {
+  background: var(--farbe-marke-hell);
+  border-color: var(--farbe-marke);
+  font-weight: 700;
+}
+
+/* Nachrichten: eine sanfte Einblendung pro Nachricht, dazu weiches Scrollen, Füllen und Hervorheben.
+   Nur wo Bewegung erwünscht ist (prefers-reduced-motion). */
+@media (prefers-reduced-motion: no-preference) {
+  .log {
+    scroll-behavior: smooth;
+  }
+
+  .msg {
+    animation: msg-ein 200ms ease-out;
+  }
+
+  @keyframes msg-ein {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  /* Routenpunkte füllen sich */
+  .route__punkt {
+    transition: background-color 400ms ease, color 400ms ease, box-shadow 400ms ease;
+  }
+
+  .route__knoten--erledigt .route__punkt {
+    animation: punkt-fuellen 500ms ease-out;
+  }
+
+  @keyframes punkt-fuellen {
+    from {
+      background: var(--farbe-flaeche);
+      color: var(--farbe-marke);
+      transform: scale(0.85);
+    }
+    to {
+      background: var(--farbe-marke);
+      color: #fff;
+      transform: none;
+    }
+  }
+
+  /* Zitat im Brief: gelbe Hervorhebung läuft von links nach rechts durch */
+  .brief__absatz--beleg {
+    background-image: linear-gradient(var(--farbe-treffer), var(--farbe-treffer));
+    background-repeat: no-repeat;
+    background-size: 100% 100%;
+    animation: zitat-streifen 600ms ease-out;
+  }
+
+  @keyframes zitat-streifen {
+    from {
+      background-size: 0% 100%;
+    }
+    to {
+      background-size: 100% 100%;
+    }
+  }
+
+  /* Medizinische Abschnitte dunkeln nach einem Moment ab */
+  .brief__absatz--grau {
+    animation: abdunkeln 700ms ease-out 400ms backwards;
+  }
+
+  @keyframes abdunkeln {
+    from {
+      opacity: 1;
+      background: var(--farbe-flaeche);
+    }
+    to {
+      opacity: 0.7;
+      background: var(--offen-grund);
+    }
+  }
+
+  /* Antrag: Feld für Feld, 50 ms Abstand. Die Felder warten, bis der Antrag im Bild ist. */
+  .antrag--wartet .antrag__feld {
+    opacity: 0;
+  }
+
+  .antrag:not(.antrag--wartet) .antrag__feld {
+    animation: feld-ein 320ms ease-out backwards;
+    animation-delay: calc(var(--i, 0) * 50ms);
+  }
+
+  .antrag:not(.antrag--wartet) .antrag__feld .antrag__wert {
+    animation: wert-fuellen 360ms ease-out backwards;
+    animation-delay: calc(var(--i, 0) * 50ms + 120ms);
+  }
+
+  @keyframes feld-ein {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  @keyframes wert-fuellen {
+    from {
+      clip-path: inset(0 100% 0 0);
+    }
+    to {
+      clip-path: inset(0 0 0 0);
+    }
+  }
+
+  /* Warteanzeige statt „wird erstellt“: ruhig schimmernde Platzhalter */
+  .skelett span {
+    background-image: linear-gradient(90deg, var(--offen-grund) 0%, #fff 50%, var(--offen-grund) 100%);
+    background-size: 200% 100%;
+    animation: schimmer 1.4s linear infinite;
+  }
+
+  @keyframes schimmer {
+    from {
+      background-position: 200% 0;
+    }
+    to {
+      background-position: -200% 0;
+    }
+  }
+}
+
+/* Warteanzeige (ohne Bewegung bleibt sie ein ruhiger grauer Block) */
+.skelett {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 12rem;
+  margin-bottom: 0.5rem;
+}
+
+.skelett span {
+  display: block;
+  height: 0.9rem;
+  background: var(--offen-grund);
+  border-radius: 6px;
+}
+
+.skelett span:nth-child(1) {
+  width: 90%;
+}
+
+.skelett span:nth-child(2) {
+  width: 75%;
+}
+
+.skelett span:nth-child(3) {
+  width: 55%;
+}
+
+.skelett__text {
+  margin: 0 !important;
+  font-size: 0.95rem;
+  color: var(--farbe-text-leise);
+}
+
+/* Wegkarten: zugeklappt mit einer Zeile; mehrere Quellen in einer Zeile */
+.weg {
+  padding: 0 0.9rem 0.6rem;
+}
+
+.weg__zusammen {
+  display: grid;
+  gap: 0.1rem;
+  padding: 0.5rem 0;
+  list-style: none;
+}
+
+.weg__zusammen::-webkit-details-marker {
+  display: none;
+}
+
+.weg__zusammen::after {
+  content: 'Mehr anzeigen';
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--farbe-marke);
+  text-decoration: underline;
+}
+
+.weg[open] > .weg__zusammen::after {
+  content: 'Weniger anzeigen';
+}
+
+.weg__zeile {
+  font-size: 0.95rem;
+  color: var(--farbe-text-leise);
+}
+
+.quellen {
+  margin: 0.25rem 0;
+}
+
+.verweis--knopf {
+  min-height: 48px;
+  padding: 0.1rem 0.7rem;
+  margin: 0 0.15rem;
+  border: 1px solid var(--farbe-marke);
+  border-radius: 999px;
+  font-family: inherit;
+  font-size: 0.85em;
+}
+
+.quellen--antwort {
+  margin-top: 0.75rem;
+}
+
+.quellen > summary {
+  font-weight: 600;
+  color: var(--farbe-marke);
+  text-decoration: underline;
+}
+
+/* Brief, Antrag, Summenzeile */
+.aufklappen > summary {
+  font-weight: 600;
+  color: var(--farbe-marke);
+  text-decoration: underline;
+}
+
+.brief-karte,
+.antrag-karte {
+  margin: 0.4rem 0 0.5rem;
+  padding: 0.7rem 0.9rem;
+  background: var(--farbe-flaeche);
+  border: 1px solid var(--farbe-rand);
+  border-left: 5px solid var(--farbe-marke);
+  border-radius: var(--radius);
+}
+
+.brief-karte__kopf,
+.brief-karte__zaehler,
+.brief__zaehler {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0 0 0.3rem !important;
+}
+
+.brief-karte__zaehler,
+.brief__zaehler {
+  color: var(--grenze);
+  font-weight: 600;
+}
+
+.brief__titel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.6rem;
+  font-size: 1.1rem;
+}
+
+.brief__absatz--hell {
+  border-left-color: var(--belegt);
+}
+
+.brief__absatz--grau {
+  color: var(--farbe-text-leise);
+  opacity: 0.7;
+}
+
+.brief__seite,
+.brief__marke {
+  font-size: 0.85rem;
+  color: var(--farbe-text-leise);
+}
+
+.brief__marke {
+  font-weight: 600;
+  color: var(--grenze);
+}
+
+.brief {
+  margin-bottom: 1rem;
+}
+
+.entwurf-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.6rem;
+  margin: 0 0 0.5rem;
+  padding: 0.4rem 0.8rem;
+  font-weight: 700;
+  background: var(--farbe-flaeche);
+  border: 2px dashed var(--farbe-text);
+  border-radius: var(--radius);
+}
+
+.summe {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.5rem;
+  margin: 0 0 0.5rem;
+  font-weight: 700;
+}
+
+.summe__teil {
+  padding: 0.1rem 0.7rem;
+  border: 2px solid currentColor;
+  border-radius: 999px;
+}
+
+.summe__teil--belegt {
+  color: var(--belegt);
+  background: var(--belegt-grund);
+}
+
+.summe__teil--offen {
+  color: var(--offen);
+  background: var(--offen-grund);
+  border-style: dashed;
+}
+
+.summe__teil--grenze {
+  color: var(--grenze);
+  background: var(--grenze-grund);
+}
+
+.antrag {
+  padding: 1rem;
+  background: var(--farbe-flaeche);
+  border: 1px solid var(--farbe-rand);
+  border-radius: var(--radius);
+  box-shadow: var(--schatten);
+}
+
+.antrag h3 {
+  margin-top: 0;
+}
+
+.antrag__liste {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0.75rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+.antrag__knopf {
+  display: grid;
+  gap: 0.15rem;
+  width: 100%;
+  min-height: 48px;
+  padding: 0.6rem 0.8rem;
+  text-align: left;
+  background: var(--farbe-flaeche);
+  border: 2px solid var(--farbe-rand);
+  border-left-width: 6px;
+  border-radius: var(--radius);
+}
+
+.antrag__knopf--ruhig {
+  cursor: default;
+}
+
+.antrag__knopf[aria-pressed='true'] {
+  outline: 3px solid var(--farbe-marke);
+}
+
+.antrag__label {
+  font-size: 0.9rem;
+  color: var(--farbe-text-leise);
+}
+
+.antrag__wert {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.antrag__status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.antrag__quelle {
+  text-decoration: underline;
+}
+
+.antrag__grund {
+  font-size: 0.9rem;
+  color: var(--farbe-text-leise);
+}
+
+.antrag__feld--ausgefuellt .antrag__knopf {
+  border-color: var(--belegt);
+  background: var(--belegt-grund);
+}
+
+.antrag__feld--ausgefuellt .antrag__status {
+  color: var(--belegt);
+}
+
+.antrag__feld--bestaetigen .antrag__knopf {
+  border-color: var(--pruefen);
+  background: var(--pruefen-grund);
+}
+
+.antrag__feld--bestaetigen .antrag__status {
+  color: var(--pruefen);
+}
+
+.antrag__feld--fehlt .antrag__knopf {
+  border-style: dashed;
+  border-color: var(--offen);
+  background: var(--offen-grund);
+}
+
+.antrag__feld--fehlt .antrag__status {
+  color: var(--offen);
+}
+
+.antrag__feld--bleibt .antrag__knopf {
+  border-color: var(--grenze);
+  background: var(--grenze-grund);
+}
+
+.antrag__feld--bleibt .antrag__status {
+  color: var(--grenze);
+}
+
+.antrag-karte__hinweis {
+  margin: 0 0 0.4rem !important;
+}
+
+@media print {
+  .app {
+    display: block;
+    height: auto;
+  }
+
+  .seite,
+  .rahmen {
+    height: auto;
+  }
+
+  .fuss,
+  .einst-grund {
+    display: none !important;
+  }
+}
+
+/* Belegte Stelle im Zitat: Hervorhebung läuft einmal von links nach rechts durch (nur mit Bewegung) */
+@media (prefers-reduced-motion: no-preference) {
+  .treffer__auszug mark {
+    background-image: linear-gradient(var(--farbe-treffer), var(--farbe-treffer));
+    background-color: transparent;
+    background-repeat: no-repeat;
+    background-size: 100% 100%;
+    animation: zitat-streifen 700ms ease-out 200ms backwards;
   }
 }

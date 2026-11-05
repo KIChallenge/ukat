@@ -3,6 +3,7 @@
 // Karte wird beim Laden geprüft und auf feste Größen begrenzt. Was nicht passt, wird verworfen statt angezeigt.
 import { pruefeLesen } from '../api/normalisieren.js'
 import { leseSpeicher, schreibeSpeicher } from '../storage.js'
+import { bereinigeBrief } from '../brief/antrag.js'
 import { RUECKFRAGEN, SATZ_SKRIPTE } from './skript.js'
 
 export const VERLAUF_SCHLUESSEL = 'sv.verlauf.v1'
@@ -106,6 +107,8 @@ export function bereinigeKarte(k) {
       },
     }
   }
+  // Karten zum Brief tragen keine Daten: Sie werden beim Anzeigen aus dem gespeicherten Stand des Briefes gebaut
+  if (k.art === 'brief' || k.art === 'antrag') return { art: k.art }
   if (k.art === 'hinweis' && istText(k.text, 1000)) return { art: 'hinweis', text: k.text }
   return null
 }
@@ -222,7 +225,7 @@ export function bereinigeNachrichten(roh) {
 }
 
 export function leerVerlauf() {
-  return { nachrichten: [], akte: null }
+  return { nachrichten: [], akte: null, brief: null }
 }
 
 export function ladeVerlauf() {
@@ -231,14 +234,14 @@ export function ladeVerlauf() {
   try {
     const daten = JSON.parse(roh)
     if (!istObjekt(daten) || daten.v !== 1) return leerVerlauf()
-    return { nachrichten: bereinigeNachrichten(daten.nachrichten), akte: bereinigeAkte(daten.akte) }
+    return { nachrichten: bereinigeNachrichten(daten.nachrichten), akte: bereinigeAkte(daten.akte), brief: bereinigeBrief(daten.brief) }
   } catch {
     return leerVerlauf()
   }
 }
 
-export function speichereVerlauf({ nachrichten, akte = null }) {
-  schreibeSpeicher(VERLAUF_SCHLUESSEL, JSON.stringify({ v: 1, nachrichten: begrenzeTurns(nachrichten), akte }))
+export function speichereVerlauf({ nachrichten, akte = null, brief = null }) {
+  schreibeSpeicher(VERLAUF_SCHLUESSEL, JSON.stringify({ v: 1, nachrichten: begrenzeTurns(nachrichten), akte, brief }))
 }
 
 export function loescheVerlauf() {

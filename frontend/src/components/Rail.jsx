@@ -23,22 +23,23 @@ export default function Rail({ beleg, onSchliessen }) {
 
   if (!beleg) return null
   const stand = formatStand(beleg.stand)
-  const wörtlich = beleg.art === 'zitat'
+  const wörtlich = beleg.art === 'zitat' || beleg.art === 'brief'
+  const ausBrief = beleg.art === 'brief'
 
   return (
-    <aside className="rail nicht-drucken" role="dialog" aria-label="Beleg" aria-modal="false">
+    <aside className={`rail nicht-drucken${beleg.links ? ' rail--links' : ''}`} role="dialog" aria-label="Quelle" aria-modal="false">
       <div className="rail__kopf">
-        <h2>Beleg</h2>
+        <h2>Quelle</h2>
         <button ref={schliessenRef} type="button" className="knopf--leise" onClick={onSchliessen}>
           Schließen
         </button>
       </div>
       <dl className="rail__liste">
-        <dt>{wörtlich ? 'Wörtliches Zitat' : 'Aussage im Leistungskatalog'}</dt>
+        <dt>{ausBrief ? 'Wörtlich in Ihrem Brief' : wörtlich ? 'Wörtliches Zitat' : 'Aussage im Leistungskatalog'}</dt>
         <dd>
           <q className="zitat zitat--block">{beleg.text}</q>
         </dd>
-        <dt>Quelle</dt>
+        <dt>Fundstelle</dt>
         <dd>
           {beleg.zitat}
           {beleg.titel && beleg.titel !== beleg.zitat && <span className="klein"> (Leistung: {beleg.titel})</span>}
@@ -57,7 +58,9 @@ export default function Rail({ beleg, onSchliessen }) {
         </>
       )}
       <p className="hinweis hinweis--eng">
-        Die Aussage stammt aus der Leistungsbeschreibung; maßgeblich ist die genannte Quelle. Das ist keine Anspruchsprüfung.
+        {ausBrief
+          ? 'Das steht so im erfundenen Beispielbrief. Ich übernehme nur, was ausdrücklich im Brief steht. Prüfen müssen Sie es selbst.'
+          : 'Die Aussage stammt aus der Leistungsbeschreibung; maßgeblich ist die genannte Quelle. Das ist keine Anspruchsprüfung.'}
       </p>
     </aside>
   )

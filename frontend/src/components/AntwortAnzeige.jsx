@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { SPRACHEN } from '../api.js'
 import { istPraesentation } from '../praesentation.js'
 import { lesbar, markiereBelege } from '../text.js'
@@ -5,10 +6,16 @@ import MehrLesen from './MehrLesen.jsx'
 import MerkenKnopf from './MerkenKnopf.jsx'
 import { AufgezeichnetChip } from './ModusChip.jsx'
 
-// Zeigt die Antwort des Assistenten: Text mit Quellenverweisen [Q1], darunter die Quellenkarten.
+// Zeigt die Antwort des Assistenten: Text mit Quellenverweisen („Quelle 1“), darunter die Quellenkarten.
+// Mehrere Quellen stehen in EINER Zeile „3 Quellen“, die sich öffnet; ein Verweis im Text öffnet sie ebenfalls.
 // Alles wird als Text bzw. React-Element gerendert, nie als HTML.
 export default function AntwortAnzeige({ daten, demo, aufgezeichnet = false, erklaerungGewuenscht = false, onQuellenSuche }) {
   const belegt = daten.status === 'belegt'
+  const [quellenOffen, setQuellenOffen] = useState(false)
+  const springe = (id) => {
+    setQuellenOffen(true)
+    setTimeout(() => document.getElementById(`quelle-${id}`)?.scrollIntoView({ block: 'nearest' }), 50)
+  }
 
   return (
     <article className={`antwort antwort--${belegt ? 'belegt' : 'offen'}`} aria-label="Antwort">
@@ -20,7 +27,7 @@ export default function AntwortAnzeige({ daten, demo, aufgezeichnet = false, erk
 
       {daten.antwort.split(/\n\s*\n/).map((absatz, index) => (
         <p key={index} className="antwort__text">
-          {mitQuellenVerweisen(lesbar(absatz))}
+          {mitQuellenVerweisen(lesbar(absatz), springe)}
         </p>
       ))}
 
@@ -46,14 +53,14 @@ export default function AntwortAnzeige({ daten, demo, aufgezeichnet = false, erk
       )}
 
       {belegt && daten.quellen.length > 0 && (
-        <section aria-label="Quellen">
-          <h3 className="antwort__quellen-titel">Quellen</h3>
+        <details className="quellen quellen--antwort" aria-label="Quellen" open={daten.quellen.length === 1 || quellenOffen} onToggle={(e) => setQuellenOffen(e.currentTarget.open)}>
+          <summary>{daten.quellen.length === 1 ? '1 Quelle' : `${daten.quellen.length} Quellen`}</summary>
           <ul className="trefferliste">
             {daten.quellen.map((quelle) => (
               <QuellenKarte key={quelle.id} quelle={quelle} aussagen={daten.aussagen} />
             ))}
           </ul>
-        </section>
+        </details>
       )}
 
       {istPraesentation() && !demo && !aufgezeichnet && daten.modus && <Ablauf daten={daten} />}
@@ -100,14 +107,14 @@ function Ablauf({ daten }) {
   )
 }
 
-// Aus „… [Q1] …“ wird Text + Sprunglink zur Quellenkarte mit derselben ID.
-function mitQuellenVerweisen(text) {
+// Aus „… [Q1] …“ wird Text + Knopf „Quelle 1“, der die Quellenkarte mit derselben ID öffnet.
+function mitQuellenVerweisen(text, springe) {
   return text.split(/(\[Q\d+\])/).map((teil, index) => {
     const treffer = teil.match(/^\[(Q\d+)\]$/)
     return treffer ? (
-      <a key={index} className="verweis" href={`#quelle-${treffer[1]}`}>
-        {teil}
-      </a>
+      <button key={index} type="button" className="verweis verweis--knopf" onClick={() => springe(treffer[1])}>
+        Quelle {treffer[1].slice(1)}
+      </button>
     ) : (
       <span key={index}>{teil}</span>
     )
@@ -121,7 +128,7 @@ function QuellenKarte({ quelle, aussagen }) {
   return (
     <li id={`quelle-${quelle.id}`} className="treffer">
       <h4 className="treffer__titel">
-        <span className="verweis verweis--kennung">{quelle.id}</span> {quelle.titel}
+        <span className="verweis verweis--kennung">Quelle {quelle.id.replace(/^Q/, '')}</span> {quelle.titel}
       </h4>
       <p className="treffer__auszug">
         {teile.map((teil, index) =>

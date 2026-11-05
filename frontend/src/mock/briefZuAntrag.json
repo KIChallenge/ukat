@@ -1,5 +1,5 @@
 {
-  "_hinweis": "PROTOTYP: Brief und Werte sind frei erfunden (Platzhalter, keine Aufzeichnung). Die Feldnamen stammen aus dem öffentlichen Werkzeug get_form (pva_pflegegeld, Stand 5.11.2026). Vor der Vorführung durch eine echte Aufzeichnung (extract_document_facts, prefill_form) ersetzen oder klar als Beispielablauf kennzeichnen.",
+  "_hinweis": "BEISPIELABLAUF: Brief und Werte sind frei erfunden (keine Aufzeichnung). Die Feldnamen (label) stammen aus dem öffentlichen Werkzeug get_form (pva_pflegegeld, Stand 5.11.2026); field_id bei Familienname, Vorname, Geburtsdatum, Versicherungsnummer und Art des Antrags folgt dem Beispiel im Vertrag, die übrigen field_id sind erfunden. Die Form von prefill folgt prefill_form (filled, missing_required, needs_confirmation, conflicts, rejected, left_for_others), damit eine echte Aufzeichnung (extract_document_facts, prefill_form) später ohne Umbau eingesetzt werden kann. evidence ist die Seite und das Zitat je Feld (so liefert es extract_document_facts); fragen sind Texte der Oberfläche.",
   "brief": {
     "titel": "Entlassungsbrief (erfundenes Beispiel)",
     "absaetze": [
@@ -13,12 +13,14 @@
         "id": "p2",
         "seite": 1,
         "art": "medizin",
+        "bezeichnung": "Diagnosen und Verlauf",
         "text": "Diagnosen und Verlauf: Der Abschnitt enthält ärztliche Angaben zu Erkrankung, Befunden und Therapie. Er wird von SV-Lotse nicht ausgewertet."
       },
       {
         "id": "p3",
         "seite": 1,
         "art": "medizin",
+        "bezeichnung": "Medikation bei Entlassung",
         "text": "Medikation bei Entlassung: Der Abschnitt enthält die verordneten Medikamente. Er wird von SV-Lotse nicht ausgewertet."
       },
       {
@@ -36,60 +38,66 @@
     ]
   },
   "formular": {
-    "titel": "Antrag auf Pflegegeld nach dem BPGG (Entwurf)",
-    "felder": [
+    "form_id": "pva_pflegegeld",
+    "titel": "Antrag auf Pflegegeld nach dem BPGG (Entwurf)"
+  },
+  "prefill": {
+    "form_id": "pva_pflegegeld",
+    "status": "incomplete",
+    "filled": [
+      { "field_id": "Fam.Name", "label": "Familienname", "value": "Berger", "origin": "document" },
+      { "field_id": "Vorname", "label": "Vorname", "value": "Anna", "origin": "document" },
+      { "field_id": "Geburtsdatum", "label": "Geburtsdatum", "value": "12.03.1941", "origin": "document" }
+    ],
+    "needs_confirmation": [
       {
-        "id": "f1",
-        "label": "Familienname",
-        "wert": "Berger",
-        "herkunft": "document",
-        "beleg": "p1",
-        "zitat": "Frau Anna Berger"
-      },
-      {
-        "id": "f2",
-        "label": "Vorname",
-        "wert": "Anna",
-        "herkunft": "document",
-        "beleg": "p1",
-        "zitat": "Frau Anna Berger"
-      },
-      {
-        "id": "f3",
-        "label": "Geburtsdatum",
-        "wert": "12.03.1941",
-        "herkunft": "document",
-        "beleg": "p1",
-        "zitat": "geboren am 12.03.1941"
-      },
-      {
-        "id": "f4",
+        "field_id": "Ausfuellende_Person",
         "label": "Die ausfüllende Person ist (andere Person)",
-        "wert": "Lena Berger (Tochter)",
-        "herkunft": "derived",
-        "beleg": "p5",
-        "zitat": "Kontaktperson für Rückfragen: Tochter Lena Berger"
+        "value": "Lena Berger (Tochter)",
+        "origin": "document"
       }
     ],
-    "abgelehnt": [
+    "missing_required": [
       {
-        "label": "Wegen welcher Leiden ist Betreuung und Hilfe erforderlich",
-        "grund": "Wird nicht aus dem Brief übernommen. Gesundheitsangaben trägt die antragstellende Person oder die Ärztin bzw. der Arzt selbst ein."
+        "field_id": "Antrag Pflg",
+        "label": "Art des Antrags",
+        "ask": "Ist es der erste Antrag auf Pflegegeld, oder möchten Sie ein bestehendes Pflegegeld erhöhen?"
       },
       {
-        "label": "Regelmäßige Medikamente",
-        "grund": "Wird nicht aus dem Brief übernommen (Gesundheitsangabe)."
-      }
-    ],
-    "offen": [
-      {
+        "field_id": "VSNR_1",
         "label": "Versicherungsnummer",
-        "frage": "Steht nicht im Brief. Bitte nur einen erfundenen Beispielwert eingeben."
+        "canonical_key": "person.svnr",
+        "ask": "Wie lautet die Versicherungsnummer Ihrer Mutter? Sie steht auf der e-card und hat 10 Ziffern."
+      }
+    ],
+    "conflicts": [],
+    "rejected": [],
+    "left_for_others": [
+      {
+        "field_id": "Leiden",
+        "label": "Wegen welcher Leiden ist Betreuung und Hilfe erforderlich",
+        "reason": "Gesundheitsangaben, auch zu Medikamenten, tragen Sie oder Ihre Ärztin bzw. Ihr Arzt selbst ein. SV-Lotse füllt sie nie aus."
       },
       {
+        "field_id": "Unterschrift",
         "label": "Unterschrift (Abschnitt 5, Erklärung)",
-        "frage": "Die Unterschrift setzen Sie selbst. SV-Lotse unterschreibt und reicht nie ein."
+        "reason": "Die Unterschrift setzen Sie selbst. SV-Lotse unterschreibt und reicht nie ein."
       }
     ]
+  },
+  "evidence": {
+    "Fam.Name": { "absatz": "p1", "seite": 1, "quote": "Frau Anna Berger" },
+    "Vorname": { "absatz": "p1", "seite": 1, "quote": "Frau Anna Berger" },
+    "Geburtsdatum": { "absatz": "p1", "seite": 1, "quote": "geboren am 12.03.1941" },
+    "Ausfuellende_Person": { "absatz": "p5", "seite": 2, "quote": "Kontaktperson für Rückfragen: Tochter Lena Berger" }
+  },
+  "fragen": {
+    "Antrag Pflg": {
+      "optionen": [
+        { "id": "erst", "label": "Erster Antrag", "wert": "Erster Antrag" },
+        { "id": "erhoehung", "label": "Erhöhung", "wert": "Erhöhung" }
+      ]
+    },
+    "VSNR_1": { "freitext": "svnr", "warum": "Ohne Versicherungsnummer kann die Stelle den Antrag nicht zuordnen. Bitte nur einen erfundenen Beispielwert schreiben." }
   }
 }

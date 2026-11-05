@@ -11,14 +11,16 @@ import {
   utf8Bytes,
 } from '../api.js'
 import { pruefeGrenze } from '../grenze.js'
-import { istPraesentation } from '../praesentation.js'
 import { holeChat, holeModus } from '../replay/lotse.js'
 import { leseSpeicher, schreibeSpeicher } from '../storage.js'
 import { neuerChatZustand } from '../stream/chat.js'
 import { baueAkte, KETTEN_STATUS, ladeWegLeistung } from './akteKette.js'
 import { wegKarte } from './wege.js'
-import { FERTIG_TEXT, findeFrage, findeOption, naechsteFrage, reaktionAufAntwort, wendeAntwortAn } from './skript.js'
+import { BRIEF_CHIPS, FERTIG_TEXT, findeFrage, findeOption, naechsteFrage, reaktionAufAntwort, wendeAntwortAn } from './skript.js'
+import { baueFelder, antwortAusChip, frageZuFeld, naechsteFrage as naechsteBriefFrage, neuerBrief, pruefeFreitext, siehtAusWieNummer, wendeAntwortenAn, zaehle } from '../brief/antrag.js'
 import { begrenzeTurns, ladeVerlauf, loescheVerlauf, speichereVerlauf } from './verlauf.js'
+
+const FERTIG_OHNE_BRIEF = 'Das waren meine Fragen. Die Akte ist auf dem neuesten Stand. Sie können mir jederzeit weitere Fragen stellen.'
 
 const neueId = () => globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(16).slice(2)}`
 
@@ -45,6 +47,8 @@ export function useGespraech() {
   const [nachrichten, setNachrichten] = useState(start.current.nachrichten)
   const [akte, setAkteRoh] = useState(start.current.akte)
   const akteRef = useRef(start.current.akte) // aktueller Stand für asynchrone Schritte
+  const [brief, setBriefRoh] = useState(start.current.brief) // null oder { antworten } (Brief angehängt)
+  const briefRef = useRef(start.current.brief)
   const [live, setLive] = useState(null) // { strom, zustand, aufgezeichnet, text } solange eine Antwort läuft
   const [wartezeit, setWartezeit] = useState(0) // Sekunden bis wieder gesendet werden darf (429)
   const [sprache, setSpracheRoh] = useState(() => {
@@ -69,9 +73,14 @@ export function useGespraech() {
     setAkteRoh(neu)
   }
 
+  const setBrief = (neu) => {
+    briefRef.current = neu
+    setBriefRoh(neu)
+  }
+
   useEffect(() => {
-    speichereVerlauf({ nachrichten, akte })
-  }, [nachrichten, akte])
+    speichereVerlauf({ nachrichten, akte, brief })
+  }, [nachrichten, akte, brief])
 
   useEffect(() => {
     if (wartezeit <= 0) return undefined
@@ -146,7 +155,7 @@ export function useGespraech() {
   }
 
   async function jsonFrage(frage) {
-    setLive({ strom: false, text: 'Antwort wird erstellt … das kann bis zu einer Minute dauern.' })
+    setLive({ strom: false, text: 'Ich suche die Antwort in den Quellen. Das kann bis zu einer Minute dauern.' })
     try {
       const daten = await stelleFrage(frage, { sprache, leichteSprache: leicht })
       haenge(antwortNachricht(daten, false))
@@ -179,7 +188,7 @@ export function useGespraech() {
 
   // Moment 1: Satz -> Akte. Die Statuszeilen beschreiben, was gerade wirklich läuft.
   async function starteSatz(chip) {
-    setLive({ strom: false, text: 'Die Akte wird angelegt …' })
+    setLive({ strom: false, text: 'Ich schaue in den Quellen nach.' })
     try {
       const ergebnis = await baueAkte(chip.label, {
         skript: chip.id,
@@ -241,7 +250,7 @@ export function useGespraech() {
     const neueLeistung = wirkung.art === 'weg' && details ? neu.leistungen[wirkung.leistung] : null
     haenge(
       neueNachricht('lotse', reaktion, { karten: neueLeistung ? [wegKarte(neueLeistung, { angabe: option.label })] : [] }),
-      weiter ? frageNachricht(weiter) : neueNachricht('lotse', FERTIG_TEXT),
+      weiter ? frageNachricht(weiter) : neueNachricht('lotse', briefRef.current ? FERTIG_OHNE_BRIEF : FERTIG_TEXT, { chips: briefRef.current ? null : BRIEF_CHIPS }),
     )
   }
 
@@ -258,6 +267,12 @@ export function useGespraech() {
 
     laeuftRef.current = true
     try {
+      // Offene Frage zum Antrag mit Textantwort (Versicherungsnummer): Ziffern zählen als Antwort, nicht als Frage.
+      // Die Nummer erscheint nicht im Gespräch. Alles andere ist eine normale Frage (die Grenze gilt immer zuerst).
+      const offen = briefRef.current ? offeneBriefFrage() : null
+      if (offen?.frage?.freitext && !pruefeGrenze(frage) && (offen.frage.freitext !== 'svnr' || siehtAusWieNummer(frage))) {
+        return beantworteText(offen, frage)
+      }
       haenge(neueNachricht('user', frage))
       // Grenze zuerst, im Browser: Medizin- und Anspruchsfragen verlassen das Gerät nicht
       const grenze = pruefeGrenze(frage)
@@ -281,20 +296,109 @@ export function useGespraech() {
       if (chip.art === 'start' && chip.id === 'frage-pflegegeld') await streamFrage(chip.label, 'frage-pflegegeld')
       else if (chip.art === 'start') await starteSatz(chip)
       else if (chip.art === 'option') await beantworteFrage(chip)
+      else if (chip.art === 'brief') await chipBrief(chip)
+      else if (chip.art === 'brief-antwort') beantworteBriefChip(chip)
     } finally {
       laeuftRef.current = false
     }
   }
 
-  // Büroklammer: hängt NUR den mitgelieferten Beispielbrief an (kein Upload, keine eigenen Dateien)
-  const haengeBrief = () => {
-    if (laeuftRef.current) return
-    entferneChips()
-    const hinweis = istPraesentation() ? ' Unter „Brief“ in der Akte sehen Sie den Beispielablauf.' : ''
-    haenge(
-      neueNachricht('user', 'Beispielbrief, erfunden', { anhang: 'brief' }),
-      neueNachricht('lotse', `Danke, den erfundenen Beispielbrief habe ich erhalten. Das Auslesen von Briefen folgt in einer späteren Version.${hinweis}`),
+  // Brief und Antrag: aktueller Stand der Zeilen (mit den Antworten der Person) und die nächste offene Frage
+  const briefFelder = () => wendeAntwortenAn(baueFelder(), briefRef.current?.antworten)
+  function offeneBriefFrage() {
+    const felder = briefFelder()
+    const feld = naechsteBriefFrage(felder, briefRef.current?.antworten)
+    return feld ? { feld, frage: frageZuFeld(feld) } : null
+  }
+  function briefFrageNachricht(offen) {
+    const { frage } = offen
+    return neueNachricht('lotse', frage.text, { warum: frage.warum, chips: frage.chips })
+  }
+  const briefAbschluss = () => {
+    const z = zaehle(briefFelder())
+    return neueNachricht(
+      'lotse',
+      z.offen > 0
+        ? `Der Entwurf ist so weit. Offen bleibt ${z.offen === 1 ? 'eine Angabe' : `${z.offen} Angaben`}: Sie können sie später ergänzen. Prüfen, unterschreiben und einreichen müssen Sie den Antrag selbst.`
+        : 'Der Entwurf ist so weit. Prüfen, unterschreiben und einreichen müssen Sie den Antrag selbst.',
     )
+  }
+
+  // Büroklammer oder Knopf „Beispielbrief verwenden“: hängt NUR den mitgelieferten, erfundenen Beispielbrief an
+  // (kein Upload, keine eigenen Dateien). Danach kommen der Brief, der Antragsentwurf und die erste offene Frage.
+  async function haengeBrief({ nutzerNachricht = true } = {}) {
+    if (briefRef.current) return
+    laeuftRef.current = true
+    try {
+      entferneChips()
+      setBrief(neuerBrief())
+      haenge(
+        ...(nutzerNachricht ? [neueNachricht('user', 'Beispielbrief, erfunden', { anhang: 'brief' })] : []),
+        neueNachricht('lotse', 'Danke, den erfundenen Beispielbrief habe ich gelesen. Ich übernehme nur, was ausdrücklich darin steht. Medizinische Teile lese ich nicht aus.', { karten: [{ art: 'brief' }] }),
+      )
+      setLive({ strom: false, text: 'Ich bereite den Antragsentwurf vor.' })
+      await new Promise((fertig) => setTimeout(fertig, 700))
+      setLive(null)
+      const offen = offeneBriefFrage()
+      haenge(
+        neueNachricht('lotse', 'Hier ist Ihr Antragsentwurf. Er ist noch nicht eingereicht.', { karten: [{ art: 'antrag' }] }),
+        offen ? briefFrageNachricht(offen) : briefAbschluss(),
+      )
+    } finally {
+      setLive(null)
+      laeuftRef.current = false
+    }
+  }
+
+  // Büroklammer: wie der Knopf, nur nicht während einer laufenden Antwort
+  const haengeBriefMitKlammer = () => {
+    if (laeuftRef.current) return
+    haengeBrief()
+  }
+
+  // Auswahlknopf nach den Rückfragen: Brief ja oder später
+  async function chipBrief(chip) {
+    if (chip.id === 'brief-ja') {
+      laeuftRef.current = false
+      await haengeBrief({ nutzerNachricht: false })
+    } else haenge(neueNachricht('lotse', 'Gut. Mit der Büroklammer unten können Sie den Brief jederzeit anhängen.'))
+  }
+
+  // Antwort zu einer Zeile des Antrags speichern und danach die nächste Frage stellen
+  function speichereAntwort(feld, antwort, danke) {
+    const alt = briefRef.current ?? neuerBrief()
+    setBrief({ ...alt, antworten: { ...alt.antworten, [feld.id]: antwort } })
+    const offen = offeneBriefFrage()
+    haenge(neueNachricht('lotse', danke), offen ? briefFrageNachricht(offen) : briefAbschluss())
+  }
+
+  function beantworteBriefChip(chip) {
+    const treffer = antwortAusChip(briefFelder(), chip)
+    if (!treffer) return
+    const { feld, antwort } = treffer
+    const danke =
+      antwort.art === 'wert'
+        ? `Danke. „${feld.label}“ ist jetzt im Entwurf eingetragen (Ihre Angabe).`
+        : antwort.art === 'bestaetigt'
+          ? 'Danke. Das ist im Entwurf bestätigt.'
+          : antwort.art === 'abgelehnt'
+            ? 'Danke, ich habe die Angabe herausgenommen.'
+            : 'Das ist in Ordnung. Die Angabe bleibt im Entwurf offen.'
+    speichereAntwort(feld, antwort, danke)
+  }
+
+  // Textantwort zu einer fehlenden Angabe. Ungültige Eingaben (falsche Ziffernzahl, zu kurz) werden erklärt.
+  function beantworteText(offen, text) {
+    const art = offen.frage.freitext
+    const ergebnis = pruefeFreitext(art, text)
+    // Eine Versicherungsnummer wird nicht im Gespräch angezeigt
+    haenge(neueNachricht('user', art === 'svnr' ? 'Versicherungsnummer eingegeben' : text.trim()))
+    if (!ergebnis.ok) {
+      haenge(neueNachricht('lotse', ergebnis.fehler))
+      return { ok: true }
+    }
+    speichereAntwort(offen.feld, { art: 'wert', wert: ergebnis.wert }, `Danke. „${offen.feld.label}“ ist jetzt im Entwurf eingetragen (Ihre Angabe).`)
+    return { ok: true }
   }
 
   const stopp = () => abbruchRef.current?.abort()
@@ -305,8 +409,9 @@ export function useGespraech() {
     setLive(null)
     setNachrichten([])
     setAkte(null)
+    setBrief(null)
     loescheVerlauf()
   }
 
-  return { nachrichten, akte, live, wartezeit, sprache, setSprache, leicht, setLeicht, sende, waehleChip, haengeBrief, stopp, loesche }
+  return { nachrichten, akte, brief, live, wartezeit, sprache, setSprache, leicht, setLeicht, sende, waehleChip, haengeBrief: haengeBriefMitKlammer, stopp, loesche }
 }

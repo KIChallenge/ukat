@@ -6,7 +6,7 @@ import { lesbar } from '../text.js'
 export default function StromAnzeige({ zustand, aufgezeichnet, onStopp }) {
   const quellen = zustand.quellenVorlaeufig?.quellen ?? []
   return (
-    <div className="strom" aria-label="Antwort wird erstellt">
+    <div className="strom" aria-label="Antwort kommt an">
       <p className="antwort__status">
         {aufgezeichnet && <AufgezeichnetChip hinweis="Inhalt aus einer echten Antwort, Zeitablauf nachgestellt" />}
       </p>
@@ -29,7 +29,7 @@ export default function StromAnzeige({ zustand, aufgezeichnet, onStopp }) {
       {zustand.erklaerungTeil && (
         <section className="erklaerung" aria-label="KI-Erklärung, vorläufig">
           <p className="antwort__status">
-            <span className="abzeichen">KI-Erklärung, kein Zitat (wird erstellt)</span>
+            <span className="abzeichen">KI-Erklärung, kein Zitat (vorläufig)</span>
           </p>
           <p className="antwort__text">{zustand.erklaerungTeil}</p>
           {zustand.hinweis && <p className="hinweis hinweis--eng">{zustand.hinweis}</p>}

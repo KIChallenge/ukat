@@ -2,14 +2,17 @@ import { useCallback, useEffect, useState } from 'react'
 import { FallProvider, useFall } from '../FallKontext.jsx'
 import { useGespraech } from '../gespraech/useGespraech.js'
 import { istPraesentation } from '../praesentation.js'
+import { naechsteFrage as naechsteBriefFrage } from '../brief/antrag.js'
 import { schalteUm } from '../replay/lotse.js'
 import { routeZustand } from '../gespraech/skript.js'
 import { ROUTE, streifenText } from '../route.js'
 import AkteAnsicht from './AkteAnsicht.jsx'
 import BackendStatus from './BackendStatus.jsx'
-import BriefZuAntrag from './BriefZuAntrag.jsx'
+import BriefAnsicht, { briefFelder } from './BriefAnsicht.jsx'
+import Einstellungen from './Einstellungen.jsx'
 import FallPanel from './FallPanel.jsx'
 import Gespraech from './Gespraech.jsx'
+import Header from './Header.jsx'
 import Icon from './Icon.jsx'
 import Rail from './Rail.jsx'
 import Routenlinie from './Routenlinie.jsx'
@@ -18,26 +21,40 @@ import SearchPanel from './SearchPanel.jsx'
 // Startseite: links das Gespräch (42 %), rechts die Akte (58 %) mit der Routenlinie. Auf kleinen Bildschirmen nur das
 // Gespräch und ein fester Streifen („3/6 Brief“), der die Akte als Vollbild öffnet. Der FallProvider stellt „Mein Fall“
 // allen Bereichen zur Verfügung. Alle Ansichten bleiben im Speicher (nur ausgeblendet), damit nichts verloren geht.
-export default function Dashboard({ person }) {
+export default function Dashboard({ person, schrift, onSchrift }) {
   return (
     <FallProvider personId={person.id}>
-      <Rahmen person={person} />
+      <Rahmen person={person} schrift={schrift} onSchrift={onSchrift} />
     </FallProvider>
   )
 }
 
-function Rahmen({ person }) {
+function Rahmen({ person, schrift, onSchrift }) {
   const praesentation = istPraesentation()
   const { fall } = useFall()
   const g = useGespraech()
   const [ansicht, setAnsicht] = useState('akte') // 'akte' | 'brief' | 'fall' | 'suche'
   const [aktenOffen, setAktenOffen] = useState(false) // nur auf kleinen Bildschirmen relevant
   const [suchStart, setSuchStart] = useState(null)
-  const [beleg, setBeleg] = useState(null) // Beleg in der Seitenleiste (Rail)
+  const [beleg, setBeleg] = useState(null) // Quelle in der Seitenleiste
+  const [einstellungen, setEinstellungen] = useState(false)
+  const einstellungenSchliessen = useCallback(() => setEinstellungen(false), [])
   const belegSchliessen = useCallback(() => setBeleg(null), [])
   const eintraege = fall.gemerkt.length + fall.schritte.length
   // Fortschritt kommt aus dem Stand der Akte, nicht aus Klicks: Die Routenlinie füllt sich mit dem Gespräch
-  const route = routeZustand(g.akte, { praesentation })
+  const briefAntragFelder = g.brief ? briefFelder(g.brief) : null
+  const route = routeZustand(g.akte, {
+    briefErledigt: !!g.brief,
+    antragErledigt: !!g.brief && naechsteBriefFrage(briefAntragFelder, g.brief.antworten) === null,
+  })
+  // Die Akte erscheint erst, wenn sie etwas enthält: vorher steht das Gespräch allein in der Mitte
+  const mitAkte = !!(g.akte || g.brief)
+
+  // Wenn ein Brief angehängt wird, zeigt die Akte ihn sofort
+  const briefDa = !!g.brief
+  useEffect(() => {
+    if (briefDa) setAnsicht('brief')
+  }, [briefDa])
 
   // Esc schließt die Akte im Vollbild
   useEffect(() => {
@@ -77,9 +94,23 @@ function Rahmen({ person }) {
   }
 
   return (
-    <>
-      <div className="rahmen">
-        <Gespraech g={g} person={person} onQuellenSuche={inQuellenSuchen} onBeleg={setBeleg} />
+    <div className={`app${mitAkte ? ' app--streifen' : ''}`}>
+      <a className="skip" href="#inhalt">
+        Zum Inhalt springen
+      </a>
+      <Header onEinstellungen={() => setEinstellungen(true)} />
+      <main id="inhalt" className="seite">
+      <div className={`rahmen${mitAkte ? ' rahmen--akte' : ''}`}>
+        <Gespraech
+          g={g}
+          person={person}
+          onQuellenSuche={inQuellenSuchen}
+          onBeleg={setBeleg}
+          onAkteOeffnen={() => {
+            setAnsicht('brief')
+            setAktenOffen(true)
+          }}
+        />
 
         <aside id="akte" className={`pane pane--akte${aktenOffen ? ' pane--akte-offen' : ''}`} aria-label="Akte">
           <div className="akte-kopf nicht-drucken">
@@ -91,7 +122,6 @@ function Rahmen({ person }) {
             <Routenlinie
               erledigt={route.erledigt}
               aktuell={route.aktuell}
-              praesentation={praesentation}
               zaehler={{ erledigen: eintraege }}
               onWahl={stationWaehlen}
             />
@@ -99,11 +129,16 @@ function Rahmen({ person }) {
               <div className="ansicht" hidden={ansicht !== 'akte'}>
                 <AkteAnsicht akte={g.akte} onBeleg={setBeleg} />
               </div>
-              {praesentation && (
-                <div className="ansicht" hidden={ansicht !== 'brief'}>
-                  <BriefZuAntrag />
-                </div>
-              )}
+              <div className="ansicht" hidden={ansicht !== 'brief'}>
+                <BriefAnsicht
+                  brief={g.brief}
+                  onBeleg={setBeleg}
+                  onAnhaengen={() => {
+                    setAktenOffen(false)
+                    g.haengeBrief()
+                  }}
+                />
+              </div>
               <div className="ansicht" hidden={ansicht !== 'fall'}>
                 <FallPanel person={person} />
               </div>
@@ -129,17 +164,23 @@ function Rahmen({ person }) {
         <button
           type="button"
           className="streifen nicht-drucken"
+          hidden={!mitAkte}
           aria-expanded={aktenOffen}
           aria-controls="akte"
           onClick={() => setAktenOffen(true)}
         >
-          <Icon name={ROUTE[route.aktuell].icon} size={18} />
+          <Icon name={ROUTE[route.aktuell].icon} size={20} />
           <span className="streifen__text">{streifenText(route.aktuell)}</span>
           <span className="streifen__hinweis">Akte öffnen</span>
         </button>
       </div>
+      </main>
+      <footer className="fuss nicht-drucken">
+        <p>Prototyp der KI Challenge 2026. Kein offizielles Angebot. Beispielperson: {person.name} (erfunden).</p>
+      </footer>
       <Rail beleg={beleg} onSchliessen={belegSchliessen} />
+      <Einstellungen offen={einstellungen} onSchliessen={einstellungenSchliessen} schrift={schrift} onSchrift={onSchrift} g={g} />
       {praesentation && <BackendStatus />}
-    </>
+    </div>
   )
 }

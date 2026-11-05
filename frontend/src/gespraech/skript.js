@@ -31,10 +31,11 @@ export const RUECKFRAGEN = {
       text: 'Von welcher Stelle bekommt Ihre Mutter ihre Pension?',
       warum: 'Beim Pflegegeld hängt die zuständige Stelle von der Pension ab. Ihre Antwort markiert die richtige Stelle in der Akte.',
       optionen: [
+        // Höchstens drei Antworten auf einmal: die vierte erscheint erst unter „Weitere Antworten“
         { id: 'pva', label: 'Pensionsversicherungsanstalt (PVA)', wirkung: { art: 'zustaendig', code: 'pva' } },
-        { id: 'svs', label: 'Sozialversicherungsanstalt der Selbständigen (SVS)', wirkung: { art: 'zustaendig', code: 'svs' } },
-        { id: 'bvaeb', label: 'BVAEB (Beamtinnen und Beamte im Ruhestand)', wirkung: { art: 'zustaendig', code: 'bvaeb' } },
+        { id: 'svs', label: 'Selbständige (SVS)', wirkung: { art: 'zustaendig', code: 'svs' } },
         WEISS_NICHT,
+        { id: 'bvaeb', label: 'Beamtinnen und Beamte (BVAEB)', wirkung: { art: 'zustaendig', code: 'bvaeb' } },
       ],
     },
     {
@@ -120,17 +121,25 @@ export function reaktionAufAntwort(akte, frage, option, details = true) {
 }
 
 export const FERTIG_TEXT =
-  'Das waren meine Fragen. Die Akte ist auf dem neuesten Stand. Sie können mir jederzeit weitere Fragen stellen.'
+  'Das waren meine Fragen. Die Akte ist auf dem neuesten Stand. Haben Sie einen Entlassungsbrief? Dann bereite ich daraus einen Antrag vor.'
 
-// Stand der Routenlinie aus dem Stand der Akte. „Brief“ zählt nur im Präsentationsmodus; „Wege“ kommt mit den Karten.
-export function routeZustand(akte, { praesentation = false } = {}) {
+// Nach den Rückfragen: der Brief als nächster Schritt (der Büroklammer-Knopf unten tut dasselbe)
+export const BRIEF_CHIPS = [
+  { id: 'brief-ja', label: 'Beispielbrief verwenden', art: 'brief' },
+  { id: 'brief-spaeter', label: 'Später', art: 'brief' },
+]
+
+// Stand der Routenlinie aus dem Stand der Akte und des Briefes. „Antrag“ ist erledigt, wenn keine Frage mehr offen ist.
+export function routeZustand(akte, { briefErledigt = false, antragErledigt = false } = {}) {
   const erledigt = new Set()
+  if (briefErledigt) erledigt.add('brief')
+  if (antragErledigt) erledigt.add('antrag')
   if (akte) {
     erledigt.add('verstehen')
     if (naechsteFrage(akte) === null) erledigt.add('nachfragen')
     if (akte.wegeSichtbar) erledigt.add('wege')
   }
   // Aktuell ist die nächste Station, die es noch zu tun gibt UND die benutzbar ist (nicht eine, die erst folgt)
-  const aktuellId = ROUTE.find((s) => !erledigt.has(s.id) && istBenutzbar(s, praesentation))?.id ?? 'erledigen'
+  const aktuellId = ROUTE.find((s) => !erledigt.has(s.id) && istBenutzbar(s))?.id ?? 'erledigen'
   return { erledigt, aktuell: ROUTE.findIndex((s) => s.id === aktuellId) }
 }

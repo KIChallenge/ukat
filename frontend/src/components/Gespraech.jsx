@@ -1,26 +1,25 @@
 import { useEffect, useRef, useState } from 'react'
-import { QUERY_MAX, SPRACHEN } from '../api.js'
+import { QUERY_MAX } from '../api.js'
 import { START_CHIPS } from '../gespraech/skript.js'
-import { formatZeit, tagesBeschriftung, tagesSchluessel } from '../gespraech/verlauf.js'
+import { tagesBeschriftung, tagesSchluessel } from '../gespraech/verlauf.js'
 import Icon from './Icon.jsx'
 import Nachricht from './Nachricht.jsx'
 import StromAnzeige from './StromAnzeige.jsx'
 
 // Beginn dieser Sitzung: Die Begrüßung der Lotsin ist immer die erste Nachricht und wird nicht gespeichert.
 const START_ZEIT = new Date().toISOString()
+const MAX_CHIPS = 3 // höchstens drei Antworten auf einmal; weitere stehen unter „Weitere Antworten“
+
+const wenigBewegung = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
 // Das Gespräch: scrollbares Protokoll (role="log", mit der Tastatur erreichbar) und die Eingabe darunter.
-export default function Gespraech({ g, person, onQuellenSuche, onBeleg }) {
+// Eingabe = Büroklammer, ein Feld, ein Senden-Knopf, eine kurze Datenschutzzeile. Alles Technische steht in den Einstellungen.
+export default function Gespraech({ g, person, onQuellenSuche, onBeleg, onAkteOeffnen }) {
   const logRef = useRef(null)
+  const ersterLauf = useRef(true)
   const [eingabe, setEingabe] = useState('')
   const [eingabeFehler, setEingabeFehler] = useState('')
   const { nachrichten, live } = g
-
-  // Nach jeder neuen Nachricht ans Ende springen (ohne Animation, falls reduzierte Bewegung gewünscht ist)
-  useEffect(() => {
-    const log = logRef.current
-    if (log) log.scrollTop = log.scrollHeight
-  }, [nachrichten.length, live])
 
   const begruessung = {
     id: 'begruessung',
@@ -37,6 +36,14 @@ export default function Gespraech({ g, person, onQuellenSuche, onBeleg }) {
   const letzteLotsin = alle.map((n) => n.rolle).lastIndexOf('lotse')
   const chips = nachrichten.length === 0 ? START_CHIPS : alle[letzteLotsin]?.chips
 
+  // Nach jeder neuen Nachricht sanft ans Ende gleiten (ohne Bewegung, falls reduzierte Bewegung gewünscht ist)
+  useEffect(() => {
+    const log = logRef.current
+    if (!log) return
+    log.scrollTo({ top: log.scrollHeight, behavior: ersterLauf.current || wenigBewegung() ? 'instant' : 'smooth' })
+    ersterLauf.current = false
+  }, [nachrichten.length, live, chips])
+
   async function absenden(event) {
     event?.preventDefault()
     if (live) return
@@ -50,7 +57,7 @@ export default function Gespraech({ g, person, onQuellenSuche, onBeleg }) {
     }
   }
 
-  // Enter sendet, Strg+Enter ebenfalls, Umschalt+Enter macht einen Zeilenumbruch
+  // Enter sendet, Umschalt+Enter macht einen Zeilenumbruch
   function beiTaste(event) {
     if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
       event.preventDefault()
@@ -70,34 +77,29 @@ export default function Gespraech({ g, person, onQuellenSuche, onBeleg }) {
       )
       letzterTag = tag
     }
-    eintraege.push(<Nachricht key={n.id} nachricht={n} onQuellenSuche={onQuellenSuche} onBeleg={onBeleg} />)
+    eintraege.push(<Nachricht key={n.id} nachricht={n} brief={g.brief} onQuellenSuche={onQuellenSuche} onBeleg={onBeleg} onAkteOeffnen={onAkteOeffnen} />)
   })
 
   return (
     <section className="pane pane--gespraech" aria-label="Gespräch">
-      <div className="gespraech__kopf nicht-drucken">
-        <h1 className="gespraech__titel">Ihr Gespräch mit dem Lotsen</h1>
-        {nachrichten.length > 0 && (
-          <button type="button" className="knopf--leise" onClick={g.loesche}>
-            Gespräch löschen
-          </button>
-        )}
-      </div>
+      <h1 className="nur-lesen">SV-Lotse: Ihr Gespräch</h1>
 
-      <div
-        ref={logRef}
-        className="log"
-        role="log"
-        aria-live="polite"
-        aria-relevant="additions"
-        aria-label="Gespräch"
-        tabIndex={0}
-      >
+      <div ref={logRef} className="log" role="log" aria-live="polite" aria-relevant="additions" aria-label="Gespräch" tabIndex={0}>
         <ul className="log__liste">
           {eintraege}
           {live && !live.strom && (
-            <li className="msg msg--status" role="status">
-              <span>{live.text}</span>
+            <li className="msg msg--lotse" role="status">
+              <span className="avatar" aria-hidden="true">
+                L
+              </span>
+              <div className="blase blase--lotse">
+                <div className="skelett" aria-hidden="true">
+                  <span />
+                  <span />
+                  <span />
+                </div>
+                <p className="skelett__text">{live.text}</p>
+              </div>
             </li>
           )}
           {live?.strom && (
@@ -111,21 +113,13 @@ export default function Gespraech({ g, person, onQuellenSuche, onBeleg }) {
             </li>
           )}
         </ul>
-        {chips && !live && (
-          <div className="chips" role="group" aria-label="Schnellantworten">
-            {chips.map((chip) => (
-              <button key={chip.id} type="button" className="chip" onClick={() => g.waehleChip(chip)}>
-                {chip.label}
-              </button>
-            ))}
-          </div>
-        )}
+        {chips && !live && <ChipListe key={chips[0]?.id} chips={chips} onWahl={g.waehleChip} />}
       </div>
 
       <form className="composer nicht-drucken" onSubmit={absenden}>
         {(eingabeFehler || g.wartezeit > 0) && (
           <p className="suche__fehler" role="alert">
-            {g.wartezeit > 0 ? `Erneut möglich in ${g.wartezeit} s.` : eingabeFehler}
+            {g.wartezeit > 0 ? `Sie können in ${g.wartezeit} Sekunden erneut senden.` : eingabeFehler}
           </p>
         )}
         <label className="nur-lesen" htmlFor="frage">
@@ -135,12 +129,11 @@ export default function Gespraech({ g, person, onQuellenSuche, onBeleg }) {
           <button
             type="button"
             className="composer__knopf"
-            aria-label="Beispielbrief anhängen (erfunden)"
-            title="Hängt den mitgelieferten Beispielbrief an (erfunden). Eigene Dateien sind nicht möglich."
+            aria-label={g.brief ? 'Beispielbrief ist schon angehängt' : 'Beispielbrief anhängen (erfunden)'}
             onClick={g.haengeBrief}
-            disabled={!!live}
+            disabled={!!live || !!g.brief}
           >
-            <Icon name="paperclip" size={20} />
+            <Icon name="paperclip" size={22} />
           </button>
           <textarea
             id="frage"
@@ -149,31 +142,42 @@ export default function Gespraech({ g, person, onQuellenSuche, onBeleg }) {
             onChange={(event) => setEingabe(event.target.value)}
             onKeyDown={beiTaste}
             maxLength={QUERY_MAX}
-            placeholder="Ihre Frage oder Ihre Situation in einem Satz"
+            placeholder="Schreiben Sie hier"
             aria-invalid={eingabeFehler ? 'true' : 'false'}
             aria-describedby="frage-hilfe"
           />
           <button type="submit" className="composer__senden" aria-label="Senden" disabled={!!live || g.wartezeit > 0}>
-            <Icon name="send" size={20} />
+            <Icon name="send" size={22} />
           </button>
         </div>
-        <div className="sprache">
-          <label htmlFor="sprache">Erklärung zusätzlich in</label>
-          <select id="sprache" value={g.sprache} onChange={(event) => g.setSprache(event.target.value)}>
-            {SPRACHEN.map((s) => (
-              <option key={s.code} value={s.code} lang={s.code}>
-                {s.code === 'de' ? 'Deutsch (keine zusätzliche Erklärung)' : s.name}
-              </option>
-            ))}
-          </select>
-          <label className="sprache__leicht">
-            <input type="checkbox" checked={g.leicht} onChange={(event) => g.setLeicht(event.target.checked)} /> Einfache Sprache
-          </label>
-        </div>
-        <p id="frage-hilfe" className="hinweis hinweis--eng">
-          Nur erfundene Beispiele eingeben, keine echten persönlichen Daten. Freie Fragen werden an einen KI-Dienst übertragen.
-        </p>
+        <details className="datenschutz">
+          <summary id="frage-hilfe">Nur erfundene Beispiele eingeben.</summary>
+          <p>
+            Bitte geben Sie keine echten persönlichen Daten ein. Freie Fragen werden an einen Dienst mit künstlicher Intelligenz
+            (KI) übertragen. Die Auswahlknöpfe und der Beispielbrief bleiben auf Ihrem Gerät.
+          </p>
+        </details>
       </form>
     </section>
+  )
+}
+
+// Antwortknöpfe: höchstens drei auf einmal, jeder in einfachem Deutsch, am Handy über die ganze Breite
+function ChipListe({ chips, onWahl }) {
+  const [mehr, setMehr] = useState(false)
+  const sichtbar = mehr ? chips : chips.slice(0, MAX_CHIPS)
+  return (
+    <div className="chips" role="group" aria-label="Antworten zur Auswahl">
+      {sichtbar.map((chip) => (
+        <button key={chip.id} type="button" className="chip" onClick={() => onWahl(chip)}>
+          {chip.label}
+        </button>
+      ))}
+      {!mehr && chips.length > MAX_CHIPS && (
+        <button type="button" className="chip chip--mehr" onClick={() => setMehr(true)}>
+          Weitere Antworten
+        </button>
+      )}
+    </div>
   )
 }
