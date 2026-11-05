@@ -20,8 +20,8 @@ export const TEXTE = {
   beendet: 'Das Mitschauen wurde beendet. Danke fürs Zusehen.',
   getrennt: 'Die Verbindung ist abgebrochen. Bitten Sie die Person, einen neuen Code zu zeigen.',
   keinHost:
-    'Wir finden die andere Person nicht. Bitte prüfen Sie, ob bei ihr noch der Code angezeigt wird, und scannen Sie ihn noch einmal.',
-  ungueltig: 'Dieser Link ist nicht gültig. Bitte scannen Sie den Code noch einmal.',
+    'Wir finden die andere Person nicht. Bitte prüfen Sie, ob bei ihr noch der Code zu sehen ist, und halten Sie die Kamera noch einmal darauf.',
+  ungueltig: 'Diese Adresse ist nicht gültig. Bitte halten Sie die Kamera noch einmal auf den Code.',
   unsicher: 'Aus Sicherheitsgründen wurde die Ansicht gestoppt. Bitte laden Sie die Seite neu.',
 }
 
@@ -184,6 +184,11 @@ export default function Zuschauer({ code: codeVorgabe }) {
           {laeuft && (
             <button type="button" className="begleiter-taste zuschauer__ende" onClick={verlassen}>
               Beenden
+            </button>
+          )}
+          {['besetzt', 'getrennt', 'keinHost', 'unsicher'].includes(status) && (
+            <button type="button" className="begleiter-taste begleiter-taste--haupt" onClick={() => window.location.reload()}>
+              Noch einmal versuchen
             </button>
           )}
         </div>

@@ -52,8 +52,14 @@ export default function BegleiterKnopf({ klein = false }) {
     document.documentElement.classList.remove(AKTIV_KLASSE)
   }, [])
 
-  // Beim Verlassen der Seite alles sauber schließen
-  useEffect(() => aufraeumen, [aufraeumen])
+  // Beim Verlassen der Seite alles sauber schließen (auch beim Neuladen oder Schließen des Fensters)
+  useEffect(() => {
+    window.addEventListener('pagehide', aufraeumen)
+    return () => {
+      window.removeEventListener('pagehide', aufraeumen)
+      aufraeumen()
+    }
+  }, [aufraeumen])
 
   function beenden(naechstePhase = 'aus', text = null) {
     aufraeumen()
@@ -174,7 +180,7 @@ export default function BegleiterKnopf({ klein = false }) {
       await navigator.clipboard.writeText(link)
       setKopiert(true)
     } catch {
-      setMeldung('Das Kopieren hat nicht geklappt. Bitte lassen Sie die Person den Code mit der Kamera scannen.')
+      setMeldung('Das Kopieren hat nicht geklappt. Bitte lassen Sie die Person die Kamera auf den Code halten.')
     }
   }
 
@@ -214,23 +220,23 @@ export default function BegleiterKnopf({ klein = false }) {
                   <h2 id="begleiter-titel">Jemanden mitschauen lassen?</h2>
                   <ul className="begleiter-liste">
                     <li>
-                      Eine Person, der Sie vertrauen, sieht auf ihrem eigenen Handy oder Computer, was auf Ihrem
-                      Bildschirm steht. Das sind auch Ihre Fragen und die Antworten.
+                      Eine Person, der Sie vertrauen, sieht Ihren Bildschirm auf ihrem Handy oder Computer. Sie sieht
+                      auch Ihre Fragen und die Antworten.
                     </li>
                     <li>
                       Die Person kann <strong>nur zusehen und zeigen</strong>, mit einem roten Punkt. Sie kann nichts
-                      anklicken, eintippen oder ändern.
+                      anklicken, nichts eintippen und nichts ändern.
                     </li>
-                    <li>Was Sie gerade in ein Eingabefeld schreiben, bleibt für die Person verdeckt.</li>
+                    <li>Was Sie gerade in ein Feld schreiben, sieht die Person nicht.</li>
                     <li>Es wird nichts gespeichert. Mit „Beenden“ hört das Mitschauen sofort auf.</li>
-                    <li>Nur eine Person kann mitschauen. Der Code gilt 10 Minuten.</li>
+                    <li>Es kann nur eine Person mitschauen. Der Code gilt 10 Minuten.</li>
                     {weg === 'geraet' ? (
-                      <li>Die Übertragung bleibt auf diesem Gerät. Es geht nichts über das Internet.</li>
+                      <li>Alles bleibt auf diesem Gerät. Es geht nichts über das Internet.</li>
                     ) : (
                       <li>
-                        Zum Verbinden nutzen wir öffentliche Hilfsdienste im Internet (PeerJS und Google). Diese sehen
-                        nur technische Verbindungsdaten, zum Beispiel die Internetadresse (IP-Adresse) beider Geräte,
-                        aber nicht Ihren Bildschirm. Der Bildschirm geht verschlüsselt direkt von Gerät zu Gerät.
+                        Damit sich die Geräte finden, nutzen wir öffentliche Dienste im Internet (PeerJS und Google).
+                        Diese sehen Verbindungsdaten wie die Internetadresse beider Geräte, aber nicht Ihren Bildschirm.
+                        Der Bildschirm geht verschlüsselt direkt von Gerät zu Gerät.
                       </li>
                     )}
                   </ul>
@@ -249,10 +255,10 @@ export default function BegleiterKnopf({ klein = false }) {
                 <>
                   <h2 id="begleiter-titel">Code zeigen</h2>
                   {verbindungsart === 'geraet' ? (
-                    <p>Öffnen Sie den Link in einem zweiten Fenster auf diesem Gerät. Ein Handy kann so nicht mitschauen.</p>
+                    <p>Öffnen Sie die Adresse in einem zweiten Fenster auf diesem Gerät. Ein Handy kann so nicht mitschauen.</p>
                   ) : (
                     <>
-                      <p>Bitte scannen Sie den Code mit dem Handy der Person, die mitschauen soll.</p>
+                      <p>Bitte halten Sie die Kamera des Handys der Person, die mitschauen soll, auf diesen Code.</p>
                       {bild ? (
                         <img className="begleiter-qr" src={bild} width="280" height="280" alt="QR-Code zum Mitschauen" />
                       ) : (
@@ -270,12 +276,12 @@ export default function BegleiterKnopf({ klein = false }) {
                   </p>
                   {rueckfall && <p className="begleiter-meldung" role="status">{rueckfall}</p>}
                   {verbindungsart === 'geraet' && !rueckfall && (
-                    <p className="begleiter-warten">Nur auf diesem Gerät: Die Person öffnet den Link in einem zweiten Fenster.</p>
+                    <p className="begleiter-warten">Nur auf diesem Gerät: Die Person öffnet die Adresse in einem zweiten Fenster.</p>
                   )}
                   {meldung && <p className="begleiter-meldung" role="alert">{meldung}</p>}
                   <div className="begleiter-knoepfe">
                     <button type="button" className="begleiter-taste" onClick={linkKopieren}>
-                      {kopiert ? 'Link kopiert' : 'Link kopieren'}
+                      {kopiert ? 'Adresse kopiert' : 'Adresse kopieren'}
                     </button>
                     <button type="button" className="begleiter-taste" onClick={() => beenden('aus')}>
                       Abbrechen
