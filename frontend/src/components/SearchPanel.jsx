@@ -139,7 +139,7 @@ function Ergebnisse({ state, erneut }) {
     )
   }
 
-  const { fundstellen, altbestand, nurStichwoerter, nichtDurchsuchbar, hinweis } = state.data
+  const { fundstellen, altbestand, nurStichwoerter, nichtDurchsuchbar } = state.data
   const hinweise = (
     <>
       {altbestand && <p className="hinweis">Eingeschränkter Bestand: nur PDF-Quellen</p>}
@@ -172,7 +172,8 @@ function Ergebnisse({ state, erneut }) {
         ))}
       </ul>
       <p className="hinweis">
-        Fundstellen sind keine bestätigten Leistungsansprüche. {hinweis}
+        Fundstellen sind keine bestätigten Leistungsansprüche. Die Suche ist keine Anspruchsprüfung und keine medizinische
+        Beratung. Quellen können unvollständig sein.
       </p>
     </>
   )

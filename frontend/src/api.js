@@ -86,8 +86,8 @@ export async function stelleFrage(frage, { demo = false } = {}) {
     await new Promise((fertig) => setTimeout(fertig, 900)) // wirkt wie eine echte Anfrage
     return normalisiereFrage(mockFrage(frage))
   }
-  // Azure darf bis zu 30 s brauchen; wir geben 45 s Zeit
-  return normalisiereFrage(await anfrage('/api/v1/frage', { method: 'POST', body: { frage }, timeoutMs: 45000 }))
+  // Das Backend sucht zuerst (bis 30 s) und fragt dann Azure (bis 30 s); wir warten etwas länger als beides zusammen
+  return normalisiereFrage(await anfrage('/api/v1/frage', { method: 'POST', body: { frage }, timeoutMs: 65000 }))
 }
 
 // Verständliche Texte zu den Fehlercodes der Werkzeuge. Vor dem Status prüfen: Eine 503 aus der Suche ist kein

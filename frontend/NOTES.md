@@ -8,8 +8,8 @@ repository may become public). Time stamps are Thu 5 Nov 2026, local time.
 | --- | --- |
 | Repos | `origin` = public `KIChallenge/ukat` (FINAL submission only). `private` = closed `Samuelk0nrad/sv-ki-challenge` (daily work, write access confirmed). |
 | Branch `frontend/start` | local `19b2d1b` (4 commits ahead of origin); `private/frontend/start` = `88c4634`; `origin/frontend/start` = `4f42715` (old, step 6). The newest local commit(s) are not pushed until a push is approved. |
-| Live site | `https://svagent.markusstoeger.com/` serves OUR OLD build `4f42715` (step 6), built from private `Samuelk0nrad/sv-ki-challenge`, branch `frontend/start` (team message, 5 Nov). Pushes are NOT published automatically: Codex deploys the frontend separately, together with the backend switch. |
-| Live endpoints today | `/health` (old shape with `indexed_pages`) and `POST /api/v1/leistungen/suche` (old shape, 61 PDF pages). `/api/v1/tools/*`, `/api/v1/frage`, `/api/v1/statistik` return 404 on the public URL (checked 5 Nov). The team reports a backend preview passing live tests; its address is not known here, and the public switch waits for our adapter push. |
+| Live site | `https://svagent.markusstoeger.com/` serves the adapter build from `aa193d9` (bundle hash matches), built from private `Samuelk0nrad/sv-ki-challenge`, branch `frontend/start`. Pushes are NOT published automatically: Codex deploys the frontend separately. |
+| Live endpoints today | New backend is public (`/health` version `0.2.0`, `runtime_ready` and `knowledge_ready` true, checked 5 Nov): `/api/v1/tools/*`, `/api/v1/frage`, `/api/v1/statistik` answer. `/frage` also returns `erklaerung`, `usage`, `modus`, `ablauf`, `abbruch`, and accepts `sprache`, `leichte_sprache`; the UI ignores these so far. |
 | Contract | Source of truth is `docs/frontend-api.md` plus `knowledge/contracts/sv-lotse-tools.schema.json` and `.examples.json` on `private/codex/backend-ausbau` (changes often). Always `git fetch private` and read the file; never rely on chat summaries. |
 | Plans | `DEMO-PLAN.md` (internal strategy, written before the contract change; where it mentions `/zustaendigkeit`, `/antrag`, `/quellen` or German tool names, the contract wins). DEMO-PLAN section 4 "rows" are the build order from now on; the step numbers 0-6 below are history. |
 | UI code vs contract | Migrated (row 6c): `src/api/normalisieren.js` turns new AND old answers into one "Fundstelle" shape; components render only that. New paths are tested only with simulated responses until the endpoints are deployed. |
@@ -63,7 +63,7 @@ Private tool calls need a server-side Bearer token: only through a local proxy h
 - Health: `{status, runtime_ready, knowledge_ready, available_tools, tool_count, version}` (no `indexed_pages`).
 - Statistics: `GET /api/v1/statistik` -> `gesamt, ohne_treffer, themen[{thema,anzahl,ohne_treffer}], wissensluecken[{tool_name,thema,anzahl,zuletzt}], letzte_abfragen[{zeitpunkt,tool_name,thema,trefferzahl}]` (no `frage_kurz`).
 - Private tools, uploads (`POST /api/v1/documents`, PDF/JPEG/PNG, 15 MiB), drafts (`GET /api/v1/drafts/{ref}/pdf` with Bearer, blob download) need `Authorization: Bearer`; personas and `X-Session-Id` grant nothing.
-  Public site: private results only as recorded fixtures. Only synthetic data. nginx upload limit still 64 KiB.
+  Public site: private results only as recorded fixtures. Only synthetic data. nginx has a scoped 16 MiB limit for `/api/v1/documents` (larger uploads not accepted live yet).
 - Transition: `POST /api/v1/leistungen/suche` keeps the old `{query, hits, notice}` shape (old PDF-only index). Use as fallback while new endpoints return 404.
 - Search can run degraded (keyword only, `degraded: true`): show a neutral notice, keep results.
 - Contract vs backend code (seen on `private/codex/backend-ausbau`, 5 Nov): the examples file shows `read.args.offset` = `next_offset`, `tools/search.py` sets it to the START of the shown passage. `MehrLesen` handles both (known start of the text is not appended twice). `content_complete` is false for every window with offset > 0, so "done" means `next_offset === null`. `/frage` runs `search_knowledge` with the question, so a question over 512 bytes is rejected too (checked in the UI).
@@ -83,7 +83,7 @@ Private tool calls need a server-side Bearer token: only through a local proxy h
 | --- | --- | --- |
 | steps 0-6 | Setup, Vite+React, status, search, design + demo login, ask mode, "Mein Fall" | done |
 | 6b | Truth fixes (DEMO-PLAN rank 1) | done (`90a4fd4`) |
-| 6c | Contract migration: adapter for the new shapes with fallback to the old search; health, errors, read-more, degraded notice, statistik normaliser (`getStatistik`, no screen); recorded data and "Mein Fall" storage migrated | done. Tested for real: old search fallback, `/frage` 404 + demo mode, old `/health`, v1->v2. Only simulated with fetch overrides (endpoints return 404 live): `search_knowledge`, readers, new `/frage`, new `/health`, tool errors. `getStatistik` only checked as a pure normaliser. **Re-test on a real backend after deployment.** |
+| 6c | Contract migration: adapter for the new shapes with fallback to the old search; health, errors, read-more, degraded notice, statistik normaliser (`getStatistik`, no screen); recorded data and "Mein Fall" storage migrated | done. Tested on the real public backend (dev proxy, 375 px): `search_knowledge`, `read_law_section`, `get_benefit` via "Mehr lesen", real `/frage` with highlighted quotes. Real error bodies checked with curl. Only simulated: 429 countdown, 503/504, `knowledge_ready` false, degraded notice. Old-search fallback was tested before the switch. `getStatistik` only checked as a pure normaliser. |
 | rank 2 | Grenze + Nicht-belegt states (client pattern, referral) | planned (independent of design) |
 | UI direction | Messenger + live Fall-Akte vs guided path: decided by Opus checkpoint A2 into `frontend/UI-DIRECTION.md` | pending (do before rank 4/5) |
 | rank 3 | Replay layer with Samuel's recorded fixtures in the NEW contract shape | waiting for Samuel |
@@ -92,9 +92,11 @@ Private tool calls need a server-side Bearer token: only through a local proxy h
 | later | Insights view (`/statistik`), simple language + EN, read aloud, calendar (.ics + Google link), upload UI, facility cards from real data | below the cut lines of DEMO-PLAN |
 
 ## 7. Open questions / risks
-- Push only to `private`. After the adapter push Codex tests and deploys frontend + backend together; then re-test row 6c on the real backend.
+- Push only to `private`, always with an explicit remote (`git push private frontend/start`): the local branch tracks `origin`. Frontend fixes reach the live site only when Codex deploys them.
+- `/frage` sources have no completeness flag, so "Mehr lesen" can end in "Kein weiterer Text verfügbar"; the adapter already honours `content_complete` if the backend adds it.
+- Before the public submission: check `Beispiel Verbindung API KEY.docx` and the use case docx (contains a password), including git history.
 - Organisers: final jury criteria (empty heading in the UC1 document), submission cut-off time, data rights for the sample letter, use of Voyage as external service.
-- Agent loop: Codex, after deployment and `sprache`/`leichte_sprache`/token measurement (max six public tool calls, 2 h time box, real execution trace, private tools excluded; if it fails say so openly).
+- Agent loop: built by Codex (`SV_AGENT_ENABLED`, off by default; max six public tool attempts; `modus`, `ablauf`; private tools excluded). One agent question can use several of the 10 model calls per minute, so plan for that in the demo.
 - Fixtures for rank 3: Samuel records (only fictional or approved anonymised data, label as recorded) real JSON in the NEW shape (search, get_benefit x5, extract_document_facts, prefill_form + PDF, list_forms, list_sources, one not_found error).
 - Final merge into public `KIChallenge/ukat`: owner not decided (needs a clean clone test with the README only).
 

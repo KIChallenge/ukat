@@ -35,6 +35,15 @@ export function altesZitat(datei, seite) {
 const alsListe = (wert) => (Array.isArray(wert) ? wert : [])
 const alsZahl = (wert) => (Number.isFinite(wert) ? wert : 0)
 
+// Leser mit Textfenster setzen beim Anfang des Auszugs an. Ohne next_offset endet das Fenster am Ende der Stelle,
+// „Mehr lesen“ brächte also nichts Neues. Das gilt auch, wenn content_complete false ist (Auszug ab offset > 0).
+const FENSTER_LESER = ['read_law_section', 'read_source_page']
+
+function nichtsNachzuladen(passage) {
+  if (passage.content_complete === true) return true
+  return FENSTER_LESER.includes(passage.read?.tool) && !Number.isInteger(passage.next_offset)
+}
+
 function ausPassage(passage) {
   const fundstelle = {
     titel: passage.title ?? '',
@@ -42,7 +51,7 @@ function ausPassage(passage) {
     zitat: passage.citation ?? '',
     quelleTyp: passage.source_type ?? null,
     lesen: pruefeLesen(passage.read),
-    vollstaendig: passage.content_complete === true,
+    vollstaendig: nichtsNachzuladen(passage),
     naechsterOffset: Number.isInteger(passage.next_offset) ? passage.next_offset : null,
   }
   return { id: speicherId(fundstelle), ...fundstelle }
@@ -61,7 +70,8 @@ function ausAltemTreffer(treffer) {
   return { id: speicherId(fundstelle), ...fundstelle }
 }
 
-// Ergebnis: { fundstellen, altbestand, nurStichwoerter, nichtDurchsuchbar, hinweis }
+// Ergebnis: { fundstellen, altbestand, nurStichwoerter, nichtDurchsuchbar }
+// Das notice der alten Suche zeigen wir nicht an: Es nennt inzwischen API-Pfade und richtet sich an Entwickler.
 // nichtDurchsuchbar: mindestens eine Quellenart wurde nicht durchsucht. Dann beweisen null Treffer nichts.
 export function normalisiereSuche(antwort) {
   if (Array.isArray(antwort?.results)) {
@@ -72,7 +82,6 @@ export function normalisiereSuche(antwort) {
       // Nur source_status zählt. match gilt je Fundstelle und ist auch bei intakter Suche oft nicht „hybrid“.
       nurStichwoerter: zustaende.some((quelle) => quelle?.degraded === true),
       nichtDurchsuchbar: zustaende.some((quelle) => quelle?.state === 'unavailable' || quelle?.state === 'not_indexed'),
-      hinweis: null,
     }
   }
   return {
@@ -80,7 +89,6 @@ export function normalisiereSuche(antwort) {
     altbestand: true,
     nurStichwoerter: false,
     nichtDurchsuchbar: false,
-    hinweis: antwort?.notice ?? null,
   }
 }
 
@@ -93,8 +101,9 @@ function ausAntwortQuelle(quelle) {
     zitat: quelle.citation ?? altesZitat(quelle.source?.filename ?? 'Unbekannte Datei', quelle.source?.page),
     quelleTyp: quelle.citation === undefined ? 'pdf' : null,
     lesen,
-    // Die Antwort nennt nicht, ob der Auszug die ganze Stelle ist. Mit Leser bieten wir „Mehr lesen“ an.
-    vollstaendig: lesen === null,
+    // Die Antwort nennt bisher nicht, ob der Auszug die ganze Stelle ist. Mit Leser bieten wir „Mehr lesen“ an,
+    // bis das Backend content_complete mitliefert.
+    vollstaendig: lesen === null || quelle.content_complete === true,
     naechsterOffset: null,
   }
 }
@@ -117,16 +126,24 @@ function ohneBekanntenAnfang(text, bekannt) {
 }
 
 // Leser ohne Textfenster (get_benefit, get_form, lookup_medication) liefern Felder statt content.
-function textAusFeldern(antwort) {
+// Felder, die schon im Auszug stehen, lassen wir weg, damit nichts doppelt erscheint.
+function textAusFeldern(antwort, bekannt) {
   const teile = [
     antwort?.summary,
     ...alsListe(antwort?.key_conditions).map((bedingung) => bedingung?.text),
     ...alsListe(antwort?.how_to_apply),
     ...alsListe(antwort?.required_documents),
     antwort?.purpose,
-    ...alsListe(antwort?.items).map((eintrag) => [eintrag?.name, eintrag?.pack_size].filter(Boolean).join(', ')),
+    ...alsListe(antwort?.sections).map((abschnitt) => abschnitt?.title),
+    ...alsListe(antwort?.attachments),
+    ...alsListe(antwort?.items).flatMap((eintrag) => [
+      [eintrag?.name, eintrag?.pack_size].filter(Boolean).join(', '),
+      ...alsListe(eintrag?.restrictions).map((regel) => regel?.text),
+    ]),
   ]
-  return teile.filter((teil) => typeof teil === 'string' && teil !== '').join(' · ')
+  return teile
+    .filter((teil) => typeof teil === 'string' && teil !== '' && !bekannt.includes(teil))
+    .join(' · ')
 }
 
 // Ergebnis eines „Mehr lesen“-Aufrufs. Fertig ist es, wenn next_offset null ist. content_complete taugt dafür nicht:
@@ -135,7 +152,7 @@ export function normalisiereLesen(antwort, bekannterText = '') {
   const istFenster = typeof antwort?.content === 'string'
   const naechsterOffset = istFenster && Number.isInteger(antwort.next_offset) ? antwort.next_offset : null
   return {
-    text: ohneBekanntenAnfang(istFenster ? antwort.content : textAusFeldern(antwort), bekannterText),
+    text: istFenster ? ohneBekanntenAnfang(antwort.content, bekannterText) : textAusFeldern(antwort, bekannterText),
     naechsterOffset,
     fertig: naechsterOffset === null,
   }
