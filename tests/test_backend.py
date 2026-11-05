@@ -59,12 +59,15 @@ def test_mcp_initialization_tools_and_result_match_rest(tmp_path):
         assert init.json()["result"]["serverInfo"]["name"] == "SV-Lotse"
         tools = rpc("tools/list").json()["result"]["tools"]
         assert [t["name"] for t in tools] == ["leistungen_suchen"]
+        assert tools[0]["inputSchema"].get("additionalProperties") is False
         result = rpc("tools/call", {"name": "leistungen_suchen", "arguments": {"query": "Reha", "limit": 3}})
         assert not result.json()["result"].get("isError", False)
         rest = client.post("/api/v1/leistungen/suche", json={"query": "Reha", "limit": 3}).json()
         assert result.json()["result"]["structuredContent"] == rest
         invalid = rpc("tools/call", {"name": "leistungen_suchen", "arguments": {"query": "  "}})
         assert invalid.json()["result"]["isError"] is True
+        extra = rpc("tools/call", {"name": "leistungen_suchen", "arguments": {"query": "Reha", "unknown": "x"}})
+        assert extra.json()["result"]["isError"] is True
 
 
 def test_reimport_replaces_pages_without_duplicates(tmp_path):
