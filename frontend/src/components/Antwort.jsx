@@ -6,8 +6,8 @@ import QuellenSuche from './QuellenSuche.jsx'
 
 // Eine Antwort des Lotsen: Text als Markdown mit Quellenverweisen, aufklappbare Quellen mit markierten
 // Belegstellen, Aktionen. Ein Abzeichen gibt es nur, wenn die Antwort nicht belegt oder aufgezeichnet ist.
-// Mit Erklärung (KI-Umschreibung aus dem Stream) wird nur sie gezeigt; die geprüften Originalzitate bleiben
-// getrennt im Quellen-Bereich sichtbar (docs/frontend-api.md: Umschreibung nie mit wörtlichen Zitaten vermischen).
+// Mit Erklärung zeigen wir den Gesprächstext. Originalbelege bleiben in den aufklappbaren Quellen,
+// statt den gleichen Inhalt als zweiten Textblock in der Unterhaltung zu wiederholen.
 export default function Antwort({ nachricht, gesperrt = false, onWiederholen }) {
   const { daten, demo } = nachricht
   const belegt = daten.status === 'belegt'
@@ -59,7 +59,7 @@ export default function Antwort({ nachricht, gesperrt = false, onWiederholen }) 
       {!belegt && <QuellenSuche frage={nachricht.frage} />}
 
       <div className="aktionen">
-        <KopierKnopf text={[daten.erklaerung?.text, daten.antwort].filter(Boolean).join('\n\n')} />
+        <KopierKnopf text={daten.erklaerung?.text || daten.antwort} />
         <button
           type="button"
           className="icon-knopf icon-knopf--klein"
@@ -75,8 +75,8 @@ export default function Antwort({ nachricht, gesperrt = false, onWiederholen }) 
   )
 }
 
-// Nur die Erklärung als Text; die geprüften Zitate stehen markiert im Quellen-Bereich.
-// Nicht belegte Antworten haben keine Zitate, ihr Hinweistext bleibt sichtbar.
+// Ohne Erklärung bleibt eine nicht belegte Antwort sichtbar, etwa bei einer ehrlichen Nichtwissen-Antwort.
+// Belegte Zitate zeigen wir nie als eigenen Textblock, nur markiert in den Quellen.
 function AntwortText({ daten, quellenIds, onVerweis }) {
   const text = daten.erklaerung?.text || (daten.status === 'belegt' ? '' : daten.antwort)
   if (!text) return null

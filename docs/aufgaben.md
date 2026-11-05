@@ -422,3 +422,33 @@ Rückweg für beide Builds und geschützte Konfiguration:
 `/etc/svagent/backups/20261105T203046Z-chat-dialogue`.
 Browsernachweis lokal außerhalb Git: `.local/care-dialogue-live-5bcffcf.png`;
 403-Befund separat `.local/care-dialogue-live-source-reader-403.png`.
+
+## Doppelte Zitatblöcke in der Chatansicht entfernen
+
+Markus beauftragt ausdrücklich die Entfernung des sichtbaren Blocks
+„In den Unterlagen steht“ unter der normalen Chatantwort. Kleine isolierte
+Frontend-Korrektur: Erklärung einmal anzeigen/kopieren, keine zusätzlich
+gerenderten Rohzitate während oder nach dem Streaming. Quellenverweise und
+aufklappbare Originalbelege bleiben erhalten; Nichtwissen-Antworten ohne
+Erklärung bleiben sichtbar. Quellenleser/CSRF und Abmelden bleiben Samuel
+zugeordnet und werden hier nicht verändert. Stand zunächst lokal, Deploy folgt.
+
+Pflegegeld-PDF auf öffentlichem Backend erneut mit synthetischem Nachnamen
+geprüft: prefill_form HTTP 200, PDF-Download HTTP 200, echtes Feld Fam.Name
+enthält den Testwert. Sitzung/Entwurf danach gelöscht. Aktuelle Chatoberfläche
+besitzt noch keinen Formularbestätigungs-/Downloadablauf; kein automatisches
+Ausfüllen, Unterschreiben oder Einreichen durch den öffentlichen Chatagenten.
+
+PR #10 gemergt, Frontend `2002bac9c2b0763ccfc3bda8a5bb2ad6e78fe440`
+öffentlich deployed; Backend bleibt `5bcffcf`. Beide vorhandenen Pflege-/
+Dokumenten-Antworten im öffentlichen Browser nach Reload erneut geöffnet:
+keine zusätzlichen Rohzitatblöcke, Quellenchips und zugeklappte Quellenlisten
+weiter vorhanden. Lokaler Build und Review grün, 283 Tests bestanden/1 übersprungen.
+Rückweg: `/etc/svagent/backups/20261105T204203Z-chat-clean-frontend/frontend.link`.
+Browsernachweis außerhalb Git: `.local/chat-clean-public-2002bac.png`.
+
+Markus weist den fehlenden Formularablauf ausdrücklich Samuel zu: vorhandene
+Vorlage/Felder lesen, synthetische Angaben anzeigen und bestätigen lassen,
+prefill_form aufrufen, fehlende/bestätigungsbedürftige/abgelehnte Werte zeigen,
+PDF-Entwurf über den Sitzungs-Cookie herunterladen. Kein neuer Backend-Endpunkt
+erforderlich. Übergabe als Nachricht für Markus vorbereiten; nicht selbst senden.

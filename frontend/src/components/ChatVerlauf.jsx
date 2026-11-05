@@ -88,10 +88,11 @@ function Denkt({ text }) {
   )
 }
 
-// Was während des Streamens schon feststeht: die wachsende Erklärung (die Zitate zeigt erst das Ergebnis).
+// Die wachsende Erklärung; Quellen dienen hier nur zum Zuordnen der Quellenverweise.
 // Vorläufig: Das Ergebnis (result) ersetzt diesen Stand; bei Abbruch verschwindet er ganz.
 function Zwischenstand({ lauf }) {
-  const quellenIds = lauf.zwischen?.quellen.map((quelle) => quelle.id) ?? []
+  const zwischen = lauf.zwischen
+  const quellenIds = zwischen?.quellen.map((quelle) => quelle.id) ?? []
 
   return (
     <article className="antwort antwort--laeuft" aria-busy="true" aria-label="Antwort wird erstellt">
