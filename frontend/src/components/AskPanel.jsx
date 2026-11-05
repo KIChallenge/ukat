@@ -131,7 +131,7 @@ export default function AskPanel({ beispiele = [], demo, zeigeDemoSchalter = fal
 
       <div className="ergebnisse" aria-live="polite">
         {state.status === 'loading' && (
-          <p className="meldung">Antwort auf „{state.frage}“ wird erstellt … das kann bis zu 30 Sekunden dauern.</p>
+          <p className="meldung">Antwort auf „{state.frage}“ wird erstellt … das kann bis zu einer Minute dauern.</p>
         )}
 
         {state.status === 'error' && (
