@@ -6,6 +6,7 @@ SV-Lotse knowledge base and agent tools.
 - [docs/knowledge-base.md](docs/knowledge-base.md) – ingestion into SQLite + Qdrant (step 2)
 - [docs/tools.md](docs/tools.md) – implemented knowledge tools, ranking, benefit catalogue, backend integration (step 3)
 - [docs/forms.md](docs/forms.md) – form registry, shared data model, prefill rules, drafts (step 4)
+- [docs/documents.md](docs/documents.md) – profile, document upload, fact extraction, privacy (step 5)
 - [catalog/](catalog/) – curated benefit catalogue and form registry
 - [contracts/](contracts/) – machine-readable schema and examples
 

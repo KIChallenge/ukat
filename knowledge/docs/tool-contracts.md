@@ -242,8 +242,8 @@ gave for a single form only.
 ### `list_documents` / `extract_document_facts`
 
 Uploads arrive through the authenticated HTTP API (later directly from ELGA), not
-through a tool. Extraction runs once after upload with the project's own Azure model
-and is cached. The tool returns the cached result (`extraction_pending` while it
+through a tool. Extraction runs once after upload – rule-based, plus the project's
+own Azure model when configured – and is cached. Details: [documents.md](documents.md). The tool returns the cached result (`extraction_pending` while it
 runs).
 
 **Medical boundary (normative).** Only facts **explicitly written** in the document
@@ -302,7 +302,8 @@ addition:
 
 | Endpoint | Purpose |
 | --- | --- |
-| `POST /v1/documents` | Multipart upload of a user document (PDF/JPEG/PNG). |
+| `POST /v1/documents` | Multipart upload of a user document (PDF/JPEG/PNG), processed immediately. |
+| `DELETE /v1/session` | Delete all private data of the session (documents, profile, drafts). |
 | `GET /v1/drafts/{draft_id}/pdf` | Download a pre-filled draft. |
 | `POST /v1/admin/search` | Same request as `search_knowledge`; returns `{result, diagnostics}` with per-channel ranks and scores (admin only). |
 
