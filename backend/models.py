@@ -138,6 +138,13 @@ class ToolStep(BaseModel):
     trefferzahl: int
 
 
+class Clarification(BaseModel):
+    """Planner question for quick-reply buttons; navigation only, never evidence."""
+    frage: str
+    warum: str = ''
+    optionen: list[str]
+
+
 class AnswerResponse(BaseModel):
     usage: UsageSummary = Field(default_factory=UsageSummary)
     status: str
@@ -149,4 +156,8 @@ class AnswerResponse(BaseModel):
     modus: Literal['suche','agent','rueckfall'] = 'suche'
     ablauf: list[ToolStep] = Field(default_factory=list)
     abbruch: str | None = None
+    # Demo chat only: status 'rueckfrage' carries one clarification with answer options;
+    # vorschlaege are short follow-up questions for quick-reply buttons after an answer.
+    rueckfrage: Clarification | None = None
+    vorschlaege: list[str] = Field(default_factory=list)
     hinweis: str = 'KI-generierte administrative Orientierung. Belegstellen werden technisch geprüft; fachliche Richtigkeit und Aktualität sind zusätzlich zu prüfen. Keine Diagnose oder Anspruchszusage.'

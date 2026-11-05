@@ -1,4 +1,4 @@
-import { Check, Copy, Info, RotateCcw } from 'lucide-react'
+import { Check, Copy, CornerDownRight, Info, RotateCcw } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import Markdown from './Markdown.jsx'
 import Quellen from './Quellen.jsx'
@@ -8,7 +8,42 @@ import QuellenSuche from './QuellenSuche.jsx'
 // Belegstellen, Aktionen. Ein Abzeichen gibt es nur, wenn die Antwort nicht belegt oder aufgezeichnet ist.
 // Mit Erklärung zeigen wir den Gesprächstext. Originalbelege bleiben in den aufklappbaren Quellen,
 // statt den gleichen Inhalt als zweiten Textblock in der Unterhaltung zu wiederholen.
-export default function Antwort({ nachricht, gesperrt = false, onWiederholen }) {
+export default function Antwort({ nachricht, gesperrt = false, onSchnellantwort, onWiederholen }) {
+  const { daten } = nachricht
+  if (daten.status === 'rueckfrage' && daten.rueckfrage) {
+    return <Rueckfrage rueckfrage={daten.rueckfrage} gesperrt={gesperrt} onSchnellantwort={onSchnellantwort} />
+  }
+  return <BelegteAntwort nachricht={nachricht} gesperrt={gesperrt} onSchnellantwort={onSchnellantwort} onWiederholen={onWiederholen} />
+}
+
+// Rückfrage des Lotsen wie in einem Gespräch: eine Frage, ein Satz dazu, warum er fragt, und Antwortknöpfe.
+// Ein Klick schickt die Antwort als nächste Nachricht; frei tippen geht immer auch.
+function Rueckfrage({ rueckfrage, gesperrt, onSchnellantwort }) {
+  return (
+    <article className="antwort rueckfrage" aria-label="Rückfrage des SV-Lotsen">
+      <p className="rueckfrage__frage">{rueckfrage.frage}</p>
+      {rueckfrage.warum && <p className="rueckfrage__warum">{rueckfrage.warum}</p>}
+      {onSchnellantwort && (
+        <Schnellantworten antworten={rueckfrage.optionen} gesperrt={gesperrt} onWahl={onSchnellantwort} label="Antworten zur Auswahl" />
+      )}
+    </article>
+  )
+}
+
+function Schnellantworten({ antworten, gesperrt, onWahl, label, folgefragen = false }) {
+  return (
+    <div className={`schnellantworten${folgefragen ? ' schnellantworten--folge' : ''}`} role="group" aria-label={label}>
+      {antworten.map((antwort) => (
+        <button key={antwort} type="button" className="vorschlag" disabled={gesperrt} onClick={() => onWahl(antwort)}>
+          {folgefragen && <CornerDownRight aria-hidden="true" />}
+          {antwort}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+function BelegteAntwort({ nachricht, gesperrt, onSchnellantwort, onWiederholen }) {
   const { daten, demo } = nachricht
   const belegt = daten.status === 'belegt'
   const quellenIds = daten.quellen.map((quelle) => quelle.id)
@@ -70,6 +105,16 @@ export default function Antwort({ nachricht, gesperrt = false, onWiederholen }) 
           <RotateCcw aria-hidden="true" />
         </button>
       </div>
+
+      {onSchnellantwort && daten.vorschlaege?.length > 0 && (
+        <Schnellantworten
+          antworten={daten.vorschlaege}
+          gesperrt={gesperrt}
+          onWahl={onSchnellantwort}
+          label="Mögliche nächste Fragen"
+          folgefragen
+        />
+      )}
     </article>
   )
 }

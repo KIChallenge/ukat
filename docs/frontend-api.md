@@ -407,6 +407,32 @@ const response = await fetch('/api/v1/chat/stream', {
 // Consume response.body with an incremental SSE parser; controller.abort() stops.
 ```
 
+### Clarifications and quick replies (`feat/rueckfragen`)
+
+Before each streamed turn, one bounded **planner** call decides whether the
+Lotse asks one targeted clarification first or searches. It replaces the
+previous follow-up rewrite: the same call turns the message plus the last six
+turns into a standalone question (answers to earlier clarifications included).
+The stream starts with `status` phase `verstehen`.
+
+- Clarification turn: event `rueckfrage` with
+  `{ "frage": "…", "warum": "…", "optionen": ["…", "…", "Das weiß ich nicht"] }`,
+  then `result` with `status: "rueckfrage"`, `antwort` = the question,
+  `rueckfrage` = the same object, empty `quellen`/`aussagen`, no `sources`
+  and no explanation. The turn is stored in history like any other.
+- Show `optionen` as quick-reply buttons on the latest message only; a click
+  sends the option text as the next `frage`. Free text stays possible.
+- Answer turns carry `vorschlaege`: up to three short follow-up questions for
+  quick-reply buttons (empty when the planner failed).
+- At most two clarifications in a row; then the server always searches.
+  Clarifications never ask for names, contact data, insurance numbers, dates
+  of birth, diagnoses, symptoms, findings, medication or therapy (server-side
+  filter on top of the instruction). Clear factual questions get no clarification.
+- Planner output is navigation only, never evidence or a confirmed form value.
+  If the planner fails, the turn continues as a plain search.
+- `/api/v1/frage` stays stateless and never returns a clarification; its
+  response simply includes `rueckfrage: null` and `vorschlaege: []`.
+
 ### Uploads and forms in this demo
 
 The browser cookie plus CSRF replaces the shared Bearer token for **REST only**.
