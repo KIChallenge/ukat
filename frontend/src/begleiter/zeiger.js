@@ -107,9 +107,9 @@ export function erzeugeLaser(canvas) {
           leuchten(
             (a.x + (b.x - a.x) * t) * breite,
             (a.y + (b.y - a.y) * t) * hoehe,
-            6 + 8 * deckkraft,
-            `rgba(255, 90, 100, ${(deckkraft * 0.28).toFixed(3)})`,
-            `rgba(${ROT}, ${(deckkraft * 0.18).toFixed(3)})`,
+            2 + 3 * deckkraft,
+            `rgba(255, 90, 100, ${(deckkraft * 0.2).toFixed(3)})`,
+            `rgba(${ROT}, ${(deckkraft * 0.1).toFixed(3)})`,
           )
         }
       }
@@ -120,8 +120,8 @@ export function erzeugeLaser(canvas) {
     const mx = letzter.x * breite
     const my = letzter.y * hoehe
     // Kopf wie ein Laserpunkt: heller Kern, rotes Leuchten darum
-    leuchten(mx, my, 26, `rgba(255, 70, 80, ${(deckkraft * 0.55).toFixed(3)})`, `rgba(${ROT}, ${(deckkraft * 0.35).toFixed(3)})`)
-    leuchten(mx, my, 11, `rgba(255, 235, 235, ${deckkraft.toFixed(3)})`, `rgba(255, 60, 70, ${(deckkraft * 0.95).toFixed(3)})`)
+    leuchten(mx, my, 15, `rgba(255, 70, 80, ${(deckkraft * 0.4).toFixed(3)})`, `rgba(${ROT}, ${(deckkraft * 0.22).toFixed(3)})`)
+    leuchten(mx, my, 6, `rgba(255, 235, 235, ${deckkraft.toFixed(3)})`, `rgba(255, 60, 70, ${(deckkraft * 0.8).toFixed(3)})`)
     ctx.globalCompositeOperation = 'source-over'
 
     bild = requestAnimationFrame(zeichne)
