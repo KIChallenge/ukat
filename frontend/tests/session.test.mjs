@@ -1,0 +1,154 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+
+const sessionPath = '/api/v1/demo/session'
+const privatePath = '/api/v1/tools/list_documents'
+const ownerKey = 'sv.sitzung.besitzer'
+let importId = 0
+
+const json = (value, status = 200) => new Response(JSON.stringify(value), {
+  status, headers: { 'Content-Type': 'application/json' },
+})
+
+async function sessionHarness(t, handle) {
+  const storageDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+  const originalFetch = globalThis.fetch
+  const storage = new Map([[ownerKey, 'owner-a']])
+  const calls = []
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+    getItem: (key) => storage.get(key) ?? null,
+    setItem: (key, value) => storage.set(key, String(value)),
+    removeItem: (key) => storage.delete(key),
+  } })
+  globalThis.fetch = async (url, options = {}) => {
+    const call = { url, ...options, method: options.method ?? 'GET' }
+    calls.push(call)
+    return handle(call, calls)
+  }
+  t.after(() => {
+    globalThis.fetch = originalFetch
+    if (storageDescriptor) Object.defineProperty(globalThis, 'localStorage', storageDescriptor)
+    else delete globalThis.localStorage
+  })
+  // Every import gets fresh csrf/verfuegbar module state; no test-only reset API.
+  const url = new URL('../src/api/sitzung.js', import.meta.url)
+  url.searchParams.set('session-test', String(++importId))
+  const session = await import(url.href)
+  return { session, calls, storage }
+}
+
+const sendPrivate = (headers) => fetch(privatePath, { method: 'POST', headers, body: '{}' })
+
+test('private 401 is returned without creating a session or replaying the private payload', async (t) => {
+  const { session, calls } = await sessionHarness(t, (call) => {
+    if (call.url === sessionPath) return json({ csrf_token: call.method === 'POST' ? 'renewed' : 'existing' })
+    return call.headers['X-CSRF-Token'] === 'existing' ? json({ error: { code: 'not_found' } }, 401) : json({ documents: [] })
+  })
+  await session.sitzungFuer('owner-a')
+  calls.length = 0
+  const response = await session.mitSitzungsToken(sendPrivate, { erneuernBei401: false })
+  assert.equal(response.status, 401)
+  assert.deepEqual(calls.map((call) => [call.method, call.url]), [['POST', privatePath]])
+})
+
+test('public default still renews an expired session once and retries with the new token', async (t) => {
+  const publicPath = '/api/v1/tools/search_knowledge'
+  const { session, calls } = await sessionHarness(t, (call) => {
+    if (call.url === sessionPath) return json({ csrf_token: call.method === 'POST' ? 'renewed' : 'existing' })
+    return call.headers['X-CSRF-Token'] === 'existing' ? json({}, 401) : json({ results: [] })
+  })
+  await session.sitzungFuer('owner-a')
+  calls.length = 0
+  const response = await session.mitSitzungsToken((headers) => fetch(publicPath,
+    { method: 'POST', headers, body: JSON.stringify({ query: 'Rehabilitation' }) }))
+  assert.equal(response.status, 200)
+  assert.deepEqual(calls.map((call) => [call.method, call.url]), [
+    ['POST', publicPath], ['POST', sessionPath], ['POST', publicPath],
+  ])
+  assert.equal(calls[2].headers['X-CSRF-Token'], 'renewed')
+})
+
+test('private 403 refreshes CSRF once through GET then retries with the refreshed header', async (t) => {
+  let sessionReads = 0
+  const { session, calls } = await sessionHarness(t, (call) => {
+    if (call.url === sessionPath) {
+      assert.equal(call.method, 'GET')
+      return json({ csrf_token: ++sessionReads === 1 ? 'stale' : 'refreshed' })
+    }
+    return call.headers['X-CSRF-Token'] === 'stale' ? json({}, 403) : json({ documents: [] })
+  })
+  await session.sitzungFuer('owner-a')
+  calls.length = 0
+  const response = await session.mitSitzungsToken(sendPrivate, { erneuernBei401: false })
+  assert.equal(response.status, 200)
+  assert.deepEqual(calls.map((call) => [call.method, call.url]), [
+    ['POST', privatePath], ['GET', sessionPath], ['POST', privatePath],
+  ])
+  assert.equal(calls[0].headers['X-CSRF-Token'], 'stale')
+  assert.equal(calls[2].headers['X-CSRF-Token'], 'refreshed')
+})
+
+test('pruefen validates a same-owner session even with an in-memory token', async (t) => {
+  let sessionReads = 0
+  const { session, calls } = await sessionHarness(t, (call) => {
+    if (call.url === sessionPath) return json({ csrf_token: ++sessionReads === 1 ? 'existing' : 'checked' })
+    return json({ documents: [] })
+  })
+  await session.sitzungFuer('owner-a')
+  calls.length = 0
+  await session.sitzungFuer('owner-a', { pruefen: true })
+  assert.deepEqual(calls.map((call) => [call.method, call.url]), [['GET', sessionPath]])
+  await session.mitSitzungsToken(sendPrivate, { erneuernBei401: false })
+  assert.equal(calls[1].headers['X-CSRF-Token'], 'checked')
+})
+
+test('pruefen creates a new expired same-owner session before the explicit private operation', async (t) => {
+  let sessionReads = 0
+  const { session, calls, storage } = await sessionHarness(t, (call) => {
+    if (call.url === sessionPath && call.method === 'GET') {
+      return ++sessionReads === 1 ? json({ csrf_token: 'expired' }) : json({}, 401)
+    }
+    if (call.url === sessionPath && call.method === 'POST') return json({ csrf_token: 'new-session' })
+    return json({ documents: [] })
+  })
+  await session.sitzungFuer('owner-a')
+  calls.length = 0
+  await session.sitzungFuer('owner-a', { pruefen: true })
+  assert.deepEqual(calls.map((call) => [call.method, call.url]), [
+    ['GET', sessionPath], ['POST', sessionPath],
+  ])
+  assert.equal(storage.get(ownerKey), 'owner-a')
+  await session.mitSitzungsToken(sendPrivate, { erneuernBei401: false })
+  assert.equal(calls[2].headers['X-CSRF-Token'], 'new-session')
+})
+
+test('owner change deletes the old session and starts the next before any explicit private call', async (t) => {
+  const { session, calls, storage } = await sessionHarness(t, (call) => {
+    if (call.url === sessionPath && call.method === 'DELETE') return json({ deleted: true })
+    if (call.url === sessionPath) return json({ csrf_token: call.method === 'POST' ? 'owner-b-token' : 'owner-a-token' })
+    return json({ documents: [] })
+  })
+  await session.sitzungFuer('owner-a')
+  calls.length = 0
+  await session.sitzungFuer('owner-b')
+  assert.deepEqual(calls.map((call) => [call.method, call.url]), [
+    ['DELETE', sessionPath], ['POST', sessionPath],
+  ])
+  assert.equal(calls[0].headers['X-CSRF-Token'], 'owner-a-token')
+  assert.equal(storage.get(ownerKey), 'owner-b')
+  assert.equal(session.besitztSitzung('owner-b'), true)
+  await session.mitSitzungsToken(sendPrivate, { erneuernBei401: false })
+  assert.equal(calls[2].headers['X-CSRF-Token'], 'owner-b-token')
+})
+
+test('failed deletion on owner change prevents replacement and private operations', async (t) => {
+  const { session, calls, storage } = await sessionHarness(t, (call) => {
+    if (call.url === sessionPath && call.method === 'DELETE') return json({}, 503)
+    return json({ csrf_token: 'owner-a-token' })
+  })
+  await session.sitzungFuer('owner-a')
+  calls.length = 0
+  await assert.rejects(session.sitzungFuer('owner-b'), (error) => error.status === 503)
+  assert.deepEqual(calls.map((call) => [call.method, call.url]), [['DELETE', sessionPath]])
+  assert.equal(storage.get(ownerKey), 'owner-a')
+})

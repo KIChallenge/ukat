@@ -42,8 +42,9 @@ class DemoStreamResponse(StreamingResponse):
 
 
 class DemoAPI:
-    def __init__(self,settings,executor,service,assistant,telemetry):
+    def __init__(self,settings,executor,service,assistant,telemetry,memory=None):
         self.settings,self.executor,self.service=settings,executor,service
+        self.memory=memory
         self.assistant,self.telemetry=assistant,telemetry
         self._store=None
         self.creations=deque()
@@ -116,7 +117,7 @@ class DemoAPI:
         return ToolService(self.service.registry,DemoExecutor(self.executor,active=self.store.is_active),
             self.telemetry,output_bytes=self.service.output_bytes,timeout_seconds=self.service.timeout_seconds)
 
-    async def events(self,request,prompt,principal,release=None):
+    async def events(self,request,prompt,principal,release=None,user=None):
         from backend.streaming import stream_explanation
         meter=UsageMeter()
         status='fehler'
@@ -130,15 +131,26 @@ class DemoAPI:
                 # This message answers any clarification step still open from the last turn.
                 stored_plan=self.current_plan(principal)
                 steps_plan=answer_clarifications(stored_plan,prompt.frage)
+                memory_update=None
                 question=prompt.frage
+                memories=self.memory.store.list(user) if self.memory is not None and user else []
                 if medical_request(prompt.frage):
                     answer=unknown('Medizinische Diagnosen und Therapieentscheidungen gehören zu den zuständigen Gesundheitsberufen.')
                 else:
                     # One planner call: ask one clarification with quick replies, or a standalone question.
                     yield event('status',{'phase':'verstehen','text':'Ich ordne Ihr Anliegen ein.'})
-                    plan=await plan_turn(self.assistant,prompt.frage,self.store.history(principal),meter)
+                    plan=await plan_turn(self.assistant,prompt.frage,self.store.history(principal),meter,memories)
                     question=plan.question
-                    if plan.clarification:
+                    if self.memory is not None and user and (plan.remember or plan.forget):
+                        changes=self.memory.store.apply(user,plan.remember,plan.forget)
+                        if changes['gemerkt'] or changes['vergessen']:
+                            memory_update=changes
+                            memories=self.memory.store.list(user)
+                            yield event('gedaechtnis',changes)
+                    if plan.reply:
+                        answer=AnswerResponse(status='direkt',antwort=plan.reply,quellen=[],aussagen=[],
+                            modell=self.assistant.settings.openai_model)
+                    elif plan.clarification:
                         answer=AnswerResponse(status='rueckfrage',antwort=plan.clarification,quellen=[],aussagen=[],
                             modell=self.assistant.settings.openai_model,
                             rueckfrage=Clarification(frage=plan.clarification,warum=plan.why,optionen=plan.options))
@@ -171,7 +183,8 @@ class DemoAPI:
                         'hinweis':explanation.hinweis})
                     # The planner's standalone question carries answers to earlier clarifications.
                     async with aclosing(stream_explanation(self.assistant,question,answer,meter=meter,
-                            sprache=prompt.sprache,leichte_sprache=prompt.leichte_sprache)) as deltas:
+                            sprache=prompt.sprache,leichte_sprache=prompt.leichte_sprache,
+                            ueber_person=[m['text'] for m in memories])) as deltas:
                         async for delta in deltas:
                             if not self.store.is_active(principal) or await request.is_disconnected():
                                 raise HTTPException(401,'Demo-Sitzung wurde beendet.')
@@ -192,6 +205,7 @@ class DemoAPI:
                     except Exception:
                         # The plan is navigation; its failure never fails the answer.
                         logging.getLogger(__name__).warning('Plan revision failed.')
+                answer.gedaechtnis=memory_update
                 answer.usage=meter.summary()
                 if await request.is_disconnected():
                     return
@@ -298,6 +312,10 @@ class DemoAPI:
             responses={200:{'content':{'text/event-stream':{'schema':{'type':'string'}}},'description':'SSE status/rueckfrage/sources/explanation_delta/plan/result/error/done'}})
         async def stream_chat(request:Request):
             principal=self.principal(request,required=True,write=True)
+            user=None
+            if self.memory is not None:
+                from backend.memory import user_from
+                user=user_from(request,required=False)
             try:
                 prompt=QuestionRequest.model_validate(await request.json())
             except (ValueError,UnicodeError,ValidationError):
@@ -311,6 +329,6 @@ class DemoAPI:
                 if not released:
                     released=True
                     self.busy.discard(principal)
-            return DemoStreamResponse(self.events(request,prompt,principal,release),
+            return DemoStreamResponse(self.events(request,prompt,principal,release,user),
                 release=release,media_type='text/event-stream',
                 headers={**HEADERS,'X-Accel-Buffering':'no'})

@@ -1,8 +1,10 @@
 # Dashboard API contract
 
 5 November 2026. Active repository: **private** `Samuelk0nrad/sv-ki-challenge`.
-Backend changes are on `codex/backend-ausbau`; availability on the live server
-must be checked via `/health`. Local verification is not a live deployment.
+Backend and frontend release `4c985d0` are publicly deployed, including the
+upload/form workspace and approved photo-OCR correction. Public browser acceptance
+passed on 5 November. Check runtime availability via `/health`; a branch push or
+local verification alone is not a deployment.
 
 ## Canonical tool endpoints
 
@@ -240,7 +242,7 @@ Azure; private documents do not go into the public vector index.
 Use only synthetic/anonymized challenge examples in the prototype.
 
 Production backend base: `https://svagent.markusstoeger.com`.
-For example, after the new deployment:
+Public endpoint examples:
 
 ```text
 POST https://svagent.markusstoeger.com/api/v1/tools/search_knowledge
@@ -254,33 +256,39 @@ MCP  https://svagent.markusstoeger.com/mcp
 ```
 
 **Deployment status, verified 5 November:** the public backend now reports
-version `0.2.0`, runtime and knowledge ready, release `1d51175`. Public REST
-search, source reader, forms, benefits, statistics, actual Azure answer and
-MCP inventory/call were verified; private prefill without authentication is 401.
-Full source download and indexing completed:
-14,261 files, 27,584 passages, 14,899 dense vectors. The internal loopback
-preview was stopped before public activation so only one process opens Qdrant.
-The public dashboard displayed a real source-grounded answer with a §4 BPGG
-source card. Public search returned five real passages; “Read more” for the
-benefit catalogue worked publicly, and the law reader worked in the preview.
-Do not interpret the paths above as confirmation that they are live.
+version `0.2.0`, runtime and knowledge ready. Backend and frontend are on
+`4c985d07e04ea068fc08f9c3bc6224922248c059` from private `main` (PR #14), including
+the upload/form workspace and photo-OCR correction. Samuel's clarification/quick-reply
+feature and source-reader fix were already published in `7209b23`.
+That public browser flow was checked from a
+life-situation question through clarification and quick reply to a sourced
+answer and follow-up suggestions. “Read more” loads actual form sections without
+403. Earlier public checks covered REST search, forms, benefits, statistics,
+actual Azure answers, MCP inventory/calls and authenticated synthetic PDF drafts;
+private prefill without authentication remains 401. The indexed corpus contains
+27,584 passages and 14,899 dense vectors.
 
-Frontend currently served: private `Samuelk0nrad/sv-ki-challenge`, branch
-`frontend/start`, built revision `3d16bb4` (adapter plus source-reader fixes
-and 65-second client timeout). Frontend publication
-is separate from the backend deployment; pushes are not yet an automatic
-frontend release. The backend branch is `codex/backend-ausbau`.
-The server is pinned to the tested backend commit rather than automatically
-following every branch push. UI does not yet expose language selection,
-explanation, token counters or agent trace; API consumers can use these now.
+The served chat uses demo sessions, streaming explanations, source cards,
+clarifications and quick replies. Upload/fact inspection and confirmed form/PDF
+preparation are now published and passed actual public browser acceptance:
+synthetic PNG upload, extracted facts with evidence, explicit identity inputs
+and individual date adoption, confirmation, PVA draft creation and verified PDF download. Release
+checks passed: 32 Node tests and 311 Python tests, with one data-dependent test
+skipped. Full PDF-flow coverage is limited to the PVA Pflegegeld form; all seven
+available forms had their metadata checked. Language selection, token counters
+and agent trace remain API features without dedicated controls in this UI.
+
+The server is pinned to a tested release; frontend publication is separate from
+backend publication, and a branch push alone is not a deployment.
 
 Language, usage and bounded public-tool loop passed actual Azure preview
 verification and independent review: search_knowledge followed by
 read_law_section, four measured model calls, 10,906 tokens, 7.91 seconds.
 An original quote plus separately labelled English explanation was returned.
 This one technical run is not a general quality or cost benchmark.
-Private public-demo flows remain recorded until separate session handling
-and end-to-end validation are available. `list_sources` should use a small
+Private Knowledge records (profiles, documents and drafts) retain the separate
+24-hour lifetime described below.
+`list_sources` should use a small
 explicit page (e.g. limit 10); its default 50 entries currently exceed the
 8192-byte output budget with the full corpus and return 503.
 
@@ -288,13 +296,13 @@ explicit page (e.g. limit 10); its default 50 entries currently exceed the
 
 Markus replaced personal username/password accounts with a **synthetic demo
 without login**. The APIs below are implemented in private `main` and deployed at
-`https://svagent.markusstoeger.com` on revision `2bed597` (5 November 2026).
+`https://svagent.markusstoeger.com` on revision `4c985d0` (5 November 2026).
 The public runtime has `SV_DEMO_ENABLED=true`; `/health.demo_enabled` reports
 activation. The code default remains disabled (`SV_DEMO_ENABLED=false`).
 The local Azure request cap is 30 model calls per minute, approved by Markus.
-Samuel’s separately deployed `feat/chat-ui` still uses JSON `/frage` and
-browser-local chats; its session/stream/upload integration is pending.
-Do not ship a login screen. Samuel/Yehor own the frontend integration.
+The deployed chat uses cookie/CSRF sessions and SSE, with browser-local chat
+presentation and a separate document/form workspace. No username/password authentication is introduced;
+local persona selection does not authenticate a real person.
 
 An anonymous browser session grants access only to that browser's synthetic
 profile, uploaded examples, drafts and history. It does **not** authenticate
@@ -501,6 +509,82 @@ write tools. No signing or submission exists. Session search is intentionally
 keyword-only, including cookie-authenticated REST search and `/frage`; Voyage
 continues to embed only the normal public, non-session search flow. `/frage`
 remains a stateless JSON endpoint; use `/chat/stream` for conversation memory.
+
+### Frontend workspace handoff — publicly deployed and accepted
+
+The direct chat request “ja kannst du mir den antrag ausfüllen?” now opens the
+same-chat workspace as a frontend navigation action. It does not trigger public
+knowledge retrieval or an automatic private write. Information questions and
+negations remain in the ordinary chat flow. The form chooser stays visible.
+
+The deployed Knowledge OCR correction requires structured, complete transcription
+and rejects provider refusals/empty/unreadable responses instead of treating
+them as document pages. The isolated Azure PNG probe and the subsequent fresh
+upload in the actual public browser recovered documented identity facts with
+page/quote evidence. Old photo uploads previously stored with a refusal
+or empty facts need a fresh upload; existing records are not reprocessed automatically.
+
+The published frontend adds “Dokument hochladen” and
+“Formular vorbereiten” beside the chat composer. Both open a modal workspace
+with document and form tabs in the current chat. An upload can start an empty
+chat; that chat and later streamed turns use the same session owner. Changing
+chat/account discards transient workspace state. The existing endpoints and
+tool contracts above remain unchanged.
+
+- Upload only synthetic/anonymized PDF, JPEG or PNG examples, at most 15 MiB
+  and 30 pages. The user must acknowledge the synthetic-demo boundary. Show
+  processing, unsupported, failed, empty and truncated extraction states, plus
+  each available evidence page/quote. Extraction reports documented facts;
+  it does not interpret diagnoses, findings, medication or treatment.
+- Discover real forms with `list_forms` and load `get_form` summary plus all
+  field pages. Applicant/representative fields are editable when policy permits;
+  signatures and physician/institution sections stay read-only. Keep section
+  conditions and responsibility visible.
+- Identity suggestions use only eligible applicant identity/address fields and
+  non-health identity facts. Known other-person assignments are excluded.
+  Require applicant-document acknowledgement, then an explicit adoption at each
+  field. Competing values remain choices; no value is selected automatically.
+  Health-related fields accept only the user's own explicit field entry.
+- Validate and display the actual normalized field values before the final
+  confirmation. A global checkbox confirms every listed entered value. Any edit,
+  adoption or form/representative change invalidates confirmation and the previous
+  PDF. Send only reviewed nonempty explicit `field_id` values with
+  `origin: "user_stated"` and `use_profile: false`; never send profile/document IDs
+  for implicit filling or reuse an old draft's stored values.
+- Display `filled`, `missing_required`, `needs_confirmation`, `conflicts`,
+  `rejected` and `left_for_others`. An incomplete PDF remains visibly incomplete
+  even when downloadable. Fetch the PDF with the current cookie as a verified
+  Blob, use a stable draft filename and release replaced/unmounted Blob URLs.
+  Nothing is signed, submitted or approved.
+- Before opening the workspace, validate the current owner's session even when
+  a CSRF token remains in memory. A private-operation HTTP 401 does **not** create
+  a replacement session or replay the upload, extraction, draft or download.
+  Clear the private panels and ask the user to close and reopen the workspace.
+  A stale-CSRF 403 may refresh CSRF once and retry within the same session.
+- Cancel work on unmount, ignore stale responses and disable competing actions.
+  Private facts, quotes and field values stay outside browser storage, saved
+  chat messages, chat-history requests and the public planner. Server-side private
+  record retention and optional Azure extraction remain as documented above.
+
+The 32 Node tests cover transport, upload validation, field pagination, value
+normalization/policies (including the Reha birth-year field), direct-request
+navigation, PDF validation and session renewal boundaries. The combined Python
+suite passed 311 tests, with one data-dependent test skipped; PR #14 CI was green.
+
+Public acceptance on exact backend/frontend revision `4c985d0`: the direct request
+“ja kannst du mir den antrag ausfüllen?” opened the PVA workspace. Individual
+identity suggestions, including the birth date, were adopted; all explicitly
+entered values were reviewed and confirmed. The downloaded
+Pflegegeld PDF was read with pypdf: `Fam.Name` = `Muster`, `Vorname` = `Erna`,
+`Geburtsdatum` = `02.05.1940` from the synthetic example. Six mandatory fields
+were deliberately left missing and the interface clearly marked the draft
+incomplete. This is a complete tested PDF flow for PVA Pflegegeld, not for all
+seven forms. The other templates were checked through actual form metadata.
+
+The deployment guard accepted `4c985d07e04ea068fc08f9c3bc6224922248c059` and exited
+successfully after that public flow. The service and update timer are active; the existing parser/index
+was retained. Rollback backup:
+`/etc/svagent/backups/20261105T213558Z-forms-upload-release`.
 
 ## Internal LangChain migration (API-compatible)
 

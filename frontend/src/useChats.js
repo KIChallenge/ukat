@@ -11,9 +11,16 @@ import {
 } from './api/sitzung.js'
 import { ladeChats, neueId, neuesteZuerst, speichereChats, titelAus } from './chats.js'
 import { normalisierePlan } from './plan.js'
+import { isDirectFormRequest } from './forms/intent.js'
 
 // Server-Budget 50 s für die ganze Antwort; wir warten etwas länger (docs/frontend-api.md)
 const STREAM_TIMEOUT_MS = 65000
+
+function formularNavigation() {
+  return { status: 'formular',
+    antwort: 'Ich helfe Ihnen beim Vorbereiten des Antrags. Im Formularbereich können Sie Angaben aus Ihren Unterlagen prüfen und ergänzen. Nach Ihrer Bestätigung erhalten Sie einen PDF-Entwurf.',
+    quellen: [], aussagen: [], erklaerung: null, rueckfrage: null, vorschlaege: [] }
+}
 
 function streamFehler(code, message) {
   const fehler = new Error(message ?? 'Stream-Fehler')
@@ -39,7 +46,7 @@ function fehlerInfo(error) {
 //
 // Während des Streamens liegt der Zwischenstand (Phase, geprüfte Zitate, wachsende Erklärung) nur in `lauf`, nicht in
 // den gespeicherten Chats. Gespeichert wird erst das fertige Ergebnis; ein Abbruch hinterlässt keine halbe Antwort.
-export function useChats(kontoId, { demo }) {
+export function useChats(kontoId, { demo, onFormRequest }) {
   const [chats, setChats] = useState(() => ladeChats(kontoId))
   const [aktivId, setAktivId] = useState(null)
   const [lauf, setLauf] = useState(null) // { nachrichtId, phase, zwischen, erklaerung } während eines Streams
@@ -96,7 +103,7 @@ export function useChats(kontoId, { demo }) {
       let ergebnis = null
       let plan = null
       let fertig = false
-      for await (const { event, data } of await streameFrage(frage, { signal: controller.signal })) {
+      for await (const { event, data } of await streameFrage(frage, { signal: controller.signal, nutzer: kontoId })) {
         if (event === 'status') {
           setLauf((stand) => stand && { ...stand, phase: data?.phase ?? stand.phase })
         } else if (event === 'sources') {
@@ -165,7 +172,9 @@ export function useChats(kontoId, { demo }) {
     if (laeuft) return
     const jetzt = Date.now()
     const nutzer = { id: neueId(), rolle: 'nutzer', text, zeit: jetzt }
-    const lotse = { id: neueId(), rolle: 'lotse', frage: text, zeit: jetzt, status: 'laedt' }
+    const formular = !demo && isDirectFormRequest(text)
+    const lotse = { id: neueId(), rolle: 'lotse', frage: text, zeit: jetzt,
+      ...(formular ? { status: 'ok', daten: formularNavigation() } : { status: 'laedt' }) }
 
     let chatId = aktiv?.id
     if (chatId) {
@@ -173,7 +182,8 @@ export function useChats(kontoId, { demo }) {
         alle
           .map((chat) =>
             chat.id === chatId
-              ? { ...chat, geaendert: jetzt, nachrichten: [...chat.nachrichten, nutzer, lotse] }
+              ? { ...chat, titel: chat.nachrichten.length ? chat.titel : titelAus(text),
+                  geaendert: jetzt, nachrichten: [...chat.nachrichten, nutzer, lotse] }
               : chat,
           )
           .sort(neuesteZuerst),
@@ -190,7 +200,9 @@ export function useChats(kontoId, { demo }) {
       setChats((alle) => [chat, ...alle])
       setAktivId(chatId)
     }
-    beantworte(chatId, lotse.id, text, demo)
+    if (formular) onFormRequest?.(chatId)
+    else beantworte(chatId, lotse.id, text, demo)
+    return chatId
   }
 
   // Ersetzt die Antwort zu derselben Frage (wie „Neu generieren“ in anderen Chat-Apps).
@@ -198,6 +210,11 @@ export function useChats(kontoId, { demo }) {
     if (laeuft) return
     const nachricht = chats.find((chat) => chat.id === chatId)?.nachrichten.find((n) => n.id === nachrichtId)
     if (!nachricht) return
+    if (!mitDemo && isDirectFormRequest(nachricht.frage)) {
+      aendereNachricht(chatId, nachrichtId, { status: 'ok', daten: formularNavigation(), demo: false, fehler: undefined, zeit: Date.now() })
+      onFormRequest?.(chatId)
+      return
+    }
     aendereNachricht(chatId, nachrichtId, { status: 'laedt', daten: undefined, fehler: undefined, zeit: Date.now() })
     beantworte(chatId, nachrichtId, nachricht.frage, mitDemo)
   }
@@ -227,6 +244,18 @@ export function useChats(kontoId, { demo }) {
     setAktivId(null)
   }
 
+  // Ein Upload darf der erste Schritt sein. Derselbe Chat und Besitzer werden
+  // anschließend auch fürs Gespräch verwendet; private Inhalte speichern wir hier nie.
+  function bereitstellen() {
+    if (aktiv) return aktiv.id
+    const jetzt = Date.now()
+    const id = neueId()
+    setChats((alle) => [{ id, titel: 'Neue Unterhaltung', erstellt: jetzt, geaendert: jetzt,
+      nachrichten: [] }, ...alle])
+    setAktivId(id)
+    return id
+  }
+
   return {
     chats,
     aktiv,
@@ -241,5 +270,6 @@ export function useChats(kontoId, { demo }) {
     umbenennen,
     loeschen,
     alleLoeschen,
+    bereitstellen,
   }
 }

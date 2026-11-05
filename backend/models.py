@@ -160,4 +160,6 @@ class AnswerResponse(BaseModel):
     # vorschlaege are short follow-up questions for quick-reply buttons after an answer.
     rueckfrage: Clarification | None = None
     vorschlaege: list[str] = Field(default_factory=list)
+    # Demo chat only: memory entries saved or forgotten during this turn ("Gedächtnis aktualisiert").
+    gedaechtnis: dict | None = None
     hinweis: str = 'KI-generierte administrative Orientierung. Belegstellen werden technisch geprüft; fachliche Richtigkeit und Aktualität sind zusätzlich zu prüfen. Keine Diagnose oder Anspruchszusage.'

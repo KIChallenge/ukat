@@ -8,8 +8,9 @@
 import { leseSpeicher, schreibeSpeicher } from '../storage.js'
 import { leseEreignisse } from './sse.js'
 import { fehlerAusAntwort, normalisiereHealth } from './normalisieren.js'
+import { nutzerKopf } from './gedaechtnis.js'
 
-const API_BASE = import.meta.env.VITE_API_BASE ?? ''
+const API_BASE = import.meta.env?.VITE_API_BASE ?? ''
 const BESITZER = 'sv.sitzung.besitzer'
 
 let csrf = null
@@ -82,8 +83,9 @@ async function beendeSitzung() {
 }
 
 // Sorgt dafür, dass die Sitzung dem Chat `besitzer` gehört (siehe oben).
-export async function sitzungFuer(besitzer) {
-  const aktiv = csrf !== null || (await ladeSitzung())
+// Private Arbeitsbereiche prüfen beim Öffnen auch ein noch im Speicher liegendes Token.
+export async function sitzungFuer(besitzer, { pruefen = false } = {}) {
+  const aktiv = pruefen ? await ladeSitzung() : csrf !== null || (await ladeSitzung())
   if (aktiv && leseSpeicher(BESITZER) === besitzer) return
   if (aktiv) await beendeSitzung()
   await starteSitzung()
@@ -104,13 +106,15 @@ export async function sitzungVerwerfen() {
 // 403 = Token fehlt oder ist veraltet (z. B. nach Neuladen) -> einmal neu holen und wiederholen. Gibt es gar keine
 // Sitzung, bleibt die ursprüngliche Antwort: Ohne Cookie wird hier nie eine Sitzung angelegt.
 // 401 = Sitzung lief während dieser Seite ab -> neue Sitzung (ohne Gedächtnis), einmal wiederholen.
-export async function mitSitzungsToken(senden) {
+// Private Upload-/Formularaktionen setzen erneuernBei401=false: keine alten Werte
+// stillschweigend in eine neue Sitzung übertragen; die Oberfläche fordert erneutes Öffnen.
+export async function mitSitzungsToken(senden, { erneuernBei401 = true } = {}) {
   const kopf = () => (csrf ? { 'X-CSRF-Token': csrf } : {})
   const hatteToken = csrf !== null
   let response = await senden(kopf())
   if (response.status === 403) {
     if (await ladeSitzung()) response = await senden(kopf())
-  } else if (response.status === 401 && hatteToken) {
+  } else if (response.status === 401 && hatteToken && erneuernBei401) {
     csrf = null
     await starteSitzung()
     response = await senden(kopf())
@@ -120,13 +124,14 @@ export async function mitSitzungsToken(senden) {
 
 // Startet POST /api/v1/chat/stream und liefert die Ereignisse. Vor dem Streamen: 403 = CSRF veraltet (z. B. anderer
 // Tab hat neu geladen) -> Token neu holen; 401 = Sitzung abgelaufen -> neue Sitzung (ohne Gedächtnis). Je ein Versuch.
-export async function streameFrage(frage, { signal }) {
+// nutzer: Konto-id; damit liest und ergänzt der Lotse das Gedächtnis dieses Kontos.
+export async function streameFrage(frage, { signal, nutzer }) {
   const senden = () =>
     fetch(`${API_BASE}/api/v1/chat/stream`, {
       method: 'POST',
       signal,
       credentials: 'same-origin',
-      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf ?? '' },
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf ?? '', ...nutzerKopf(nutzer) },
       body: JSON.stringify({ frage }),
     })
 

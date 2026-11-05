@@ -26,7 +26,7 @@ class Telemetry:
 
     def record_usage(self,model,usage,status):
         model=model if re.fullmatch(r'[A-Za-z0-9_.-]{1,128}',model) else 'configured-model'
-        if status not in ('belegt','nicht_belegt','rueckfrage','fehler'):
+        if status not in ('belegt','nicht_belegt','rueckfrage','direkt','gedaechtnis','fehler'):
             raise ValueError('Invalid answer status.')
         with closing(self.connect()) as db, db:
             db.execute('INSERT INTO answer_usage VALUES (?,?,?,?,?,?,?,?,?,?)',

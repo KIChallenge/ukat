@@ -1,5 +1,5 @@
-import { PanelLeftOpen, SquarePen } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { FilePenLine, Paperclip, PanelLeftOpen, SquarePen } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { personaZu } from '../konto.js'
 import { istPraesentation } from '../praesentation.js'
 import { leseSpeicher, schreibeSpeicher } from '../storage.js'
@@ -7,8 +7,11 @@ import { useChats } from '../useChats.js'
 import ChatVerlauf from './ChatVerlauf.jsx'
 import Eingabe from './Eingabe.jsx'
 import PlanLeiste from './PlanLeiste.jsx'
+import GedaechtnisDialog from './GedaechtnisDialog.jsx'
 import Seitenleiste from './Seitenleiste.jsx'
 import Willkommen from './Willkommen.jsx'
+import PrivatBereich from './privat/PrivatBereich.jsx'
+import './privat/toolbar.css'
 
 const SCHMAL = '(max-width: 767px)'
 const istSchmal = () => window.matchMedia?.(SCHMAL).matches ?? false
@@ -18,10 +21,15 @@ const istSchmal = () => window.matchMedia?.(SCHMAL).matches ?? false
 export default function ChatApp({ konto, onAbmelden, grosseSchrift, onSchriftUmschalten, demo, onDemoChange }) {
   const persona = personaZu(konto)
   const praesentation = istPraesentation()
-  const chats = useChats(konto.id, { demo })
+  const [arbeitsbereich, setArbeitsbereich] = useState(null)
+  const formularAnfordern = useCallback((chatId) => {
+    setArbeitsbereich({ owner: `${konto.id}|${chatId}`, tab: 'forms' })
+  }, [konto.id])
+  const chats = useChats(konto.id, { demo, onFormRequest: formularAnfordern })
   const { aktiv } = chats
   const [eingeklappt, setEingeklappt] = useState(() => leseSpeicher('sv.leiste') === 'zu')
   const [schublade, setSchublade] = useState(false)
+  const [gedaechtnisOffen, setGedaechtnisOffen] = useState(false)
   const feldRef = useRef(null)
 
   const { laeuft } = chats
@@ -70,13 +78,32 @@ export default function ChatApp({ konto, onAbmelden, grosseSchrift, onSchriftUms
     setSchublade(false)
   }
 
+  function werkzeugOeffnen(tab) {
+    if (laeuft || demo) return
+    const chatId = chats.bereitstellen()
+    setArbeitsbereich({ owner: `${konto.id}|${chatId}`, tab })
+  }
+
   const eingabe = (
+    <div className="chat-eingabe">
+      <div className="arbeitsleiste" role="group" aria-label="Dokumente und Formulare">
+        <button type="button" className="arbeitsleiste__knopf" disabled={laeuft || demo}
+          onClick={() => werkzeugOeffnen('documents')}>
+          <Paperclip aria-hidden="true" /> Dokument hochladen
+        </button>
+        <button type="button" className="arbeitsleiste__knopf" disabled={laeuft || demo}
+          onClick={() => werkzeugOeffnen('forms')}>
+          <FilePenLine aria-hidden="true" /> Formular vorbereiten
+        </button>
+      </div>
+      {demo && <p className="arbeitsleiste__hinweis">Uploads und Formulare sind im Live-Modus verfügbar.</p>}
     <Eingabe
       feldRef={feldRef}
       laeuft={laeuft}
       onSenden={chats.frage}
       onStopp={chats.kannStoppen ? chats.stoppen : undefined}
     />
+    </div>
   )
 
   return (
@@ -102,8 +129,13 @@ export default function ChatApp({ konto, onAbmelden, grosseSchrift, onSchriftUms
         demo={demo}
         onDemoChange={onDemoChange}
         praesentation={praesentation}
+        onGedaechtnis={() => {
+          setSchublade(false)
+          setGedaechtnisOffen(true)
+        }}
         onAbmelden={onAbmelden}
       />
+      {gedaechtnisOffen && <GedaechtnisDialog konto={konto} onClose={() => setGedaechtnisOffen(false)} />}
       {schublade && <div className="schleier" aria-hidden="true" onClick={() => setSchublade(false)} />}
 
       {mitPlan && <PlanLeiste plan={plan} />}
@@ -133,13 +165,14 @@ export default function ChatApp({ konto, onAbmelden, grosseSchrift, onSchriftUms
           </div>
         </header>
 
-        {aktiv ? (
+        {aktiv?.nachrichten.length > 0 ? (
           <>
             <ChatVerlauf
               chat={aktiv}
               lauf={chats.lauf}
               laeuft={laeuft}
               onFrage={chats.frage}
+              onFormularVorbereiten={demo ? undefined : () => werkzeugOeffnen('forms')}
               onWiederholen={(nachrichtId, optionen) => chats.wiederholen(aktiv.id, nachrichtId, optionen)}
               onDemoEinschalten={(nachrichtId) => {
                 onDemoChange(true)
@@ -154,6 +187,10 @@ export default function ChatApp({ konto, onAbmelden, grosseSchrift, onSchriftUms
           </Willkommen>
         )}
       </main>
+      {arbeitsbereich && arbeitsbereich.owner === `${konto.id}|${aktiv?.id}` && (
+        <PrivatBereich key={arbeitsbereich.owner} owner={arbeitsbereich.owner}
+          initialTab={arbeitsbereich.tab} onClose={() => setArbeitsbereich(null)} />
+      )}
     </div>
   )
 }

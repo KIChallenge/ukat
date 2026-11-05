@@ -453,6 +453,81 @@ prefill_form aufrufen, fehlende/bestätigungsbedürftige/abgelehnte Werte zeigen
 PDF-Entwurf über den Sitzungs-Cookie herunterladen. Kein neuer Backend-Endpunkt
 erforderlich. Übergabe als Nachricht für Markus vorbereiten; nicht selbst senden.
 
+## Neue Freigabe: Codex übernimmt Formular- und Upload-Oberfläche
+
+Markus hat nach Rücksprache mit Samuel die Umsetzung direkt an Codex übertragen,
+einschließlich Upload etwa eines synthetischen Befunds. Arbeit auf
+`codex/forms-and-uploads`, Basis `d87bd75` mit Samuels gemergtem Quellenleser-Fix.
+Private Upload-/Formular-API unverändert. Geplanter Ablauf: Dokument hochladen,
+erkannte Angaben samt Beleg prüfen, Felder explizit bestätigen, PDF-Entwurf laden.
+Keine automatische Einreichung/Unterschrift und keine echten Patientendaten in
+der öffentlichen synthetischen Demo. Noch nicht implementiert/deployed.
+Design und Abnahmeplan: docs/superpowers/specs/2026-11-05-forms-uploads-design.md
+und docs/superpowers/plans/2026-11-05-forms-uploads.md.
+
+Samuels neuer Rückfrage-/Schnellantwort-Stand aus PR #9 und Quellenleser-Fix aus
+PR #11 sind inzwischen gemeinsam öffentlich: Backend/Frontend `7209b23`.
+293 Tests bestanden/1 übersprungen, CI Python 3.12/3.14 und Frontend-Build grün.
+Öffentlich im Browser geprüft: Lebenslage -> Rückfrage -> Schnellantwort Pflegegeld
+-> belegte Antwort/Folgefragen; Mehr lesen lädt echte Formularabschnitte ohne403.
+Rückweg: `/etc/svagent/backups/20261105T210212Z-chat-dialogue`.
+Unsere Upload-/Formulararbeit bleibt davon getrennt und noch nicht live.
+
+Upload-/Formularoberfläche jetzt lokal implementiert und im echten Browser gegen
+Live-API geprüft: synthetischer PDF-Upload, Fakten mit Seite/Originaltext,
+individuelle Übernahme von Name/Geburtsdatum, Bestätigung, echter PVA-PDF-Download;
+Fam.Name/Vorname/Geburtsdatum im heruntergeladenen PDF korrekt. Bearbeiten entfernt
+Bestätigung und früheren Download. Smartphonebreite390px ohne horizontalen Überlauf
+visuell geprüft. Direkte Bitte „ja kannst du mir den antrag ausfüllen?“ öffnet
+denselben Formular-Arbeitsbereich und zeigt keinen Nichtbelegt-Zustand.
+Informationsfragen/Negation bleiben beim Chat; keine privaten Schreibtools im Agenten.
+
+Markus hat zusätzlich die kleine Knowledge-Fotokorrektur ausdrücklich freigegeben:
+Azure lieferte für ein lesbares Testbild eine Ablehnung statt OCR; diese wurde zuvor
+als ready gespeichert. Strukturierte Transkription, vollständiger Abschluss,
+Ablehnungs-/Leer-/Ungültigkeitsprüfung und Failed-Status mit Regressionen ergänzt.
+Echter isolierter Azure-Lauf der neuen Implementierung:8 belegte Fakten aus dem
+synthetischen PNG (einschließlich Identität), ohne Produktionspatch. Alte Uploads
+werden nicht nachträglich verarbeitet; nach Deploy neu hochladen.
+Geburtsjahr-Sonderfeld des Rehaformulars gezielt korrigiert; Formate der sieben
+verfügbaren Vorlagen anhand tatsächlicher öffentlicher Metadaten geprüft.
+32 Node-Tests grün,311 Python-Tests grün/1 übersprungen; finaler Build/PR/Deploy
+und öffentliche Browserabnahme der Erweiterung noch offen.
+
+### Uploads und Formularentwürfe öffentlich abgenommen
+
+PR #14 nach grüner CI gemergt. Backend und Frontend auf der öffentlichen Domain
+https://svagent.markusstoeger.com/ sind jetzt gemeinsam auf
+`4c985d07e04ea068fc08f9c3bc6224922248c059` aktiv. Die zuvor lokal geprüfte
+Upload-/Formularoberfläche und die gesondert freigegebene Knowledge-Fotokorrektur
+sind damit veröffentlicht. 32 Node-Tests bestanden, 311 Python-Tests bestanden/
+ein datenabhängiger Test übersprungen; Frontend-Build grün.
+
+Echte öffentliche Browserabnahme: frischer synthetischer PNG-Upload mit
+erkannten Fakten samt Seite/Originaltext. Die direkte Bitte
+„ja kannst du mir den antrag ausfüllen?“ öffnet den PVA-Arbeitsbereich. Einzelne
+Identitätsangaben einschließlich Geburtsdatum übernommen, alle ausdrücklich
+eingetragenen Werte geprüft und bestätigt, Entwurf erstellt
+und PDF heruntergeladen. Mit pypdf im tatsächlichen Download geprüft:
+`Fam.Name=Muster`, `Vorname=Erna`, `Geburtsdatum=02.05.1940` aus dem synthetischen
+Beispiel. Sechs Pflichtangaben wurden absichtlich ausgelassen und klar als
+fehlend angezeigt; der herunterladbare Entwurf blieb als unvollständig markiert.
+
+Metadaten aller sieben verfügbaren Formulare geprüft; der vollständige Ablauf
+bis zum heruntergeladenen und ausgelesenen PDF ist **nur für PVA Pflegegeld**
+abgenommen. Keine automatische Einreichung, Unterschrift oder allgemeine
+fachliche Vollständigkeitszusage. Alte Foto-Uploads mit Ablehnung/leerer
+Extraktion werden nicht rückwirkend verarbeitet und müssen neu hochgeladen
+werden.
+
+Aktivierungs-Guard bestätigte
+`PUBLIC_FORMS_UPLOAD_ACCEPTED 4c985d07e04ea068fc08f9c3bc6224922248c059` und endete mit Exitcode 0.
+Aktive Revision und Frontend-Verweis stimmen überein; öffentlicher Health bereit,
+Dienst und Update-Timer aktiv. Bestehender Parser/Index unverändert, keine
+Neuindexierung oder API-/Umgebungsänderung. Rückweg für Backend, Frontend und
+geschützte Konfiguration:
+`/etc/svagent/backups/20261105T213558Z-forms-upload-release`.
+
 ## Offen: Leistungswahl bei „Hilfe im Alltag“ (Prompt-Tuning, Branch `feat/plan-steps`)
 
 Gefunden beim lokalen Test des Schrittplans (5. November). Verlauf: „Meine
