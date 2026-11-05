@@ -4,7 +4,7 @@ import httpx
 from fastapi.testclient import TestClient
 
 from backend.main import create_app
-from tests.test_tools import store_with_sources
+from tests.fixtures import FixtureExecutor
 
 
 def configure(monkeypatch):
@@ -31,13 +31,13 @@ def test_answer_contains_only_real_citations_and_verified_quotes(tmp_path, monke
         return response({'weiss_ich_nicht': False, 'aussagen': [{
             'text': 'Unbelegte Zusage: garantiert 9999 Euro.', 'quellen_id': source_id,
             'beleg': 'Zuständiger Sozialversicherungsträger: ÖGK.'}]})
-    with TestClient(create_app(store_with_sources(tmp_path), azure_transport=httpx.MockTransport(handle))) as client:
+    with TestClient(create_app(FixtureExecutor(), azure_transport=httpx.MockTransport(handle))) as client:
         r = client.post('/api/v1/frage', json={'frage': 'Rehabilitation'})
         assert r.status_code == 200
         body = r.json()
         assert body['status'] == 'belegt'
         assert '['+body['quellen'][0]['id']+']' in body['antwort']
-        assert body['quellen'][0]['source']['filename'] == 'reha.pdf'
+        assert body['quellen'][0]['citation'] == 'Testquelle, PDF-Seite 1'
         assert 'test-secret-not-in-results' not in r.text
         assert '9999' not in r.text
         assert body['aussagen'][0]['text'] == body['aussagen'][0]['beleg']
@@ -49,7 +49,7 @@ def test_valid_source_id_with_invented_quote_and_rate_limit(tmp_path, monkeypatc
     def handle(request):
         return response({'weiss_ich_nicht': False, 'aussagen': [{
             'text': 'Erfundene Zusage.', 'quellen_id': 'Q1', 'beleg': 'Garantierter Anspruch für alle Personen.'}]})
-    with TestClient(create_app(store_with_sources(tmp_path), azure_transport=httpx.MockTransport(handle))) as client:
+    with TestClient(create_app(FixtureExecutor(), azure_transport=httpx.MockTransport(handle))) as client:
         assert client.post('/api/v1/frage', json={'frage':'Rehabilitation'}).json()['status'] == 'nicht_belegt'
         assert client.post('/api/v1/frage', json={'frage':'Rehabilitation'}).status_code == 429
 
@@ -61,7 +61,7 @@ def test_missing_hits_never_calls_model_and_hallucinated_sources_are_rejected(tm
         calls.append(request)
         return response({'weiss_ich_nicht': False, 'aussagen': [{
             'text': 'Garantierter Anspruch.', 'quellen_id': 'Q999', 'beleg': 'Erfunden.'}]})
-    with TestClient(create_app(store_with_sources(tmp_path), azure_transport=httpx.MockTransport(handle))) as client:
+    with TestClient(create_app(FixtureExecutor(), azure_transport=httpx.MockTransport(handle))) as client:
         unknown = client.post('/api/v1/frage', json={'frage': 'Quantenphysik'}).json()
         assert unknown['status'] == 'nicht_belegt'
         assert 'weiß ich nicht' in unknown['antwort']
@@ -74,12 +74,12 @@ def test_missing_hits_never_calls_model_and_hallucinated_sources_are_rejected(tm
 def test_timeout_and_missing_configuration_never_expose_credentials(tmp_path, monkeypatch):
     monkeypatch.delenv('AZURE_API_KEY', raising=False)
     monkeypatch.delenv('AZURE_OPENAI_BASE_URL', raising=False)
-    with TestClient(create_app(store_with_sources(tmp_path))) as client:
+    with TestClient(create_app(FixtureExecutor())) as client:
         assert client.post('/api/v1/frage', json={'frage': 'Rehabilitation'}).status_code == 503
     configure(monkeypatch)
     def handle(request):
         raise httpx.ReadTimeout('test-secret-not-in-results', request=request)
-    with TestClient(create_app(store_with_sources(tmp_path), azure_transport=httpx.MockTransport(handle))) as client:
+    with TestClient(create_app(FixtureExecutor(), azure_transport=httpx.MockTransport(handle))) as client:
         r = client.post('/api/v1/frage', json={'frage': 'Rehabilitation'})
         assert r.status_code == 504
         assert 'test-secret-not-in-results' not in r.text
@@ -89,7 +89,7 @@ def test_rejected_azure_credentials_report_server_configuration_error(tmp_path, 
     configure(monkeypatch)
     def handle(request):
         return httpx.Response(401, json={'error': {'message': 'test-secret-not-in-results'}})
-    with TestClient(create_app(store_with_sources(tmp_path), azure_transport=httpx.MockTransport(handle))) as client:
+    with TestClient(create_app(FixtureExecutor(), azure_transport=httpx.MockTransport(handle))) as client:
         result = client.post('/api/v1/frage', json={'frage': 'Rehabilitation'})
         assert result.status_code == 503
         assert 'test-secret-not-in-results' not in result.text
@@ -103,7 +103,7 @@ def test_typographic_quote_wrappers_do_not_reject_real_evidence(tmp_path, monkey
         return response({'weiss_ich_nicht': False, 'aussagen': [{
             'text': 'Freie Modellparaphrase wird nicht veröffentlicht.', 'quellen_id': source_id,
             'beleg': '„Zuständiger Sozialversicherungsträger: ÖGK.“'}]})
-    with TestClient(create_app(store_with_sources(tmp_path), azure_transport=httpx.MockTransport(handle))) as client:
+    with TestClient(create_app(FixtureExecutor(), azure_transport=httpx.MockTransport(handle))) as client:
         body = client.post('/api/v1/frage', json={'frage':'Rehabilitation'}).json()
         assert body['status'] == 'belegt'
         assert body['aussagen'][0]['beleg'] == 'Zuständiger Sozialversicherungsträger: ÖGK.'
@@ -113,9 +113,7 @@ def test_typographic_quote_wrappers_do_not_reject_real_evidence(tmp_path, monkey
 
 def test_pdf_line_hyphenation_preserves_verified_quote_content(tmp_path, monkeypatch):
     configure(monkeypatch)
-    store = store_with_sources(tmp_path)
-    store.replace_document(document_id='reha',title='Rehabilitation',filename='reha.pdf',sha256='a'*64,
-        pages=[(1,'Bei vorübergehender Berufsunfähig-\nkeit wird Rehabilitationsgeld ausbezahlt.')])
+    store = FixtureExecutor(content='Bei vorübergehender Berufsunfähig-\nkeit wird Rehabilitationsgeld ausbezahlt.')
     quote = 'Bei vorübergehender Berufsunfähigkeit wird Rehabilitationsgeld ausbezahlt.'
     def handle(request):
         return response({'weiss_ich_nicht':False,'aussagen':[{'text':'Ungeprüfte Paraphrase.',
@@ -124,14 +122,12 @@ def test_pdf_line_hyphenation_preserves_verified_quote_content(tmp_path, monkeyp
         body=client.post('/api/v1/frage',json={'frage':'Rehabilitation'}).json()
         assert body['status']=='belegt'
         assert body['aussagen'][0]['text']==quote
-        assert body['quellen'][0]['source']['page']==1
+        assert body['quellen'][0]['read']['args']['page']==1
 
 
 def test_line_break_in_number_range_never_changes_claimed_deadline(tmp_path, monkeypatch):
     configure(monkeypatch)
-    store = store_with_sources(tmp_path)
-    store.replace_document(document_id='reha',title='Rehabilitation',filename='reha.pdf',sha256='a'*64,
-        pages=[(1,'Die Frist beträgt 1-\n3 Monate.')])
+    store = FixtureExecutor(content='Die Frist beträgt 1-\n3 Monate.')
     def handle(request):
         return response({'weiss_ich_nicht':False,'aussagen':[{'text':'Die Frist beträgt 13 Monate.',
             'quellen_id':'Q1','beleg':'Die Frist beträgt 13 Monate.'}]})

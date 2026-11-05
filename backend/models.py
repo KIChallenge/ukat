@@ -94,7 +94,14 @@ class QuestionRequest(BaseModel):
     frage: SearchText = Field(description='Administrative Frage ohne personenbezogene Daten. Für die Challenge nur synthetische Situationen verwenden.')
 
 
-class AnswerSource(SearchHit):
+class EvidenceHit(BaseModel):
+    title: str
+    excerpt: str
+    citation: str
+    read: dict
+
+
+class AnswerSource(EvidenceHit):
     id: str
 
 

@@ -11,7 +11,7 @@ from fastapi import HTTPException
 from pydantic import AliasChoices, Field, SecretStr, ValidationError
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from backend.models import AnswerResponse, AnswerSource, ModelAnswer, SearchHit
+from backend.models import AnswerResponse, AnswerSource, ModelAnswer, EvidenceHit
 
 
 class AzureSettings(BaseSettings):
@@ -52,7 +52,7 @@ class AzureAssistant:
             raise HTTPException(503, 'Azure ist serverseitig noch nicht gültig konfiguriert.')
         return s.openai_base_url.rstrip('/')+'/chat/completions', s.api_key.get_secret_value()
 
-    async def answer(self, question: str, hits: list[SearchHit]) -> AnswerResponse:
+    async def answer(self, question: str, hits: list[EvidenceHit]) -> AnswerResponse:
         if not hits:
             return unknown()
         if re.search(r'welche diagnose|was habe ich|welches medikament|welche dosis|therapie empfehlen', question, re.I):
@@ -65,7 +65,7 @@ class AzureAssistant:
             raise HTTPException(429, 'Das gemeinsame KI-Aufruflimit ist erreicht. Bitte in einer Minute erneut versuchen.', headers={'Retry-After':'60'})
         self.calls.append(now)
         sources = {f'Q{i}': hit for i, hit in enumerate(hits, 1)}
-        evidence = [{'id': sid, 'title': h.title, 'excerpt': h.excerpt, 'page': h.source.page}
+        evidence = [{'id': sid, 'title': h.title, 'excerpt': h.excerpt, 'citation': h.citation}
                     for sid,h in sources.items()]
         body = {
             'model': self.settings.openai_model,

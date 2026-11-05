@@ -2,9 +2,9 @@ name: Backend
 on:
   push:
     branches: [main, 'codex/**']
-    paths: ['backend/**', 'tests/**', 'pyproject.toml', 'requirements.lock', '.github/workflows/backend.yml']
+    paths: ['backend/**', 'knowledge/**', 'tests/**', 'pyproject.toml', 'requirements.lock', '.github/workflows/backend.yml']
   pull_request:
-    paths: ['backend/**', 'tests/**', 'pyproject.toml', 'requirements.lock', '.github/workflows/backend.yml']
+    paths: ['backend/**', 'knowledge/**', 'tests/**', 'pyproject.toml', 'requirements.lock', '.github/workflows/backend.yml']
 permissions:
   contents: read
 jobs:
@@ -21,5 +21,5 @@ jobs:
           cache: pip
           cache-dependency-path: requirements.lock
       - run: python -m pip install -r requirements.lock
-      - run: python -m pip install --no-deps -e .
-      - run: python -m pytest -q
+      - run: python -m pip install --no-deps -e ./knowledge -e .
+      - run: python -m pytest -q tests knowledge/tests

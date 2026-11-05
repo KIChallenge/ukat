@@ -14,6 +14,8 @@ dependencies = [
   "fonttools>=4,<5",
   "PyYAML>=6,<7",
   "httpx>=0.27,<1",
+  "jsonschema>=4.26,<5",
+  "sv-knowledge>=0.1,<0.2",
 ]
 
 [project.optional-dependencies]
