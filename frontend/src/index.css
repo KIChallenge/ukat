@@ -272,6 +272,7 @@ button:disabled {
 /* Umschalter Frage / Quellensuche */
 .modus {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.5rem;
   margin: 1rem 0 0.25rem;
 }
@@ -488,6 +489,161 @@ button:disabled {
   color: var(--farbe-warn);
   border-color: var(--farbe-warn);
   background: var(--farbe-warn-grund);
+}
+
+.abzeichen--grenze {
+  background: var(--farbe-warn-grund);
+  color: var(--farbe-warn);
+  border: 1px solid var(--farbe-warn);
+}
+
+.grenze {
+  padding: 1rem;
+  background: var(--farbe-flaeche);
+  border: 1px solid var(--farbe-rand);
+  border-left: 6px solid var(--farbe-warn);
+  border-radius: var(--radius);
+  box-shadow: var(--schatten);
+}
+
+.grenze__titel {
+  margin: 0.25rem 0 0.5rem;
+}
+
+.grenze__frage {
+  color: var(--farbe-text-leise);
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.grenze__unter {
+  margin: 0.75rem 0 0.25rem;
+}
+
+.grenze__liste {
+  margin: 0 0 0.5rem;
+  padding-left: 1.25rem;
+}
+
+.brief__schritte {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0 0 1rem;
+}
+
+.brief__schritte button[aria-pressed='true'] {
+  background: var(--farbe-marke);
+  color: #fff;
+  border-color: var(--farbe-marke);
+}
+
+.brief__raster {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  align-items: start;
+}
+
+.brief,
+.formular {
+  padding: 1rem;
+  background: var(--farbe-flaeche);
+  border: 1px solid var(--farbe-rand);
+  border-radius: var(--radius);
+  box-shadow: var(--schatten);
+}
+
+.brief h3,
+.formular h3 {
+  margin-top: 0;
+}
+
+.brief__absatz {
+  margin: 0 0 0.5rem;
+  padding: 0.4rem 0.6rem;
+  border-left: 4px solid transparent;
+  transition: opacity 0.4s ease, background 0.4s ease;
+}
+
+.brief__absatz--grau {
+  opacity: 0.55;
+  background: #eceff3;
+  border-left-color: var(--farbe-neutral);
+}
+
+.brief__absatz--hell {
+  background: var(--farbe-ok-grund);
+  border-left-color: var(--farbe-ok);
+}
+
+.brief__absatz--beleg {
+  background: var(--farbe-treffer);
+  opacity: 1;
+  border-left-color: var(--farbe-warn);
+}
+
+.brief__seite,
+.brief__marke {
+  font-size: 0.8rem;
+  color: var(--farbe-text-leise);
+}
+
+.formular__liste {
+  list-style: none;
+  margin: 0.5rem 0;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.formular__feld,
+.formular__abgelehnt,
+.formular__offen {
+  display: grid;
+  gap: 0.1rem;
+  width: 100%;
+  padding: 0.5rem 0.75rem;
+  text-align: left;
+  border: 1px solid var(--farbe-rand);
+  border-radius: var(--radius);
+  background: var(--farbe-flaeche);
+}
+
+.formular__feld[aria-pressed='true'] {
+  border-color: var(--farbe-warn);
+  background: var(--farbe-warn-grund);
+}
+
+.formular__abgelehnt {
+  border-style: dashed;
+  background: #eceff3;
+}
+
+.formular__offen {
+  border-color: var(--farbe-warn);
+  background: var(--farbe-warn-grund);
+}
+
+.formular__label {
+  font-size: 0.85rem;
+  color: var(--farbe-text-leise);
+}
+
+.formular__wert {
+  font-weight: 600;
+}
+
+.formular__herkunft {
+  font-size: 0.8rem;
+  color: var(--farbe-text-leise);
+}
+
+.formular__beleg {
+  margin: 0.5rem 0 0;
+  padding: 0.5rem 0.75rem;
+  background: var(--farbe-treffer);
+  border-radius: var(--radius);
 }
 
 .abzeichen--demo {

@@ -21,11 +21,17 @@ export default function AntwortAnzeige({ daten, demo, onQuellenSuche }) {
       ))}
 
       {!belegt && (
-        <p>
-          <button type="button" onClick={onQuellenSuche}>
-            In den Quellen suchen
-          </button>
-        </p>
+        <>
+          <p className="hinweis hinweis--eng">
+            „Nicht belegt“ heißt nur: In den durchsuchten Quellen steht dazu nichts Passendes. Es heißt nicht, dass es die
+            Leistung oder Regel nicht gibt. Fragen Sie im Zweifel die zuständige Stelle.
+          </p>
+          <p>
+            <button type="button" onClick={onQuellenSuche}>
+              In den Quellen suchen
+            </button>
+          </p>
+        </>
       )}
 
       {belegt && daten.quellen.length > 0 && (

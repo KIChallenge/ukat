@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { QUERY_MAX, QUERY_MIN, SUCHE_MAX_BYTES, beschreibeFehler, darfWiederholen, stelleFrage, utf8Bytes } from '../api.js'
+import { pruefeGrenze } from '../grenze.js'
 import AntwortAnzeige from './AntwortAnzeige.jsx'
+import GrenzeKarte from './GrenzeKarte.jsx'
 
 // Fragefunktion: Frage eingeben -> Antwort mit geprüften Zitaten und Quellen.
 // Zustände: idle, loading, ok (belegt oder nicht belegt), error. Bei 429 läuft eine Wartezeit herunter.
@@ -33,6 +35,12 @@ export default function AskPanel({ beispiele = [], demo, zeigeDemoSchalter = fal
 
     setEingabeFehler('')
     setWartezeit(0)
+    // Grenze zuerst: Medizin- und Anspruchsfragen werden nicht gesendet
+    const grenze = pruefeGrenze(frage)
+    if (grenze) {
+      setState({ status: 'grenze', frage, grenze })
+      return
+    }
     setState({ status: 'loading', frage })
     try {
       const daten = await stelleFrage(frage, { demo })
@@ -149,6 +157,14 @@ export default function AskPanel({ beispiele = [], demo, zeigeDemoSchalter = fal
               </button>
             )}
           </div>
+        )}
+
+        {state.status === 'grenze' && (
+          <GrenzeKarte
+            grenze={state.grenze}
+            frage={state.frage}
+            onUmformulieren={() => document.getElementById('frage')?.focus()}
+          />
         )}
 
         {state.status === 'ok' && (

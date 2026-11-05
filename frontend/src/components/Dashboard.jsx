@@ -4,6 +4,7 @@ import { istPraesentation } from '../praesentation.js'
 import { leseSpeicher, schreibeSpeicher } from '../storage.js'
 import AskPanel from './AskPanel.jsx'
 import BackendStatus from './BackendStatus.jsx'
+import BriefZuAntrag from './BriefZuAntrag.jsx'
 import FallPanel from './FallPanel.jsx'
 import SearchPanel from './SearchPanel.jsx'
 
@@ -22,7 +23,7 @@ export default function Dashboard({ person }) {
 function DashboardInhalt({ person }) {
   const praesentation = istPraesentation()
   const { fall } = useFall()
-  const [modus, setModus] = useState('frage') // 'frage' | 'suche' | 'fall'
+  const [modus, setModus] = useState('frage') // 'frage' | 'suche' | 'fall' | 'brief'
   const [demo, setDemo] = useState(() => leseSpeicher('sv.demo') === '1')
   const [suchStart, setSuchStart] = useState(null)
   const eintraege = fall.gemerkt.length + fall.schritte.length
@@ -54,6 +55,11 @@ function DashboardInhalt({ person }) {
         <button type="button" aria-pressed={modus === 'suche'} onClick={() => setModus('suche')}>
           Quellen durchsuchen
         </button>
+        {praesentation && (
+          <button type="button" aria-pressed={modus === 'brief'} onClick={() => setModus('brief')}>
+            Vom Brief zum Antrag
+          </button>
+        )}
         <button
           type="button"
           aria-pressed={modus === 'fall'}
@@ -76,6 +82,11 @@ function DashboardInhalt({ person }) {
       <div hidden={modus !== 'suche'}>
         <SearchPanel beispiele={person.beispiele} startAnfrage={suchStart} />
       </div>
+      {praesentation && (
+        <div hidden={modus !== 'brief'}>
+          <BriefZuAntrag />
+        </div>
+      )}
       <div hidden={modus !== 'fall'}>
         <FallPanel person={person} />
       </div>
