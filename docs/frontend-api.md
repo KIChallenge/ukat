@@ -69,7 +69,8 @@ Private tool calls, uploads, downloads and deletion require
 secret to one **synthetic test account**. This is not multi-user authentication.
 Dashboard personas and `X-Session-Id` do not grant access. Do not embed the
 shared token in a public JS bundle or store real personal/health information.
-Without configured authentication, private operations stay disabled.
+Without configured authentication, private operations stay disabled. The opt-in
+synthetic browser demo described below is an additional REST-only access path.
 
 - Upload: `POST /api/v1/documents`, multipart `file` (PDF/JPEG/PNG, up to
   15 MiB and 30 pages), optional `person_id`. Returns a document entry and
@@ -280,3 +281,147 @@ Private public-demo flows remain recorded until separate session handling
 and end-to-end validation are available. `list_sources` should use a small
 explicit page (e.g. limit 10); its default 50 entries currently exceed the
 8192-byte output budget with the full corpus and return 503.
+
+## No-login demo chat (new backend branch; not yet live)
+
+Markus replaced personal username/password accounts with a **synthetic demo
+without login**. The APIs below are implemented on `codex/demo-chat`. They are disabled by default
+(`SV_DEMO_ENABLED=false`). Production is still pinned to the previous release. `/health.demo_enabled`
+indicates whether the demo APIs are activated in a release.
+Do not ship a login screen. Yehor owns the frontend integration.
+
+An anonymous browser session grants access only to that browser's synthetic
+profile, uploaded examples, drafts and history. It does **not** authenticate
+ChatGPT, grant access to another browser, or identify a real patient. Dashboard
+cookies are never accepted as MCP authentication; existing Bearer clients remain
+supported independently. If both are supplied on REST, the demo cookie takes
+precedence; an expired/invalid cookie is rejected instead of silently falling
+back to public hybrid search. Start a new session or clear the demo. Do not put
+any shared token in the frontend.
+
+### Start, reload, clear
+
+| Method / path | Request | Response |
+| --- | --- | --- |
+| POST `/api/v1/demo/session` | JSON `{ "synthetic_only": true }` | `{ "demo": true, "csrf_token": "…", "hinweis": "…" }`; HttpOnly cookie |
+| GET `/api/v1/demo/session` | Existing cookie | `{ "demo": true, "csrf_token": "…" }`; rotates CSRF for a reload |
+| GET `/api/v1/chat/history` | Existing cookie | `{ "turns": [{ "frage": "…", "antwort": <AnswerResponse> }] }` |
+| DELETE `/api/v1/demo/session` | Cookie + CSRF | `{ "deleted": true }`; revokes cookie, clears history and Knowledge private records |
+
+Use same-origin relative API URLs. Cookies are Secure, HttpOnly, SameSite=Strict;
+local HTTP requires the explicit server setting `SV_DEMO_COOKIE_SECURE=false`.
+Only origins in `SV_CORS_ORIGINS` may mutate a demo session. No client-selected
+account or session ID is accepted. All demo POST/DELETE requests, including tool
+calls, upload and streaming, must send `X-CSRF-Token` and a browser-provided
+`Origin`; **start** needs Origin and acknowledgement, but no previous CSRF.
+GETs do not need CSRF. Session/CSRF credentials must not appear in URLs, logs,
+recordings or committed fixtures. Keep CSRF in memory; recover it via GET after
+reload. Reload in one tab rotates it, so another tab may need to reload on HTTP 403.
+
+History contains up to 30 completed turns and survives a reload in the same
+browser. Sessions expire absolutely 30 days after creation; starting an existing
+session does not extend it. The last six turns, with a bounded context, go only
+to Azure to resolve follow-up questions. History is context, never new evidence
+or confirmation of form values. Knowledge uploads/profile/drafts keep their
+separate 24-hour TTL. For a new demo choose “Clear demo”, then start again;
+show an empty state after clearing. This is browser memory, not cross-device
+personal-account memory. Creation is bounded (30/minute, 500 active sessions).
+
+### Stream a chat answer
+
+`POST /api/v1/chat/stream` accepts exactly the `/api/v1/frage` body:
+
+```json
+{ "frage": "Und welche Stelle ist dafür zuständig?", "sprache": "de", "leichte_sprache": false }
+```
+
+Use `fetch` plus a ReadableStream reader, not browser EventSource (POST + CSRF).
+Content-Type is `text/event-stream`; each event has one JSON `data` field. Decode
+UTF-8 incrementally and handle arbitrary byte boundaries; do not assume a network
+chunk equals one event. Typical ordered events:
+
+```text
+event: status
+data: {"phase":"suche","text":"Ich suche passende Originalquellen."}
+
+event: status
+data: {"phase":"belege","text":"Ich prüfe die Zitate."}
+
+event: sources
+data: {"antwort":"In den Unterlagen steht: …","quellen":[],"aussagen":[]}
+
+event: status
+data: {"phase":"erklaerung","text":"KI-Erklärung – bitte mit den Originalquellen vergleichen.","hinweis":"…"}
+
+event: explanation_delta
+data: {"text":"Die zuständige "}
+
+event: explanation_delta
+data: {"text":"Stelle …"}
+
+event: result
+data: {"status":"belegt","antwort":"…","quellen":[],"aussagen":[],"erklaerung":{"text":"Die zuständige Stelle …","sprache":"de","leichte_sprache":false,"hinweis":"…"},"usage":{},"modus":"suche","ablauf":[],"abbruch":null,"modell":"gpt-5-4-mini","hinweis":"…"}
+
+event: done
+data: {"ok":true}
+```
+
+The abbreviated examples demonstrate event shape; real citations/claims/usage
+use the full existing AnswerResponse schema. `sources` contains already checked
+original quotations. Keep them visible in their own source cards. Append real
+Azure `explanation_delta.text` only to a separate **KI-Erklärung** area; it is a
+paraphrase, not a verbatim quote. Render all text as plain text. Replace provisional
+state with the final `result` and use its measured usage. An unanswerable or
+medical-limit request can complete without any explanation_delta.
+
+After headers, failures are SSE `error` with `{ "code": 502, "message": "…" }`
+and `done` with `{ "ok": false }`. Before streaming, invalid input/session/CSRF
+uses normal HTTP 400/401/403; an already active answer in this browser is HTTP 409.
+Treat EOF without final `result` and successful `done` as interrupted. On error,
+abort, incomplete EOF or timeout, **clear the partial explanation**, keep the
+user's input, and show a readable retry action. Such turns are not added to
+history. There is no automatic replay or reconnect of a POST.
+
+Use AbortController for “Stop”; leave time for the server's 50-second overall
+budget (for example a 65-second client deadline). Retry manually after the first
+request has stopped. Usage can be unknown for an interrupted provider stream;
+never claim a measured cost or fill missing counters with zero.
+
+```javascript
+const start = await fetch('/api/v1/demo/session', {
+  method: 'POST', headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ synthetic_only: true }),
+});
+if (!start.ok) throw new Error('Demo konnte nicht gestartet werden.');
+const { csrf_token } = await start.json(); // memory only
+const controller = new AbortController();
+const response = await fetch('/api/v1/chat/stream', {
+  method: 'POST', signal: controller.signal,
+  headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf_token },
+  body: JSON.stringify({ frage: 'Meine Mutter braucht Hilfe. Was kann ich vorbereiten?' }),
+});
+// Consume response.body with an incremental SSE parser; controller.abort() stops.
+```
+
+### Uploads and forms in this demo
+
+The browser cookie plus CSRF replaces the shared Bearer token for **REST only**.
+Call the existing endpoints/contracts unchanged:
+
+1. Upload a synthetic PDF/photo via `/api/v1/documents` (multipart; no manual
+   Content-Type header) and inspect extraction_status.
+2. `extract_document_facts`: show the evidence page/quote, owner and sensitivity.
+3. `list_forms` / `get_form`: display the actual available template and its fields.
+4. Let the user explicitly enter/confirm fictional values; call `prefill_form`.
+   Never label a model guess as `user_stated`, silently save it as confirmed,
+   or infer signature/doctor fields from history.
+5. Show `filled`, `missing_required`, `needs_confirmation`, `conflicts`, `rejected`
+   and `left_for_others`. Mark the result **PDF draft — review before use**.
+   GET `/api/v1/drafts/{file_ref}/pdf` uses the browser cookie (no CSRF on GET).
+   Fetch the PDF as a blob for preview/download; do not log its contents.
+
+Forms are explicit UI operations. The public chat planner cannot call private
+write tools. No signing or submission exists. Session search is intentionally
+keyword-only, including cookie-authenticated REST search and `/frage`; Voyage
+continues to embed only the normal public, non-session search flow. `/frage`
+remains a stateless JSON endpoint; use `/chat/stream` for conversation memory.

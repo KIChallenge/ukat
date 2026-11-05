@@ -4,6 +4,7 @@ import json
 import re
 import time
 from collections import deque
+from contextlib import aclosing
 from urllib.parse import urlparse
 
 import httpx
@@ -57,15 +58,19 @@ class AzureAssistant:
             raise HTTPException(503, 'Azure ist serverseitig noch nicht gültig konfiguriert.')
         return s.openai_base_url.rstrip('/')+'/chat/completions', s.api_key.get_secret_value()
 
-    async def complete(self, body: dict, usage_meter: UsageMeter | None = None) -> dict:
-        """One bounded Azure call, shared by planning and verified answers."""
-        endpoint, key = self.configuration()
+    def _reserve_call(self):
+        """The streaming and non-streaming paths share one request budget."""
         now = time.monotonic()
         while self.calls and self.calls[0] <= now-60:
             self.calls.popleft()
         if len(self.calls) >= self.settings.max_requests_per_minute:
             raise HTTPException(429, 'Das gemeinsame KI-Aufruflimit ist erreicht. Bitte in einer Minute erneut versuchen.', headers={'Retry-After':'60'})
         self.calls.append(now)
+
+    async def complete(self, body: dict, usage_meter: UsageMeter | None = None) -> dict:
+        """One bounded Azure call, shared by planning and verified answers."""
+        endpoint, key = self.configuration()
+        self._reserve_call()
         try:
             async with self.semaphore:
                 async with httpx.AsyncClient(transport=self.transport, timeout=self.settings.timeout_seconds,
@@ -83,6 +88,41 @@ class AzureAssistant:
                 raise ValueError()
             return choice
         except httpx.TimeoutException:
+            raise HTTPException(504, 'Der KI-Dienst hat nicht rechtzeitig geantwortet.') from None
+        except httpx.HTTPStatusError as exc:
+            if exc.response.status_code in (401, 403):
+                raise HTTPException(503, 'Azure hat den serverseitigen Zugang abgelehnt. Schlüssel und Endpunkt prüfen.') from None
+            raise HTTPException(502, 'Der KI-Dienst ist vorübergehend nicht verfügbar.') from None
+        except httpx.HTTPError:
+            raise HTTPException(502, 'Der KI-Dienst ist vorübergehend nicht verfügbar.') from None
+        except (KeyError, IndexError, TypeError, ValueError):
+            raise HTTPException(502, 'Die KI-Antwort konnte nicht verarbeitet werden.') from None
+
+    async def stream_complete(self, body: dict, usage_meter: UsageMeter | None = None):
+        """Yield genuine Azure text deltas; normal exhaustion requires stop + DONE.
+
+        Any already yielded text is provisional. Callers must discard it on
+        error/cancellation and must close this generator when abandoning it.
+        """
+        from backend.streaming import azure_text_deltas
+        endpoint, key = self.configuration()
+        self._reserve_call()
+        request_body = {**body, 'stream': True, 'stream_options': {'include_usage': True},
+                        'n': 1, 'store': False}
+        try:
+            async with asyncio.timeout(self.settings.timeout_seconds):
+                async with self.semaphore:
+                    async with httpx.AsyncClient(transport=self.transport, timeout=self.settings.timeout_seconds,
+                                                 follow_redirects=False) as client:
+                        usage_index = usage_meter.start_call() if usage_meter is not None else None
+                        async with client.stream('POST', endpoint, headers={'api-key': key}, json=request_body) as response:
+                            response.raise_for_status()
+                            if response.headers.get('content-type', '').split(';')[0].strip().lower() != 'text/event-stream':
+                                raise ValueError()
+                            async with aclosing(azure_text_deltas(response, usage_meter, usage_index)) as deltas:
+                                async for delta in deltas:
+                                    yield delta
+        except (TimeoutError, httpx.TimeoutException):
             raise HTTPException(504, 'Der KI-Dienst hat nicht rechtzeitig geantwortet.') from None
         except httpx.HTTPStatusError as exc:
             if exc.response.status_code in (401, 403):

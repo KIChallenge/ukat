@@ -215,3 +215,37 @@ Samuel-Merges werden erhalten. Vollständige Tests des integrierten Stands:
 Dieser Merge ist kein Deployment: der Server bleibt auf `1d51175`, das
 Frontend auf dem separat geprüften Build. Vor einem späteren Deploy von
 `main` den zu dessen Knowledge-Parser passenden Build/Index bereitstellen.
+
+## Neue Demo-Priorität: Chat, Memory und Formulare ohne Login
+
+Markus hat die Konto-/Passwortentscheidung ersetzt: keine Anmeldung für die Demo.
+Backend-Arbeit auf `codex/demo-chat`, nur privates
+Repo. Plan `docs/superpowers/plans/2026-11-05-demo-chat.md`, Entwurf unter specs/.
+In Arbeit: getrennte zufällige Browser-Sitzung, löschbarer Chatverlauf,
+echte Azure-Streaming-Erklärung neben geprüften Originalzitaten und Zugriff auf
+bestehende Formular-/Upload-Funktionen mit fiktiven Demodaten. Kein automatisches
+Ausfüllen privater Werte durch den öffentlichen Agenten, keine Einreichung.
+Frontend bleibt bei Yehor; neue APIs zunächst lokal, Live-Stand bleibt stabil.
+
+Backend lokal umgesetzt: Demo-Sitzungen mit Cookie/CSRF, 30 Tage absoluter
+Ablauf, maximal 30 abgeschlossene Chatpaare, Löschung und isolierter Zugriff auf
+vorhandene private REST-Werkzeuge. Kein Login-Code. Sitzungsabfragen ausschließlich
+Stichwortsuche, Verlauf nur an Azure. Echte Streaming-Erklärung separat von
+geprüften Zitaten; Abbruch/Fehler wird nicht als fertiger Verlauf gespeichert.
+Realer Azure-SSE-Test: 76 Deltas, erstes nach 2,294s, insgesamt 2,432s,
+363 gemessene Tokens. Lokaler Bibliothekstest prüft beide Zugangswege (Bearer
+und Demo-Cookie), Upload/Extraktion, echte PDF-Felder, zweiten Browser und Löschung.
+Vorläufiger Gesamttest: 227 bestanden, 1 übersprungen auf Python 3.12/3.14.
+Unabhängiges Sicherheitsreview läuft. Noch kein Live-Wechsel; Yehor muss
+Start-/Löschaktion, Chatverlauf, SSE-Verarbeitung/Stop und Formularprüfung anbinden.
+
+Abschlussprüfung Demo-Backend: **231 bestanden, 1 datenabhängiger Test
+übersprungen**, jeweils Python 3.12 und 3.14. Beide unabhängigen Reviews haben
+die Korrekturen freigegeben: kein Hybrid-Rückfall bei ungültigem/gemischtem Cookie,
+Knowledge-Fehlercodes erhalten, fehlgeschlagene Löschung wiederholbar und Abbruch
+vor den SSE-Headers gibt die Sitzung frei. Cookie- und Generator-Cleanup sind
+idempotent. Keine Änderungen an `knowledge/` oder `frontend/`. `.env.example`
+und `docs/frontend-api.md` beschreiben Aktivierung und genaue SSE-/CSRF-Schnittstelle.
+Yehors aktuelles `frontend/start` `6ca9dfe` zeigt Sprache, Erklärung und Ablauf,
+verwendet aber weiterhin JSON `/frage`; Demo-Sitzung/Memory/SSE noch nicht angebunden.
+Nur unser Demo-Backend nach privatem `main`; kein gleichzeitiges Live-Deployment.

@@ -69,7 +69,7 @@ class LibraryRuntime:
             raise RuntimeUnavailable()
         return self.service.upload_document(account_id,filename,mime,data,person_id)
 
-    def delete_session(self,account_id):
+    def delete_session(self,account_id,*,revoke=None):
         if self.service is None:
             self.initialize()
         if self.service is None:
@@ -77,7 +77,12 @@ class LibraryRuntime:
         # Serialize with in-flight profile/prefill/upload operations, so a
         # completed deletion cannot be undone by their late database write.
         with self.service.lock:
-            return {'deleted':self.service.private.delete_session(account_id)}
+            deleted=self.service.private.delete_session(account_id)
+            # Revoke before releasing the Knowledge lock. Queued demo writes
+            # recheck activity under this lock and cannot recreate deleted data.
+            if revoke is not None:
+                revoke()
+            return {'deleted':deleted}
 
     def close(self):
         if self.owned and self.service is not None:
@@ -92,3 +97,68 @@ class LibraryRuntime:
                 llm.client.close()
             self.service=None
             self.ready=False
+
+
+class DemoExecutor:
+    """Session dispatcher: never embed browser inputs; scope private writes.
+
+    Knowledge owns its handlers. The temporary embedder switch is protected by
+    the same lock as every normal Knowledge call and always restored. This
+    avoids a second Qdrant client and changes no shared public-search policy.
+    """
+    def __init__(self, executor, *, active=lambda _: True):
+        self.executor=executor
+        self.active=active
+
+    @property
+    def available_tools(self):
+        return self.executor.available_tools
+
+    def __call__(self,name,arguments,*,account_id=None):
+        if not isinstance(self.executor,LibraryRuntime):
+            # Explicit injected test executors have no embedding provider.
+            return self.executor(name,arguments,account_id=account_id)
+        runtime=self.executor
+        if runtime.service is None:
+            runtime.initialize()
+        svc=runtime.service
+        if svc is None:
+            raise RuntimeUnavailable()
+        from sv_knowledge.tools.core import ToolError
+        try:
+            request=svc.contract.validate_request(name,arguments)
+            with svc.lock:
+                if name in svc.private_handlers:
+                    if not account_id or not self.active(account_id):
+                        raise ToolUnavailable()
+                    return svc.private_handlers[name](svc,request,account_id)
+                if name not in svc.handlers:
+                    raise ToolUnavailable()
+                if name!='search_knowledge':
+                    return svc.handlers[name](svc,request)
+                embedder=svc.embedder
+                try:
+                    svc.embedder=None
+                    return svc.handlers[name](svc,request)
+                finally:
+                    svc.embedder=embedder
+        except ToolError as exc:
+            # Preserve the library's error codes; ToolService sanitizes messages.
+            return exc.to_dict()
+
+    def upload_document(self,account_id,filename,mime,data,person_id=None):
+        runtime=self.executor
+        if runtime.service is None:
+            runtime.initialize()
+        svc=runtime.service
+        if svc is None:
+            raise RuntimeUnavailable()
+        from sv_knowledge.tools import personal
+        from sv_knowledge.tools.core import ToolError
+        with svc.lock:
+            if not self.active(account_id):
+                raise ToolUnavailable()
+            try:
+                return personal.upload_document(svc,account_id,filename,mime,data,person_id)
+            except ToolError as exc:
+                return exc.to_dict()

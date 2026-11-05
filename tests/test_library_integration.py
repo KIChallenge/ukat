@@ -3,6 +3,7 @@ from dataclasses import replace
 import pymupdf
 from sv_knowledge.forms.registry import load_form
 import json
+import pytest
 
 from fastapi.testclient import TestClient
 
@@ -19,7 +20,8 @@ from sv_knowledge.sparse import build_vocabulary
 from sv_knowledge.tools import KnowledgeService
 
 
-def test_real_library_search_reader_inventory_and_private_boundary(tmp_path,monkeypatch):
+@pytest.mark.parametrize('auth_mode',['bearer','demo'])
+def test_real_library_search_reader_inventory_and_private_boundary(tmp_path,monkeypatch,auth_mode):
     settings=replace(load_settings(),var_dir=tmp_path,db_path=tmp_path/'knowledge.sqlite',
         embeddings_cache_path=tmp_path/'embeddings.sqlite',qdrant_path=tmp_path/'qdrant',
         collection_alias='backend_test',voyage_api_key=None)
@@ -56,8 +58,12 @@ def test_real_library_search_reader_inventory_and_private_boundary(tmp_path,monk
     service.form_registry['pva_pflegegeld']=form
     runtime=LibraryRuntime(service)
     monkeypatch.setenv('SV_PRIVATE_TOOL_TOKEN','private-test-token')
+    if auth_mode=='demo':
+        monkeypatch.setenv('SV_DEMO_ENABLED','true')
+        monkeypatch.setenv('SV_DEMO_DB',str(tmp_path/'demo.sqlite'))
+        monkeypatch.setenv('SV_CORS_ORIGINS','["https://testserver"]')
     try:
-        with TestClient(create_app(runtime,telemetry_path=tmp_path/'queries.sqlite')) as client:
+        with TestClient(create_app(runtime,telemetry_path=tmp_path/'queries.sqlite'),base_url='https://testserver') as client:
             result=client.post('/api/v1/tools/search_knowledge',json={'query':'Rehabilitation'})
             assert result.status_code==200
             passage=result.json()['results'][0]
@@ -70,12 +76,39 @@ def test_real_library_search_reader_inventory_and_private_boundary(tmp_path,monk
             assert client.post('/v1/tools/list_sources',json={}).json()['sources'][0]['source_id']=='oegk_serviceratgeber_2026'
             assert client.get('/health').json()['knowledge_ready'] is True
             headers={'Authorization':'Bearer private-test-token'}
+            if auth_mode=='demo':
+                session=client.post('/api/v1/demo/session',headers={'Origin':'https://testserver'},json={'synthetic_only':True})
+                assert session.status_code==200
+                headers={'Origin':'https://testserver','X-CSRF-Token':session.json()['csrf_token']}
+                embedding_calls=[]
+                class NoEmbedding:
+                    def embed(self,*args):
+                        embedding_calls.append(args)
+                        raise AssertionError('Demo search must never call Voyage')
+                service.embedder=NoEmbedding();service.dense_available=True
+                searched=client.post('/api/v1/tools/search_knowledge',headers=headers,json={'query':'Rehabilitation'})
+                assert searched.status_code==200 and searched.json()['source_status']['guide']['mode']=='keyword'
+                assert embedding_calls==[]
+                mixed=client.post('/api/v1/tools/search_knowledge',headers={**headers,'Authorization':'Bearer private-test-token'},json={'query':'Rehabilitation'})
+                assert mixed.status_code==200 and embedding_calls==[]
+                cookie=client.cookies.get('sv_demo')
+                client.cookies.set('sv_demo','forged-token',domain='testserver.local',path='/')
+                assert client.post('/api/v1/tools/search_knowledge',headers=headers,json={'query':'Rehabilitation'}).status_code==401
+                assert client.post('/api/v1/frage',headers=headers,json={'frage':'Rehabilitation'}).status_code==401
+                assert embedding_calls==[]
+                client.cookies.set('sv_demo',cookie,domain='testserver.local',path='/')
+                service.embedder=None;service.dense_available=False
             result=client.post('/api/v1/tools/prefill_form',json={'form_id':'pva_pflegegeld',
                 'values':[{'key':'person.family_name','value':'SyntheticSurname','origin':'user_stated'}]},headers=headers)
             assert result.status_code==200, result.text
             draft=result.json()
             download=client.get('/api/v1/drafts/'+draft['file']['file_ref']+'/pdf',headers=headers)
             assert download.status_code==200
+            if auth_mode=='demo':
+                with TestClient(create_app(runtime,telemetry_path=tmp_path/'other-queries.sqlite'),base_url='https://testserver') as other:
+                    other_session=other.post('/api/v1/demo/session',headers={'Origin':'https://testserver'},json={'synthetic_only':True})
+                    assert other_session.status_code==200
+                    assert other.get('/api/v1/drafts/'+draft['file']['file_ref']+'/pdf').status_code==404
             from sv_knowledge.forms.pdf import read_values
             assert read_values(download.content)['Name']=='SyntheticSurname'
             profile=client.post('/api/v1/tools/get_profile',json={},headers=headers)
@@ -84,7 +117,7 @@ def test_real_library_search_reader_inventory_and_private_boundary(tmp_path,monk
             document=pymupdf.open(); page=document.new_page()
             page.insert_text((30,30),'7. Empfehlungen\nPflegegeld soll beantragt werden.')
             data=document.tobytes();document.close()
-            assert client.post('/api/v1/documents',files={'file':('synthetic.pdf',data,'application/pdf')}).status_code==401
+            assert client.post('/api/v1/documents',files={'file':('synthetic.pdf',data,'application/pdf')}).status_code==(403 if auth_mode=='demo' else 401)
             upload=client.post('/api/v1/documents',headers=headers,
                 files={'file':('synthetic.pdf',data,'application/pdf')})
             assert upload.status_code==200, upload.text
@@ -94,8 +127,15 @@ def test_real_library_search_reader_inventory_and_private_boundary(tmp_path,monk
             assert extracted.status_code==200 and extracted.json()['facts']
             assert client.post('/api/v1/documents',headers=headers,
                 files={'file':('bad.txt',b'not allowed','text/plain')}).status_code==415
-            assert client.delete('/api/v1/session',headers=headers).status_code==200
-            assert client.get('/api/v1/drafts/'+draft['file']['file_ref']+'/pdf',headers=headers).status_code==404
+            if auth_mode=='demo':
+                token=client.cookies.get('sv_demo')
+                principal=client.app.state.demo.store.resolve(token)
+                assert client.delete('/api/v1/demo/session',headers=headers).status_code==200
+                assert service.private.get_pdf(principal,draft['file']['file_ref']) is None
+                assert client.get('/api/v1/drafts/'+draft['file']['file_ref']+'/pdf').status_code==401
+            else:
+                assert client.delete('/api/v1/session',headers=headers).status_code==200
+                assert client.get('/api/v1/drafts/'+draft['file']['file_ref']+'/pdf',headers=headers).status_code==404
             assert b'SyntheticSurname' not in (tmp_path/'queries.sqlite').read_bytes()
             assert document_id.encode() not in (tmp_path/'queries.sqlite').read_bytes()
     finally:
