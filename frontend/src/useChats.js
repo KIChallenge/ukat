@@ -101,7 +101,7 @@ export function useChats(kontoId, { demo, onFormRequest }) {
 
       let ergebnis = null
       let fertig = false
-      for await (const { event, data } of await streameFrage(frage, { signal: controller.signal })) {
+      for await (const { event, data } of await streameFrage(frage, { signal: controller.signal, nutzer: kontoId })) {
         if (event === 'status') {
           setLauf((stand) => stand && { ...stand, phase: data?.phase ?? stand.phase })
         } else if (event === 'sources') {

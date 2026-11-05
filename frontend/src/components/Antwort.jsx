@@ -1,8 +1,9 @@
-import { Check, Copy, CornerDownRight, FilePenLine, Info, RotateCcw } from 'lucide-react'
+import { Brain, Check, Copy, CornerDownRight, FilePenLine, Info, RotateCcw } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import Markdown from './Markdown.jsx'
 import Quellen from './Quellen.jsx'
 import QuellenSuche from './QuellenSuche.jsx'
+import './gedaechtnis.css'
 
 // Eine Antwort des Lotsen: Text als Markdown mit Quellenverweisen, aufklappbare Quellen mit markierten
 // Belegstellen, Aktionen. Ein Abzeichen gibt es nur, wenn die Antwort nicht belegt oder aufgezeichnet ist.
@@ -21,6 +22,14 @@ export default function Antwort({ nachricht, gesperrt = false, onSchnellantwort,
   if (daten.status === 'rueckfrage' && daten.rueckfrage) {
     return <Rueckfrage rueckfrage={daten.rueckfrage} gesperrt={gesperrt} onSchnellantwort={onSchnellantwort} />
   }
+  if (daten.status === 'direkt') {
+    return (
+      <article className="antwort" aria-label="Antwort des SV-Lotsen">
+        <Markdown text={daten.antwort} quellenIds={[]} />
+        <GedaechtnisHinweis gedaechtnis={daten.gedaechtnis} />
+      </article>
+    )
+  }
   return <BelegteAntwort nachricht={nachricht} gesperrt={gesperrt} onSchnellantwort={onSchnellantwort} onWiederholen={onWiederholen} />
 }
 
@@ -35,6 +44,21 @@ function Rueckfrage({ rueckfrage, gesperrt, onSchnellantwort }) {
         <Schnellantworten antworten={rueckfrage.optionen} gesperrt={gesperrt} onWahl={onSchnellantwort} label="Antworten zur Auswahl" />
       )}
     </article>
+  )
+}
+
+// Wie „Erinnerung aktualisiert“ in ChatGPT: zeigt beim Darüberfahren, was gemerkt oder vergessen wurde.
+function GedaechtnisHinweis({ gedaechtnis }) {
+  if (!gedaechtnis) return null
+  const zeilen = [
+    ...gedaechtnis.gemerkt.map((text) => `Gemerkt: ${text}`),
+    ...gedaechtnis.vergessen.map((text) => `Vergessen: ${text}`),
+  ]
+  return (
+    <p className="gedaechtnis-hinweis" title={zeilen.join('\n')}>
+      <Brain aria-hidden="true" /> Gedächtnis aktualisiert
+      <span className="sr-only">: {zeilen.join('; ')}</span>
+    </p>
   )
 }
 
@@ -87,6 +111,7 @@ function BelegteAntwort({ nachricht, gesperrt, onSchnellantwort, onWiederholen }
       )}
 
       <AntwortText daten={daten} quellenIds={quellenIds} onVerweis={zeigeQuelle} />
+      <GedaechtnisHinweis gedaechtnis={daten.gedaechtnis} />
 
       {belegt && daten.quellen.length > 0 && (
         <Quellen

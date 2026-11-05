@@ -124,6 +124,13 @@ function ausRueckfrage(rueckfrage) {
     : null
 }
 
+function ausGedaechtnis(gedaechtnis) {
+  const texte = (liste) => alsListe(liste).filter((t) => typeof t === 'string' && t.trim() !== '')
+  const gemerkt = texte(gedaechtnis?.gemerkt)
+  const vergessen = texte(gedaechtnis?.vergessen)
+  return gemerkt.length || vergessen.length ? { gemerkt, vergessen } : null
+}
+
 export function normalisiereFrage(antwort) {
   return {
     status: antwort?.status,
@@ -134,6 +141,8 @@ export function normalisiereFrage(antwort) {
     rueckfrage: ausRueckfrage(antwort?.rueckfrage),
     // Kurze Folgefragen als Schnellantworten unter der Antwort
     vorschlaege: alsListe(antwort?.vorschlaege).filter((v) => typeof v === 'string' && v.trim() !== '').slice(0, 3),
+    // Was sich der Lotse in diesem Zug gemerkt oder vergessen hat (Hinweis „Gedächtnis aktualisiert“)
+    gedaechtnis: ausGedaechtnis(antwort?.gedaechtnis),
     modell: antwort?.modell ?? null,
     hinweis: antwort?.hinweis ?? '',
   }

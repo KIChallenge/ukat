@@ -8,6 +8,7 @@
 import { leseSpeicher, schreibeSpeicher } from '../storage.js'
 import { leseEreignisse } from './sse.js'
 import { fehlerAusAntwort, normalisiereHealth } from './normalisieren.js'
+import { nutzerKopf } from './gedaechtnis.js'
 
 const API_BASE = import.meta.env?.VITE_API_BASE ?? ''
 const BESITZER = 'sv.sitzung.besitzer'
@@ -123,13 +124,14 @@ export async function mitSitzungsToken(senden, { erneuernBei401 = true } = {}) {
 
 // Startet POST /api/v1/chat/stream und liefert die Ereignisse. Vor dem Streamen: 403 = CSRF veraltet (z. B. anderer
 // Tab hat neu geladen) -> Token neu holen; 401 = Sitzung abgelaufen -> neue Sitzung (ohne Gedächtnis). Je ein Versuch.
-export async function streameFrage(frage, { signal }) {
+// nutzer: Konto-id; damit liest und ergänzt der Lotse das Gedächtnis dieses Kontos.
+export async function streameFrage(frage, { signal, nutzer }) {
   const senden = () =>
     fetch(`${API_BASE}/api/v1/chat/stream`, {
       method: 'POST',
       signal,
       credentials: 'same-origin',
-      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf ?? '' },
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf ?? '', ...nutzerKopf(nutzer) },
       body: JSON.stringify({ frage }),
     })
 

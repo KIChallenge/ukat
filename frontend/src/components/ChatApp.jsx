@@ -6,6 +6,7 @@ import { leseSpeicher, schreibeSpeicher } from '../storage.js'
 import { useChats } from '../useChats.js'
 import ChatVerlauf from './ChatVerlauf.jsx'
 import Eingabe from './Eingabe.jsx'
+import GedaechtnisDialog from './GedaechtnisDialog.jsx'
 import Seitenleiste from './Seitenleiste.jsx'
 import Willkommen from './Willkommen.jsx'
 import PrivatBereich from './privat/PrivatBereich.jsx'
@@ -27,6 +28,7 @@ export default function ChatApp({ konto, onAbmelden, grosseSchrift, onSchriftUms
   const { aktiv } = chats
   const [eingeklappt, setEingeklappt] = useState(() => leseSpeicher('sv.leiste') === 'zu')
   const [schublade, setSchublade] = useState(false)
+  const [gedaechtnisOffen, setGedaechtnisOffen] = useState(false)
   const feldRef = useRef(null)
 
   const { laeuft } = chats
@@ -121,8 +123,13 @@ export default function ChatApp({ konto, onAbmelden, grosseSchrift, onSchriftUms
         demo={demo}
         onDemoChange={onDemoChange}
         praesentation={praesentation}
+        onGedaechtnis={() => {
+          setSchublade(false)
+          setGedaechtnisOffen(true)
+        }}
         onAbmelden={onAbmelden}
       />
+      {gedaechtnisOffen && <GedaechtnisDialog konto={konto} onClose={() => setGedaechtnisOffen(false)} />}
       {schublade && <div className="schleier" aria-hidden="true" onClick={() => setSchublade(false)} />}
 
       <main className="haupt" id="inhalt">

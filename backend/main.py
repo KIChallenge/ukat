@@ -101,7 +101,9 @@ def create_app(executor=None,*,azure_transport:httpx.AsyncBaseTransport|None=Non
     service=ToolService(registry,executor,telemetry,output_bytes=settings.tool_output_bytes,
                         timeout_seconds=settings.tool_timeout_seconds)
     assistant=AzureAssistant(transport=azure_transport)
-    demo=DemoAPI(settings,executor,service,assistant,telemetry)
+    from backend.memory import MemoryAPI
+    memory=MemoryAPI(settings,assistant,telemetry)
+    demo=DemoAPI(settings,executor,service,assistant,telemetry,memory=memory)
 
     def rest_account(request):
         # A browser that started a demo must never silently fall back to the
@@ -134,6 +136,7 @@ def create_app(executor=None,*,azure_transport:httpx.AsyncBaseTransport|None=Non
                 yield
             finally:
                 demo.close()
+                memory.close()
                 if isinstance(executor,LibraryRuntime):
                     executor.close()
 
@@ -142,7 +145,7 @@ def create_app(executor=None,*,azure_transport:httpx.AsyncBaseTransport|None=Non
     app.state.tool_service=service
     app.state.demo=demo
     app.add_middleware(CORSMiddleware,allow_origins=settings.cors_origins,
-        allow_methods=['GET','POST','DELETE','OPTIONS'],allow_headers=['Content-Type','Authorization','X-CSRF-Token'],expose_headers=['Retry-After'])
+        allow_methods=['GET','POST','DELETE','OPTIONS'],allow_headers=['Content-Type','Authorization','X-CSRF-Token','X-SV-Nutzer'],expose_headers=['Retry-After'])
 
     @app.get('/health')
     def health():
@@ -305,6 +308,7 @@ def create_app(executor=None,*,azure_transport:httpx.AsyncBaseTransport|None=Non
                 logging.getLogger(__name__).warning('Anonymous usage telemetry is unavailable.')
 
     demo.register(app)
+    memory.register(app)
     app.mount('/',mcp_app)
     return app
 
