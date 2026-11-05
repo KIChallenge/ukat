@@ -12,6 +12,7 @@ from langsmith import tracing_context
 from backend.models import EvidenceHit, ToolStep
 from backend.tool_service import ToolOutcome
 from backend.usage import UsageMeter
+from backend.catalog_evidence import catalog_evidence
 
 
 class RetrievalFailure(Exception):
@@ -65,9 +66,8 @@ def evidence_from(name,arguments,payload):
     if name=='get_benefit' and payload.get('summary'):
         return [EvidenceHit(title=payload['name'],excerpt=payload['summary'],
             citation=f"Leistungskatalog: {payload['name']}",read={'tool':name,'args':arguments})]
-    if name=='get_form' and payload.get('purpose'):
-        return [EvidenceHit(title=payload['title'],excerpt=payload['purpose'],
-            citation=f"Formularkatalog: {payload['title']}",read={'tool':name,'args':arguments})]
+    if name in ('get_form','list_forms'):
+        return catalog_evidence(name,arguments,payload)
     return []
 
 
@@ -285,6 +285,14 @@ class PublicAgent:
             'und administrativen nächsten Schritten. Prüfe dafür die gefundenen Leistungen '
             'und ihre Stellen oder Antragswege. Rechtliche Schwellen oder einzelne '
             'Pflegegeldstufen allein beantworten die Frage nach Unterstützung nicht. '
+            'Fragt die Person nach Dokumenten, Formularen oder Unterlagen zu einem Thema, '
+            'suche gezielt öffentliche Formulare und Quellen zu diesem Thema. Nutze dafür '
+            'list_forms, search_knowledge mit source_types form/guide und die passenden '
+            'get_form- oder read-Verweise. Sammle Belege für konkrete vorhandene '
+            'Dokumenttitel, ihren Zweck und benötigte Beilagen; eine erneute allgemeine '
+            'Leistungsübersicht beantwortet diese Nachfrage nicht. Erfinde keine '
+            'Versicherungsträger- oder Regionalfilter: Verwende solche Filter nur, wenn '
+            'die Person sie genannt hat oder der Gesprächsbezug sie eindeutig belegt. '
             'Nutze kleine Ergebnisse (search limit 3, list_sources limit 5), höchstens sechs Tools '
             'und vier Runden. Beende, sobald ausreichende Belege vorliegen. '
             'Keine privaten Daten, Profile, Dokumente oder Formularwerte. Keine Diagnosen, '

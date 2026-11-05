@@ -367,3 +367,26 @@ Backend-Verlauf bleibt bestehen. Samuel soll CSRF erneuern, DELETE einmal
 wiederholen und endgültige Fehler sichtbar behandeln. Reproduktion mit zwei
 Instanzen des unveränderten Frontend-Moduls gegen vertragsgetreuen Mock;
 kein vollständiger Browsernachweis. Nicht stillschweigend in Backend-PR fixen.
+
+## Chat-Abnahme: Pflegebedarf und Dokument-Rückfrage
+
+Markus priorisiert den normalen Chat; den separaten Fehler beim Abmelden
+vorerst zurückstellen. Keine Frontend-Korrektur durch Codex in diesem Schritt.
+Die öffentliche Version bleibt bis zum geprüften Wechsel Backend `2bed597`,
+Frontend `45df3df`; PR #6 (`6a2ce04`) ist gemergt, aber noch nicht live.
+
+In der neuen Streaming-Oberfläche wurden beide gewünschten Fragen reproduziert:
+Pflegebedarf der Mutter und danach „Welche Dokumente gibt es dazu.“. Ursache:
+ungültige Modellzitate verwarfen die gesamte Antwort; die Kontextauflösung
+verwechselte vorhandene Dokumente mit benötigten Nachweisen, und der Adapter
+verwarf Formularnamen/Beilagen aus dem öffentlichen Katalog.
+
+Korrektur auf `codex/quote-retry`: genau ein neuer Auswahlversuch bei ungültigem
+Zitat/Quellenverweis, weiterhin exakte Prüfung, gemeinsame Aufrufgrenze und
+Zeitlimit. Kontextauflösung erhält die Frageart. Öffentliche Formularmetadaten
+werden mit vollständigen Bedingungen und echten get_form-Leseverweisen als
+Formularkatalog ausgewiesen; keine privaten Werte oder erfundenen PDF-Links.
+283 Tests bestanden, 1 datenabhängiger Test übersprungen. Echter Azure-Test
+in isolierter Server-Vorschau: beide Antworten belegt; Rückfrage nennt
+Pflegegeldantrag und Beilagen. Öffentlicher Deploy und Browserabnahme folgen
+erst nach PR/CI. Kein allgemeiner Nachweis fachlicher Vollständigkeit.
