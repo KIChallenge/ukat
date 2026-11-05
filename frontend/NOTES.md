@@ -1,15 +1,28 @@
 # Frontend notes (hand-over file for people and AI sessions)
 
-Read this first when you continue the frontend in a new session. Keep it current: update the status table and
-"Open questions" whenever something changes. No secrets in this file (the repository is public).
+Read this first when you continue the frontend in a new session. Keep it current. No secrets in this file (the
+repository may become public). Time stamps are Thu 5 Nov 2026, local time.
 
-## Goal
+## 0. Facts ledger (single source of truth; update when a fact changes)
+| Topic | Fact (as of 16:55) |
+| --- | --- |
+| Repos | `origin` = public `KIChallenge/ukat` (FINAL submission only). `private` = closed `Samuelk0nrad/sv-ki-challenge` (daily work, write access confirmed). |
+| Branch `frontend/start` | local `19b2d1b` (4 commits ahead of origin); `private/frontend/start` = `88c4634`; `origin/frontend/start` = `4f42715` (old, step 6). The newest local commit(s) are not pushed until a push is approved. |
+| Live site | `https://svagent.markusstoeger.com/` serves OUR OLD build (step 6: still "Anna", hint "Strg+Enter"). Which repo/branch the server builds from is NOT confirmed (the bundle matches `origin/frontend/start`). Pushing to the tracked branch updates the live site within ~2 min. |
+| Live endpoints today | `/health` (old shape with `indexed_pages`) and `POST /api/v1/leistungen/suche` (old shape, 61 PDF pages). `/api/v1/tools/*`, `/api/v1/frage`, `/api/v1/statistik` return 404 (not deployed yet; Codex deploys and confirms). |
+| Contract | Source of truth is `docs/frontend-api.md` plus `knowledge/contracts/sv-lotse-tools.schema.json` and `.examples.json` on `private/codex/backend-ausbau` (changes often). Always `git fetch private` and read the file; never rely on chat summaries. |
+| Plans | `DEMO-PLAN.md` (internal strategy, written before the contract change; where it mentions `/zustaendigkeit`, `/antrag`, `/quellen` or German tool names, the contract wins). DEMO-PLAN section 4 "rows" are the build order from now on; the step numbers 0-6 below are history. |
+| UI code vs contract | The UI still uses the OLD shapes (`source.filename/page/sha256`, `hits`, `indexed_pages`) until the contract migration is done. |
+| Keys | Azure and Voyage keys live only on the server. Never in the frontend, the repo or `VITE_*`. |
+| Rules | Address users with "Sie". No model label on recorded answers. Dev text only with `?praesentation=1`. Only ONE session edits this checkout at a time. `DEMO-PLAN.md` never goes into the public repo. |
+
+## 1. Goal
 Dashboard for the SV-Lotse (KI Challenge 2026, Use Case 1): find benefits and documents of the Austrian social
 insurance, always with sources. Jury criteria that matter for the UI: transparency (sources, limits, "unknown stays
 unknown"), usability and understandable language, a convincing 15-minute demo, realistic path to production.
 Hard limit of the product: no diagnoses, no interpretation of medical findings, no therapy or medication advice.
 
-## Stack and how to run
+## 2. Stack and how to run
 Vite 8 + React 19, plain CSS with variables (`src/index.css`), no UI framework. Node >= 20.19 (or >= 22.12).
 
 ```
@@ -23,88 +36,83 @@ hosts the terminal, or call `& 'C:\Program Files\nodejs\npm.cmd' run dev`.
 
 The dev server proxies `/api` and `/health` to `https://svagent.markusstoeger.com` (override with
 `VITE_PROXY_TARGET=http://127.0.0.1:8765` in `frontend/.env.local`). Code always calls relative paths (`/api/...`).
-The server builds `frontend/` automatically (`npm ci && npm run build`) and serves `dist/` on the same domain.
+Private tool calls need a server-side Bearer token: only through a local proxy header (from `.env.local`), never in the bundle.
 
-## Structure (`src/`)
+## 3. Structure (`src/`)
 | File | Purpose |
 | --- | --- |
 | `main.jsx`, `App.jsx` | Entry; owns "who is logged in" and the font-size switch |
-| `api.js` | The only place that talks to the backend (`anfrage`, `getHealth`, `sucheLeistungen`, `beschreibeFehler`) |
-| `text.js` | Pure helpers: `lesbar` (joins PDF hyphenation, maps symbol-font checkboxes to a box), `teileNachTreffern` (highlighting) |
-| `storage.js` | localStorage with try/catch (must work without storage) |
-| `fall.js`, `FallKontext.jsx` | "Mein Fall": pure helpers (load/validate/save, `ausTreffer`) + React context with actions (merken, schritte) |
-| `personas.js` | Demo personas (fictional; hero = Lena Berger) + guest; example searches that return hits |
-| `components/` | `Header`, `LoginScreen`, `Dashboard` (switch Frage/Suche), `AskPanel` + `AntwortAnzeige` (ask mode), `SearchPanel`, `HitCard`, `FallPanel`, `MerkenKnopf`, `BackendStatus` |
-| `mock/` | Demo mode: `frageDaten.json` = REAL search excerpts recorded on 05.11.2026 (not live AI answers); the UI always labels them as demo |
+| `api.js` | The only place that talks to the backend |
+| `text.js` | Pure helpers: `lesbar`, `teileNachTreffern`, `markiereBelege` |
+| `storage.js`, `praesentation.js` | localStorage with try/catch; `?praesentation=1` flag |
+| `fall.js`, `FallKontext.jsx` | "Mein Fall": helpers + React context (merken, schritte), storage `sv.fall.v1.<person>` |
+| `personas.js` | Demo personas (fictional; hero = Lena Berger) + guest |
+| `components/` | `Header`, `LoginScreen`, `Dashboard`, `AskPanel` + `AntwortAnzeige`, `SearchPanel`, `HitCard`, `FallPanel`, `MerkenKnopf`, `BackendStatus` |
+| `mock/` | Demo mode: `frageDaten.json` = recorded real search excerpts (OLD shape, not AI answers; the UI labels them) |
 
-## Backend contract (source of truth: `docs/frontend-api.md` on the backend branches)
-- `GET /health` -> `{status, knowledge_ready, indexed_pages, version}`
-- `POST /api/v1/leistungen/suche` `{query (2-500), limit (1-10)}` -> `{query, hits[{title, excerpt, source{document_id, filename, sha256, page}}], notice}`
-- Added on `codex/backend-ausbau` (check the current doc, may change): `POST /api/v1/frage` `{frage}` ->
-  `{status: belegt|nicht_belegt, antwort, quellen[{id: Q1...}], aussagen[], modell, hinweis}`, errors 422/429(Retry-After)/502/503/504;
-  `POST /api/v1/zustaendigkeit`, `POST /api/v1/antrag`, `GET /api/v1/quellen`, `GET /api/v1/statistik`.
-- Rules from the contract: render all text as plain text, never invent download links, always show the notice,
-  show loading state, block double submit, offer retry, empty list = friendly message.
+## 4. Backend contract (NEW; the UI is not migrated yet, see status row 6c)
+- Tools: `POST /api/v1/tools/{name}` (names are English: `search_knowledge`, `read_law_section`, `read_source_page`,
+  `list_sources`, `list_benefits`, `get_benefit`, `lookup_medication`, `list_forms`, `get_form`; private: `get_profile`,
+  `update_profile`, `list_documents`, `extract_document_facts`, `prefill_form`). `GET /api/v1/tools` lists them with `available`.
+  Use `/api/...` (the `/v1/...` alias is not routed in production). No `/zustaendigkeit`, `/antrag`, `/quellen`.
+- Search: body `{query, limit}`; `query` max 512 UTF-8 BYTES. Response `results[{source_type, title, content, citation, read{tool,args}, offset, next_offset, content_complete, match}]`, `source_status`.
+  "Read more" = call `read.tool` with exactly `read.args`. Never invent file URLs. Zero results with unavailable sources is not proof of absence.
+- Answers: `POST /api/v1/frage {frage 2-500}` -> `status belegt|nicht_belegt`, `antwort`, `quellen[{id,title,excerpt,citation,read}]`, `aussagen[{text,quellen_id,beleg}]`, `modell`, `hinweis`. Errors: 422/429(Retry-After 60)/502/503/504 with `detail`.
+- Tool errors: `{error:{code,message,retryable}}` (400/401/404/409/413/415/422/500/503/504). Support both error shapes.
+- Health: `{status, runtime_ready, knowledge_ready, available_tools, tool_count, version}` (no `indexed_pages`).
+- Statistics: `GET /api/v1/statistik` -> `gesamt, ohne_treffer, themen[{thema,anzahl,ohne_treffer}], wissensluecken[{tool_name,thema,anzahl,zuletzt}], letzte_abfragen[{zeitpunkt,tool_name,thema,trefferzahl}]` (no `frage_kurz`).
+- Private tools, uploads (`POST /api/v1/documents`, PDF/JPEG/PNG, 15 MiB), drafts (`GET /api/v1/drafts/{ref}/pdf` with Bearer, blob download) need `Authorization: Bearer`; personas and `X-Session-Id` grant nothing.
+  Public site: private results only as recorded fixtures. Only synthetic data. nginx upload limit still 64 KiB.
+- Transition: `POST /api/v1/leistungen/suche` keeps the old `{query, hits, notice}` shape (old PDF-only index). Use as fallback while new endpoints return 404.
+- Search can run degraded (keyword only, `degraded: true`): show a neutral notice, keep results.
+- Embeddings: Voyage (public sources only). LLM: Azure `gpt-5-4-mini`. Uploaded documents are processed only by Azure. Embedded Qdrant = one server worker, so expect limited concurrency.
 
-## Conventions
-- UI language German; code identifiers and comments mostly German (keep consistent), explanations to the team in English.
+## 5. Conventions
+- UI language German ("Sie"); code identifiers and comments mostly German (keep consistent), explanations to the team in English.
 - Never `dangerouslySetInnerHTML`. Never secrets in code or in `VITE_*` variables (they end up in the public bundle).
 - Colors/radii only via CSS variables in `:root`. Accessibility: labels, `aria-live` for results, visible focus, AA contrast.
-- One small commit per step, message style `feat: ...` (German), trailer for AI assistance if used.
-- Before every commit: `npm run build`, secret scan (`git grep --cached -i -E "api[_-]?key|password|secret"`).
-- Git identity in this repo: GitHub noreply address (keeps the private e-mail out of public history).
+- One small commit per step, German `feat:`/`fix:`/`docs:` message, trailer for AI assistance.
+- Before every commit: `npm run build`, secret scan (`git grep --cached -i -n -E "api[_-]?key|password|secret"`, plus the first characters of every key you were given; never write key prefixes into this repo), stage only your files.
+- Git identity in this repo: GitHub noreply address.
 
-## Status
-| Step | Content | State |
+## 6. Status
+| Row | Content | State |
 | --- | --- | --- |
-| 0-4 | Setup, Vite+React, backend status, search with sources, design + demo login | done (4 local commits) |
-| push | `git push -u origin frontend/start`, then pull request | blocked: GitHub login |
-| 5 | Ask mode (`/frage`): verified quotes, source cards, "nicht belegt", 429/503/504 | done in the UI; `/frage` is not on the server yet (404), so the demo mode with recorded answers is used until it is deployed |
-| 6 | "Mein Fall": saved sources per persona, checklist, print | done (browser-only storage `sv.fall.v1.<person>`, validated on load) |
-| 6b | Truth fixes (DEMO-PLAN rank 1): no model label on recordings, persona Lena Berger, "Sie", dev text only with `?praesentation=1` (`src/praesentation.js`), checksum only as tooltip | done |
-| 7 | Guided flow with `/zustaendigkeit` + `/antrag` | planned |
-| 8 | Insights view: `/statistik` (topics, knowledge gaps), `/quellen` | planned |
-| 9 | Forms and documents (stateless prefill, depends on knowledge tools) | planned |
-| 10 | Demo polish: replay mode (recorded answers), mobile + beamer check | planned |
-| 11 | Freeze 07:00, backup video 08:00, rehearsal 09:00, jury 10:00 (Fri 6 Nov) | planned |
+| steps 0-6 | Setup, Vite+React, status, search, design + demo login, ask mode, "Mein Fall" | done |
+| 6b | Truth fixes (DEMO-PLAN rank 1) | done (`90a4fd4`) |
+| **6c** | **Contract migration**: adapter for the new shapes with fallback to the old search; health, errors, read-more, degraded notice, statistik normaliser; recorded data and "Mein Fall" storage migrated | **next** |
+| rank 2 | Grenze + Nicht-belegt states (client pattern, referral) | planned (independent of design) |
+| UI direction | Messenger + live Fall-Akte vs guided path: decided by Opus checkpoint A2 into `frontend/UI-DIRECTION.md` | pending (do before rank 4/5) |
+| rank 3 | Replay layer with Samuel's recorded fixtures in the NEW contract shape | waiting for Samuel |
+| rank 4-9 | Visual foundation, Lotse path, document step, Antrag preview, Mein Fall auto-filled, presenter mode | planned (see DEMO-PLAN) |
+| rank 10-11 | README + submission check, backup video | planned |
+| later | Insights view (`/statistik`), simple language + EN, read aloud, calendar (.ics + Google link), upload UI, facility cards from real data | below the cut lines of DEMO-PLAN |
 
-## Open questions / risks
-- Push: stored GitHub credential was rejected (401). Re-login needed; if 403, ask Markus to add the account as collaborator.
-- Azure: the first key returned 401. A new key for `-we-01` (model `gpt-5-4-mini`) was tested at 15:50 and works. It belongs only on the server (`AZURE_API_KEY`), never in the frontend or the repo.
-- `/api/v1/frage` exists on branch `codex/backend-ausbau` but is not deployed (404 on the live server).
-- Server Node version must satisfy Vite 8; a failing server build silently keeps the old site online. Add a CI build step.
-- Tool names: Samuel's English contract vs Markus's German tools. REST paths `/api/v1/*` should stay stable for the frontend.
-- Personas are browser-only. Real login (ID Austria / OIDC) is a roadmap item, not part of the demo.
-- Demo safety net: recorded-answer replay mode so the demo survives network or Azure failures.
+## 7. Open questions / risks
+- Which repo/branch does the server build the frontend from? (asked Markus). Until answered, push only to `private`.
+- New endpoints not deployed (Codex confirms). Organisers: final jury criteria (empty heading in the UC1 document), submission cut-off time, data rights for the sample letter, use of Voyage as external service.
+- Agent loop: nobody owns it yet (Samuel or Markus; 2 h time box; if it fails say so openly).
+- Fixtures for rank 3: Samuel records real JSON in the NEW shape (search, get_benefit x5, extract_document_facts, prefill_form + PDF, list_forms, list_sources, one not_found error).
+- Final merge into public `KIChallenge/ukat`: owner not decided (needs a clean clone test with the README only).
 
-## Continuing in a new session (prompt template)
-"Read frontend/NOTES.md and frontend/src. Continue with step <N> of the status table. Explain new concepts briefly (I am a
-beginner), verify each step in the browser and with `npm run build`, commit locally, ask before pushing."
-
-## Repositories and submission (important)
-- `origin` = public team repo `KIChallenge/ukat` (everyone can read it). `private` = closed mirror `Samuelk0nrad/sv-ki-challenge`
-  (the team works there for now; branch `frontend/start` already exists there).
+## 8. Repositories and submission
 - The organisers require the FINAL results in the assigned public repo `KIChallenge/ukat` (code, config without secrets, docs, README with:
   solution + approach, how to run, dependencies, configuration steps, known limitations) and `KI-Challenge_UseCase.yaml` with `use_case: uc1` in the root.
-  Plan the last merge/push into `KIChallenge/ukat` well before the end (jury Fri 10:00-11:30, final 12:00). Agree who does it.
-- Push rule (from 05.11. ~16:30): daily work goes ONLY to `private` (`git push private frontend/start`; write access confirmed). `origin` (public) only for the final submission.
-- `frontend/DEMO-PLAN.md` is internal (weak spots, tactics). Do NOT include it in the final merge into the public `KIChallenge/ukat`.
-- Only ONE session may edit files in this checkout at a time.
-- Other teams' public repos (checked 05.11. ~16:00): most are still empty; only a few have real work. Re-check at 20:00 and Fri 08:00, take ideas, not code.
+  Jury Fri 10:00-11:30, final 12:00. Plan the last merge/push early; agree who does it.
+- Daily work goes ONLY to `private` (`git push private frontend/start`). `DEMO-PLAN.md`, `UI-DIRECTION.md` and `.local/` never go into the public repo.
+- Other teams' public repos (checked 16:00): mostly empty. Re-check later; take ideas, not code.
 
-## Model guidance: Sonnet by default, Opus at checkpoints
-Use a NEW session for Opus (switching inside a long session re-reads the whole context at full price). Start it with
-"Read frontend/NOTES.md ...", ask for review/ideas only, write the decisions back here, then implement with Sonnet.
+## 9. Model guidance: Sonnet by default, Opus at checkpoints
+Use a NEW session for Opus. Start with "Read frontend/NOTES.md ...", review/ideas only, write decisions into a file here, then implement with Sonnet.
 | Checkpoint | When | Model / effort |
 | --- | --- | --- |
-| A. Demo storyline + visual concept + screen list | before building step 7 | Opus, Medium |
-| B. Talk track and answers to jury questions (15 min expert jury, 5 min final) | after step 9 | Opus, Medium |
-| C. UI review with screenshots (what looks weak for a jury?) | ~22:00 and 07:00 | Opus, Medium |
-| D. One hard architecture/trade-off decision (only if blocked) | on demand | Opus, High, once |
-Everything else (components, CSS, tests, commits, README, reports): Sonnet.
+| A2. UI direction (Messenger + Fall-Akte or guided path), add-ons (maps, calendar, upload) | after 18:00, before visual foundation | Opus, Medium |
+| B. Talk track and answers to jury questions | after the path and Antrag screens work | Opus, Medium |
+| C. UI review with screenshots | ~23:00 and 07:00 | Opus, Medium |
+| D. One hard architecture decision (only if blocked) | on demand | Opus, High, once |
+Everything else (migration, components, CSS, tests, commits, README, reports): Sonnet.
 
-## Ambition roadmap (value per hour; see status table for done steps)
-Guided flow "Lotse-Pfad" (situation -> responsible office -> forms -> documents -> next steps) / Insights view for the
-Dachverband (statistics, knowledge gaps, source inventory) / form prefill preview with missing-fields dialogue /
-document upload with highlighted explicit recommendations (mock until backend) / personalisation: UI languages,
-simple-language mode, voice in/out / presenter mode (guided tour, replay, reset, QR code to the live URL) / final README.
+## 10. Continuing in a new session (prompt template)
+"Read frontend/NOTES.md (section 0 first). Continue with row <X> of section 6. Fetch `private` and read the contract files named in section 0
+before touching api code. Explain new concepts briefly (I am a beginner), verify in the browser and with `npm run build`, commit locally,
+stage only your files, ask before pushing."
