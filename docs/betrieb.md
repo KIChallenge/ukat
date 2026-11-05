@@ -95,7 +95,8 @@ venv und `prototype.env`. Der Legacy-Release-Verweis ermöglicht den Rückweg.
 Frontend bleibt ein separat gebautes Artefakt; Backend-Updater ersetzt es
 nicht. Erst den kompatiblen Adapter veröffentlichen, dann Backend wechseln;
 der Adapter kann bis dahin per 404 auf die bisherige PDF-Suche zurückfallen.
-Wechsel durchgeführt: Backend `1d51175`, Frontend `af8864b` mit kompatiblem Adapter.
+Wechsel durchgeführt: Backend `1d51175`, Frontend zuletzt `3d16bb4` mit
+kompatiblem Adapter, Leser-Korrekturen und 65-Sekunden-Zeitlimit.
 Öffentlich Health, REST/MCP und echte Azure-Antwort geprüft, privater Aufruf
 ohne Token 401. Öffentliche Frage mit §4-BPGG-Quellenkarte im Browser bestätigt.
 Release-/Environment-/Branch-Sicherung:

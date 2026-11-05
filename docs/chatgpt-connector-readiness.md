@@ -1,7 +1,7 @@
 # ChatGPT-Verbindung: geprüfter Stand
 
 Stand: 5. November 2026, 18:07 Uhr (Wien). Der öffentliche Dienst läuft jetzt
-auf Backend 0.2.0 (Revision `1d51175`) mit Frontend `af8864b`. Keine Schlüssel
+auf Backend 0.2.0 (Revision `1d51175`) mit Frontend zuletzt `3d16bb4`. Keine Schlüssel
 oder privaten Dokumente sind für diese Prüfung verwendet worden.
 
 ## Bereits tatsächlich nutzbar

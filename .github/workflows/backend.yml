@@ -2,9 +2,9 @@ name: Backend
 on:
   push:
     branches: [main, 'codex/**']
-    paths: ['backend/**', 'knowledge/**', 'tests/**', 'ops/**', 'pyproject.toml', 'requirements.lock', '.github/workflows/backend.yml']
+    paths: ['backend/**', 'knowledge/**', 'wissen/**', 'tests/**', 'ops/**', 'pyproject.toml', 'requirements.lock', '.github/workflows/backend.yml']
   pull_request:
-    paths: ['backend/**', 'knowledge/**', 'tests/**', 'ops/**', 'pyproject.toml', 'requirements.lock', '.github/workflows/backend.yml']
+    paths: ['backend/**', 'knowledge/**', 'wissen/**', 'tests/**', 'ops/**', 'pyproject.toml', 'requirements.lock', '.github/workflows/backend.yml']
 permissions:
   contents: read
 jobs:

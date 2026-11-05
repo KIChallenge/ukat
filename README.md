@@ -90,8 +90,13 @@ Trefferzahl und technische UTC-Zeit. Keine Originalfragen, Formularargumente,
 Formularwerte, Konten oder Tokens. Nur erfolgreiche Nulltreffer von
 `search_knowledge` erscheinen als mögliche Wissenslücken.
 
-Azure-Schlüssel bleiben serverseitig. `/api/v1/frage` verwendet höchstens
-fünf Fundstellen und veröffentlicht nur technisch geprüfte Originalzitate.
+Azure-Schlüssel bleiben serverseitig. `/api/v1/frage` sucht standardmäßig
+fünf Fundstellen. Mit `SV_AGENT_ENABLED=true` wählt das Modell selbst bis zu
+sechs öffentliche Tool-Aufrufe in maximal vier Planungsrunden, ohne private
+Werkzeuge. Originalzitate werden technisch geprüft. Optionale `sprache` und
+`leichte_sprache` ergänzen eine getrennte, gekennzeichnete KI-Paraphrase;
+sie ist kein semantisch geprüfter Beleg. Die API liefert den Ablauf und echte
+Azure-Tokenzähler; ohne Preisgrundlage bleiben Kosten unbekannt.
 Ohne ausreichende Belege lautet die Antwort „Das weiß ich nicht.“.
 Fragen werden bei vorhandenen Treffern an Azure übertragen; die Statistik
 anonymisiert diese Übertragung nicht. Budget: zehn Aufrufe/Minute pro
@@ -118,22 +123,39 @@ Modellaufrufe werden nicht für diese Tests benötigt. Ein Knowledge-Test
 benötigt den vollständigen bereitgestellten Formularbestand und wird ohne
 Challenge-Daten übersprungen.
 
+Gegen den laufenden Server, ohne eine lokale Knowledge-Instanz oder Zugriff
+auf dessen Qdrant-Dateien:
+
 ```bash
-python -m backend.evaluate --fragen wissen/testfragen.yaml --top-k 5 --min-quote 1.0
+python -m backend.evaluate --base-url https://svagent.markusstoeger.com --fragen wissen/testfragen.yaml --top-k 6 --min-quote 1.0
 ```
+
+Ohne `--base-url` verwendet der Runner den lokal konfigurierten Index.
+Diesen Lauf nicht parallel zu einem Dienst auf derselben eingebetteten
+Qdrant-Datei starten. HTTPS ist für entfernte Ziele Pflicht; HTTP ist für
+Loopback erlaubt. Der Remote-Test benötigt keine Provider-Schlüssel.
+Er nutzt nur `search_knowledge`, prüft den vollständigen Antwortvertrag und
+bricht bei technischen Fehlern ab. REST-Testaufrufe zählen im anonymen
+Serverprotokoll als Testabfragen; sie sind keine tatsächlichen Endnutzer.
 
 YAML: `id`, `frage`, `expected_citations` mit `citation` und optionalem `quote`.
 Treffer müssen alle erwarteten Zitate samt optionalen Textbelegen enthalten.
-Fehlender/leerer Index ist ein Fehler. Die Starterfragen müssen noch fachlich
-bestätigt werden; sie sind kein unabhängiger Qualitätsbenchmark.
+Fehlender/leerer Index ist ein Fehler. `wissen/testfragen.yaml` enthält den
+unveränderten Export von Samuels 14 einfachen Suchfällen aus `feat/evaluation`
+(`a5738c3`). Filter-, Leistungsbündel- und Dokumentprüfungen der gesamten
+53 Szenarien sind darin nicht enthalten. Der Live-Lauf ergab 14/14 bei Top6;
+das kuratierte Suchset ist kein unabhängiger Qualitätsbenchmark.
 
 ## Betrieb
 
 Markus + Codex betreuen Backend und Deployment, Samuel `knowledge/`, Yahir
 `frontend/`. Vor Aufgaben [docs/aufgaben.md](docs/aufgaben.md) lesen.
 [Serverbetrieb und Rückweg](docs/betrieb.md) beschreiben den aktuellen Stand.
-Die private Remote-Umstellung ist separat von der neuen Backend-Auslieferung:
-Auf dem Server läuft bis zum erfolgreichen Index-/API-Test der bisherige Stand.
+Das neue Backend 0.2.0 und der Frontend-Adapter sind öffentlich geprüft.
+Der Server bleibt auf dem getesteten Backend-Commit festgelegt; ein Push
+ist keine automatische Freigabe einer neuen Version. Private Dokument-/
+Formularabläufe bleiben bis zur eigenen Abnahme für die öffentliche Demo
+aufgezeichnet. ChatGPT-Verbindung und Refresh: [Connector-Abnahme](docs/chatgpt-connector-readiness.md).
 
 Optional Docker (lokal noch kein laufender Docker-Daemon zur Build-Prüfung):
 

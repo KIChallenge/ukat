@@ -263,8 +263,8 @@ benefit catalogue worked publicly, and the law reader worked in the preview.
 Do not interpret the paths above as confirmation that they are live.
 
 Frontend currently served: private `Samuelk0nrad/sv-ki-challenge`, branch
-`frontend/start`, built revision `af8864b` (adapter from `b307bf8` plus the
-degraded-status display correction). Frontend publication
+`frontend/start`, built revision `3d16bb4` (adapter plus source-reader fixes
+and 65-second client timeout). Frontend publication
 is separate from the backend deployment; pushes are not yet an automatic
 frontend release. The backend branch is `codex/backend-ausbau`.
 The server is pinned to the tested backend commit rather than automatically

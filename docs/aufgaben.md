@@ -108,7 +108,7 @@ API-Dokumentation ergänzt: konkrete Modell-/Backend-Endpunkte für Samuel,
 serverseitige Variablennamen, klarer Live-Status und freigegebene nächste
 Erweiterungen. Keine Zugangsschlüssel im Dokument.
 
-## Deployment-Abnahme in Arbeit
+## Deployment-Abnahme abgeschlossen
 
 Index vollständig: Build `ed60482da47112c4`, 27.584 Abschnitte, 14.899
 Voyage-Vektoren. Backend 0.2.0 nach Abnahme auf öffentlichem Port 8790 aktiv;
@@ -169,7 +169,7 @@ REST-Suche ausgeführt: **14/14 = 100% bei Top6**, beide zusätzlichen Textbeleg
 korrekt; alle Antworten HTTP200, vertragsgültig, hybrid/partial=false.
 Keine 53/53 oder medizinische Fangfragen-Abnahme daraus ableiten.
 Artefakte außerhalb von Git `.local/evaluation-live-20261105.{json,yaml,txt}`.
-Der Lauf erzeugte 14 reguläre anonyme Testeinträge; die Statistik enthält
+Jeder Durchlauf erzeugt 14 reguläre anonyme Testeinträge; die Statistik enthält
 auch interne Prüfungen und ist keine Anzahl tatsächlicher Endnutzer.
 
 An Samuel weiterzugeben, ohne `knowledge/` eigenmächtig zu ändern:
@@ -180,3 +180,24 @@ bestehen. Beide Fälle unabhängig reproduziert; Korrektur vor Verwendung des
 vollständigen neuen Runners erforderlich. Der bestehende Backend-Runner
 prüft den Indexzustand bereits. Bestehenden exakten Belegfix beim späteren
 Dreiwege-Merge erhalten, kein vollständiges Überschreiben von `knowledge/`.
+
+## Nächste Integration
+
+Yehors neue Korrekturen `frontend/start` `3d16bb4` sind geprüft und
+veröffentlicht: Client-Zeitlimit 65 Sekunden, verbesserte Quellenleser und
+Hinweise. Bekannte Restpunkte bleiben bei Yehor: Ladehinweis nennt noch
+30 Sekunden; strukturierte Leser ignorieren `get_form.submission`, und bei
+teilweise sichtbaren Sätzen können Wiederholungen bleiben. Kein neuer
+Absturz oder Vertragsfehler im unabhängigen Review; isolierter Build grün.
+
+Backend-Auswertung ist reproduzierbar ohne Indexzugriff ergänzt:
+`python -m backend.evaluate --base-url https://svagent.markusstoeger.com
+--fragen wissen/testfragen.yaml --top-k 6 --min-quote 1.0`.
+Remote-Modus startet keine lokale App und öffnet keinen Qdrant-Client;
+gültige Quellen und echte durchsuchte Indizes sind weiter Pflicht.
+Samuels 14er-Export als Snapshot übernommen, kein Merge des neuen Parsers.
+Echter CLI-Durchlauf auf Live-API erneut 14/14 bei Top6; JSON-Bericht
+außerhalb Git `.local/evaluation-cli-20261105.json`. Remote-Fehler und
+ungültige URLs werden ohne Zugangsdaten ausgegeben; unabhängiges Review
+und elf Evaluationtests grün. Die Änderung betrifft den CLI-Runner,
+der laufende Backend-Dienst bleibt auf der geprüften Revision `1d51175`.
