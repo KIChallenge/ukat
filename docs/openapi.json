@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "SV-Lotse Backend",
-    "description": "Erster Meilenstein: gemeinsame öffentliche Dokumentensuche für REST und MCP.",
+    "description": "Belegte SV-Dokumentensuche, Vorbereitung, anonyme Statistik und Azure-Originalbelege für Dashboard und MCP.",
     "version": "0.1.0"
   },
   "paths": {
@@ -63,10 +63,421 @@
           }
         }
       }
+    },
+    "/api/v1/zustaendigkeit": {
+      "post": {
+        "summary": "Authority",
+        "operationId": "authority_api_v1_zustaendigkeit_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SituationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthorityResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/antrag": {
+      "post": {
+        "summary": "Application",
+        "operationId": "application_api_v1_antrag_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplicationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/quellen": {
+      "get": {
+        "summary": "Inventory",
+        "operationId": "inventory_api_v1_quellen_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/statistik": {
+      "get": {
+        "summary": "Statistics",
+        "operationId": "statistics_api_v1_statistik_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Statistics Api V1 Statistik Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/frage": {
+      "post": {
+        "summary": "Question",
+        "operationId": "question_api_v1_frage_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuestionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnswerResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "AnswerClaim": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "quellen_id": {
+            "type": "string",
+            "title": "Quellen Id"
+          },
+          "beleg": {
+            "type": "string",
+            "title": "Beleg"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "text",
+          "quellen_id",
+          "beleg"
+        ],
+        "title": "AnswerClaim"
+      },
+      "AnswerResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "antwort": {
+            "type": "string",
+            "title": "Antwort"
+          },
+          "quellen": {
+            "items": {
+              "$ref": "#/components/schemas/AnswerSource"
+            },
+            "type": "array",
+            "title": "Quellen"
+          },
+          "aussagen": {
+            "items": {
+              "$ref": "#/components/schemas/AnswerClaim"
+            },
+            "type": "array",
+            "title": "Aussagen"
+          },
+          "modell": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Modell"
+          },
+          "hinweis": {
+            "type": "string",
+            "title": "Hinweis",
+            "default": "KI-generierte administrative Orientierung. Belegstellen werden technisch geprüft; fachliche Richtigkeit und Aktualität sind zusätzlich zu prüfen. Keine Diagnose oder Anspruchszusage."
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "antwort",
+          "quellen",
+          "aussagen"
+        ],
+        "title": "AnswerResponse"
+      },
+      "AnswerSource": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "excerpt": {
+            "type": "string",
+            "title": "Excerpt"
+          },
+          "source": {
+            "$ref": "#/components/schemas/Source"
+          },
+          "id": {
+            "type": "string",
+            "title": "Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "excerpt",
+          "source",
+          "id"
+        ],
+        "title": "AnswerSource"
+      },
+      "ApplicationRequest": {
+        "properties": {
+          "anliegen": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 2,
+            "title": "Anliegen"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "anliegen"
+        ],
+        "title": "ApplicationRequest"
+      },
+      "ApplicationResponse": {
+        "properties": {
+          "formulare": {
+            "items": {
+              "$ref": "#/components/schemas/SearchHit"
+            },
+            "type": "array",
+            "title": "Formulare"
+          },
+          "unterlagen": {
+            "items": {
+              "$ref": "#/components/schemas/SearchHit"
+            },
+            "type": "array",
+            "title": "Unterlagen"
+          },
+          "stellen": {
+            "items": {
+              "$ref": "#/components/schemas/Carrier"
+            },
+            "type": "array",
+            "title": "Stellen"
+          },
+          "quellen": {
+            "items": {
+              "$ref": "#/components/schemas/SearchHit"
+            },
+            "type": "array",
+            "title": "Quellen"
+          },
+          "offene_punkte": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Offene Punkte"
+          },
+          "hinweis": {
+            "type": "string",
+            "title": "Hinweis",
+            "default": "Checkliste zur Vorbereitung, keine Einreichung und keine Anspruchszusage. Keine personenbezogenen Felder werden ausgefüllt."
+          }
+        },
+        "type": "object",
+        "required": [
+          "formulare",
+          "unterlagen",
+          "stellen",
+          "quellen",
+          "offene_punkte"
+        ],
+        "title": "ApplicationResponse"
+      },
+      "AuthorityResponse": {
+        "properties": {
+          "traeger": {
+            "items": {
+              "$ref": "#/components/schemas/Carrier"
+            },
+            "type": "array",
+            "title": "Traeger"
+          },
+          "quellen": {
+            "items": {
+              "$ref": "#/components/schemas/SearchHit"
+            },
+            "type": "array",
+            "title": "Quellen"
+          },
+          "offene_punkte": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Offene Punkte"
+          },
+          "hinweis": {
+            "type": "string",
+            "title": "Hinweis",
+            "default": "Belegte Nennungen im Bestand; die individuelle Zuständigkeit ist damit nicht verbindlich festgestellt."
+          }
+        },
+        "type": "object",
+        "required": [
+          "traeger",
+          "quellen",
+          "offene_punkte"
+        ],
+        "title": "AuthorityResponse"
+      },
+      "Carrier": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "beleg": {
+            "$ref": "#/components/schemas/SearchHit"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "beleg"
+        ],
+        "title": "Carrier"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -79,6 +490,116 @@
         },
         "type": "object",
         "title": "HTTPValidationError"
+      },
+      "InventoryEntry": {
+        "properties": {
+          "document_id": {
+            "type": "string",
+            "title": "Document Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "filename": {
+            "type": "string",
+            "title": "Filename"
+          },
+          "sha256": {
+            "type": "string",
+            "title": "Sha256"
+          },
+          "seiten_indexiert": {
+            "type": "integer",
+            "title": "Seiten Indexiert"
+          },
+          "datenstand": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Datenstand"
+          },
+          "importiert_am": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Importiert Am"
+          }
+        },
+        "type": "object",
+        "required": [
+          "document_id",
+          "title",
+          "filename",
+          "sha256",
+          "seiten_indexiert",
+          "datenstand",
+          "importiert_am"
+        ],
+        "title": "InventoryEntry"
+      },
+      "InventoryResponse": {
+        "properties": {
+          "gesamt": {
+            "type": "integer",
+            "title": "Gesamt"
+          },
+          "quellen": {
+            "items": {
+              "$ref": "#/components/schemas/InventoryEntry"
+            },
+            "type": "array",
+            "title": "Quellen"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Offset"
+          },
+          "hinweis": {
+            "type": "string",
+            "title": "Hinweis",
+            "default": "Datenstand bezeichnet den angegebenen Quellenstand, nicht den Importzeitpunkt. Null bedeutet: nicht erfasst."
+          }
+        },
+        "type": "object",
+        "required": [
+          "gesamt",
+          "quellen",
+          "limit",
+          "offset"
+        ],
+        "title": "InventoryResponse"
+      },
+      "QuestionRequest": {
+        "properties": {
+          "frage": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 2,
+            "title": "Frage",
+            "description": "Administrative Frage ohne personenbezogene Daten. Für die Challenge nur synthetische Situationen verwenden."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "frage"
+        ],
+        "title": "QuestionRequest"
       },
       "SearchHit": {
         "properties": {
@@ -150,6 +671,22 @@
           "hits"
         ],
         "title": "SearchResponse"
+      },
+      "SituationRequest": {
+        "properties": {
+          "lebenssituation": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 2,
+            "title": "Lebenssituation"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "lebenssituation"
+        ],
+        "title": "SituationRequest"
       },
       "Source": {
         "properties": {

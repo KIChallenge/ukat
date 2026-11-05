@@ -21,7 +21,8 @@ Grundlage: Markus' freigegebene Prioritäten, Stand 14:30.
    ein sichtbarer Fehler, keine gute Quote. Tests bleiben ohne Netz lauffähig.
 5. Azure-Aufruf nur mit serverseitig konfiguriertem Schlüssel. Antwort
    verwendet ausschließlich abgerufene Quellen; unbekannte Quellen-IDs
-   oder Zitate ohne Beleg werden verworfen. Ohne Treffer keine Modellanfrage
+   oder Zitate ohne Beleg werden verworfen. Veröffentlicht werden ausschließlich
+   geprüfte Originalzitate statt freier Modell-Paraphrasen. Ohne Treffer keine Modellanfrage
    und ehrliches „weiß ich nicht“. Timeout/Fehlkonfiguration liefern
    verständliche Fehler ohne Zugangsdaten.
 

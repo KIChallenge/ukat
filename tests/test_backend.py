@@ -58,7 +58,7 @@ def test_mcp_initialization_tools_and_result_match_rest(tmp_path):
         assert init.status_code == 200
         assert init.json()["result"]["serverInfo"]["name"] == "SV-Lotse"
         tools = rpc("tools/list").json()["result"]["tools"]
-        assert [t["name"] for t in tools] == ["leistungen_suchen"]
+        assert 'leistungen_suchen' in [t["name"] for t in tools]
         assert tools[0]["inputSchema"].get("additionalProperties") is False
         result = rpc("tools/call", {"name": "leistungen_suchen", "arguments": {"query": "Reha", "limit": 3}})
         assert not result.json()["result"].get("isError", False)

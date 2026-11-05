@@ -1,0 +1,26 @@
+# Kleiner Starter-Regressionstest. PDF-Seiten ab 1, nicht Druck-Seitennummern.
+# Person 3 ergänzt unabhängige Fragen und weitere fachlich geprüfte Quellen.
+- id: reha-formular
+  frage: Welches Formular brauche ich für einen Reha Antrag?
+  quelle: Antrag Kur und Reha.pdf
+  seite: 1
+- id: reha-stellungnahme
+  frage: Wer erstellt die ärztliche Stellungnahme zum Reha Antrag?
+  quelle: Antrag Kur und Reha.pdf
+  seite: 2
+- id: rehabilitationsgeld
+  frage: Was ist Rehabilitationsgeld?
+  quelle: Serviceratgeber-2026_Broschuere_A5_OEAM_99-19_klein_korr.pdf
+  seite: 31
+- id: ambulante-reha
+  frage: Wo gibt es ambulante Rehabilitation?
+  quelle: Serviceratgeber-2026_Broschuere_A5_OEAM_99-19_klein_korr.pdf
+  seite: 47
+- id: vorsorge
+  frage: Was umfasst die Vorsorgeuntersuchung?
+  quelle: Serviceratgeber-2026_Broschuere_A5_OEAM_99-19_klein_korr.pdf
+  seite: 12
+- id: reha-beilage
+  frage: Muss ich für den Reha Antrag eine ärztliche Stellungnahme beilegen?
+  quelle: Antrag Kur und Reha.pdf
+  seite: 2
