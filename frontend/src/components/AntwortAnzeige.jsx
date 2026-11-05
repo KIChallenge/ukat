@@ -1,4 +1,5 @@
 import { lesbar, markiereBelege } from '../text.js'
+import MehrLesen from './MehrLesen.jsx'
 import MerkenKnopf from './MerkenKnopf.jsx'
 
 // Zeigt die Antwort des Assistenten: Text mit Quellenverweisen [Q1], darunter die Quellenkarten.
@@ -62,23 +63,21 @@ function mitQuellenVerweisen(text) {
 
 function QuellenKarte({ quelle, aussagen }) {
   const belege = aussagen.filter((aussage) => aussage.quellen_id === quelle.id).map((aussage) => aussage.beleg)
-  const teile = markiereBelege(quelle.excerpt, belege)
-  const { source } = quelle
+  const teile = markiereBelege(quelle.auszug, belege)
 
   return (
     <li id={`quelle-${quelle.id}`} className="treffer">
       <h4 className="treffer__titel">
-        <span className="verweis verweis--kennung">{quelle.id}</span> {quelle.title}
+        <span className="verweis verweis--kennung">{quelle.id}</span> {quelle.titel}
       </h4>
       <p className="treffer__auszug">
         {teile.map((teil, index) =>
           teil.treffer ? <mark key={index}>{teil.text}</mark> : <span key={index}>{teil.text}</span>,
         )}
       </p>
-      <p className="treffer__quelle" title={`Prüfsumme (SHA-256): ${source.sha256}`}>
-        Quelle: {source.filename} · PDF-Seite {source.page}
-      </p>
-      <MerkenKnopf treffer={quelle} />
+      <MehrLesen fundstelle={quelle} />
+      <p className="treffer__quelle">Quelle: {quelle.zitat}</p>
+      <MerkenKnopf fundstelle={quelle} />
     </li>
   )
 }

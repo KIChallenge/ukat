@@ -1,21 +1,34 @@
 // Alle Aufrufe ans Backend laufen über diese Datei. So steht die Basisadresse nur an EINER Stelle.
+// Die Antworten werden in api/normalisieren.js in die interne Form gebracht; Komponenten sehen nur diese.
 //
 // API_BASE ist leer, wenn Frontend und Backend dieselbe Domain haben:
 //  - beim Entwickeln leitet der Vite-Proxy (vite.config.js) /api und /health ans Backend weiter,
 //  - auf dem Server liefert dieselbe Domain beides aus.
 // Nur wenn das Backend woanders liegt, VITE_API_BASE setzen (z. B. in .env.local).
 // Achtung: VITE_-Variablen landen im öffentlichen Browser-Code, dort nie Geheimnisse ablegen.
+import {
+  fehlerAusAntwort,
+  normalisiereFrage,
+  normalisiereHealth,
+  normalisiereLesen,
+  normalisiereStatistik,
+  normalisiereSuche,
+} from './api/normalisieren.js'
 import { mockFrage } from './mock/frage.js'
+
+export { SUCHE_MAX_BYTES, darfWiederholen, speicherId, utf8Bytes } from './api/normalisieren.js'
 
 const API_BASE = import.meta.env.VITE_API_BASE ?? ''
 
-// Grenzen laut docs/frontend-api.md: Text nach dem Trimmen 2 bis 500 Zeichen (Suche und Frage).
+// Frage: Text nach dem Trimmen 2 bis 500 Zeichen. Suche: mindestens 2 Zeichen, höchstens SUCHE_MAX_BYTES Bytes.
 export const QUERY_MIN = 2
 export const QUERY_MAX = 500
 
+// Das Backend bricht Werkzeuge nach 30 s ab (504); wir warten etwas länger, damit seine Antwort noch ankommt.
+const WERKZEUG_TIMEOUT_MS = 35000
+
 // Gemeinsame Anfrage-Funktion mit Zeitlimit. fetch() wirft bei Netzwerkfehlern, aber NICHT bei
-// HTTP-Fehlern wie 422 oder 500; deshalb prüfen wir response.ok selbst und merken uns Statuscode
-// und (bei 429) die geforderte Wartezeit aus dem Header Retry-After.
+// HTTP-Fehlern wie 422 oder 500; deshalb prüfen wir response.ok selbst.
 async function anfrage(path, { method = 'GET', body, timeoutMs = 10000 } = {}) {
   const response = await fetch(`${API_BASE}${path}`, {
     method,
@@ -24,32 +37,68 @@ async function anfrage(path, { method = 'GET', body, timeoutMs = 10000 } = {}) {
     signal: AbortSignal.timeout(timeoutMs),
   })
   if (!response.ok) {
-    const error = new Error(`HTTP ${response.status}`)
-    error.status = response.status
-    const wartezeit = Number(response.headers.get('Retry-After'))
-    if (wartezeit > 0) error.retryAfter = wartezeit
-    throw error
+    const fehlerText = await response.json().catch(() => null)
+    throw fehlerAusAntwort(response.status, fehlerText, response.headers.get('Retry-After'))
   }
   return response.json()
 }
 
-// Erwartete Antwort: { status, knowledge_ready, indexed_pages, version }
-export const getHealth = () => anfrage('/health')
+export const getHealth = () => anfrage('/health').then(normalisiereHealth)
 
-// Erwartete Antwort: { query, hits: [{ title, excerpt, source: { document_id, filename, sha256, page } }], notice }
-export const sucheLeistungen = (query, limit = 5) =>
-  anfrage('/api/v1/leistungen/suche', { method: 'POST', body: { query, limit } })
+export const getStatistik = () => anfrage('/api/v1/statistik').then(normalisiereStatistik)
 
-// Frage an den KI-Assistenten (Azure läuft nur auf dem Server). Erwartete Antwort siehe docs/frontend-api.md:
-// { status: 'belegt' | 'nicht_belegt', antwort, quellen: [{ id, title, excerpt, source }], aussagen, modell, hinweis }
+// Solange search_knowledge auf dem Server fehlt (404), nutzen wir die alte Suche (nur PDF-Quellen). Die Entscheidung
+// gilt bis zum Neuladen der App, danach wird der neue Weg wieder probiert.
+let nurAlteSuche = false
+
+export async function sucheWissen(query, limit = 5) {
+  if (!nurAlteSuche) {
+    try {
+      const antwort = await anfrage('/api/v1/tools/search_knowledge', {
+        method: 'POST',
+        body: { query, limit },
+        timeoutMs: WERKZEUG_TIMEOUT_MS,
+      })
+      return normalisiereSuche(antwort)
+    } catch (fehler) {
+      if (fehler.status !== 404) throw fehler
+      nurAlteSuche = true
+    }
+  }
+  return normalisiereSuche(await anfrage('/api/v1/leistungen/suche', { method: 'POST', body: { query, limit } }))
+}
+
+// „Mehr lesen“: ruft genau das vom Server genannte Werkzeug mit args auf. Weitere Fenster: args + offset aus dem
+// next_offset der letzten Antwort (das macht die Komponente). bekannterText = bereits angezeigter Text.
+export async function leseMehr(lesen, args, bekannterText = '') {
+  const antwort = await anfrage(`/api/v1/tools/${encodeURIComponent(lesen.tool)}`, {
+    method: 'POST',
+    body: args,
+    timeoutMs: WERKZEUG_TIMEOUT_MS,
+  })
+  return normalisiereLesen(antwort, bekannterText)
+}
+
+// Frage an den KI-Assistenten (Azure läuft nur auf dem Server), Form siehe normalisiereFrage.
 // Mit demo=true kommen aufgezeichnete Antworten (echte Auszüge), ohne Netzwerk: für Vorführungen bei Ausfall.
 export async function stelleFrage(frage, { demo = false } = {}) {
   if (demo) {
     await new Promise((fertig) => setTimeout(fertig, 900)) // wirkt wie eine echte Anfrage
-    return mockFrage(frage)
+    return normalisiereFrage(mockFrage(frage))
   }
   // Azure darf bis zu 30 s brauchen; wir geben 45 s Zeit
-  return anfrage('/api/v1/frage', { method: 'POST', body: { frage }, timeoutMs: 45000 })
+  return normalisiereFrage(await anfrage('/api/v1/frage', { method: 'POST', body: { frage }, timeoutMs: 45000 }))
+}
+
+// Verständliche Texte zu den Fehlercodes der Werkzeuge. Vor dem Status prüfen: Eine 503 aus der Suche ist kein
+// Ausfall des KI-Dienstes, auch wenn sie bei einer Frage auftritt.
+const TEXT_ZU_CODE = {
+  invalid_arguments: 'Die Eingabe wurde abgelehnt. Bitte den Text kürzen oder ändern.',
+  not_found: 'Diese Stelle wurde nicht gefunden.',
+  search_unavailable: 'Die Quellensuche ist gerade nicht verfügbar. Ihre Eingabe bleibt erhalten, bitte später erneut versuchen.',
+  deadline_exceeded: 'Die Quellensuche hat zu lange gebraucht. Ihre Eingabe bleibt erhalten, bitte erneut versuchen.',
+  result_budget_exceeded: 'Das Ergebnis ist zu umfangreich und kann nicht angezeigt werden.',
+  internal_error: 'Das Backend hat ein Problem. Bitte später erneut versuchen.',
 }
 
 // Verständliche Fehlermeldung statt technischem Text (siehe docs/frontend-api.md: Zustände und Fehler).
@@ -60,6 +109,9 @@ export function beschreibeFehler(error, bereich = 'backend') {
   }
   if (error instanceof TypeError) {
     return 'Das Backend ist nicht erreichbar. Bitte Verbindung prüfen.'
+  }
+  if (TEXT_ZU_CODE[error?.code]) {
+    return TEXT_ZU_CODE[error.code]
   }
   if (error?.status === 404) {
     return 'Diese Funktion ist auf dem Server noch nicht verfügbar.'

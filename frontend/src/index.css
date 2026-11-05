@@ -309,6 +309,14 @@ button:disabled {
   margin-top: 0.5rem;
 }
 
+.treffer__mehr {
+  margin: 0 0 0.5rem;
+}
+
+.treffer__mehr .knopf--leise {
+  margin-top: 0;
+}
+
 /* Mein Fall: Checkliste */
 .schritte {
   list-style: none;

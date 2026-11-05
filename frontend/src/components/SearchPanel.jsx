@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { QUERY_MAX, QUERY_MIN, beschreibeFehler, sucheLeistungen } from '../api.js'
+import { QUERY_MIN, SUCHE_MAX_BYTES, beschreibeFehler, darfWiederholen, getHealth, sucheWissen, utf8Bytes } from '../api.js'
 import HitCard from './HitCard.jsx'
 
 // Suchformular + Ergebnisliste. Zustände: idle (noch nichts gesucht), loading, ok, error.
@@ -10,6 +10,17 @@ export default function SearchPanel({ beispiele = [], startAnfrage = null }) {
   const [eingabe, setEingabe] = useState('')
   const [eingabeFehler, setEingabeFehler] = useState('') // Prüfung VOR dem Senden
   const [state, setState] = useState({ status: 'idle' })
+  const [wissenFehlt, setWissenFehlt] = useState(false)
+
+  // HTTP 200 heißt nicht „bereit“: nur ein ausdrückliches knowledge_ready zählt. Ist /health selbst nicht erreichbar,
+  // wissen wir nichts Sicheres und zeigen auch nichts an (die Suche meldet ihren Fehler dann selbst).
+  function pruefeWissen() {
+    getHealth()
+      .then((health) => setWissenFehlt(!health.wissenBereit))
+      .catch(() => setWissenFehlt(false))
+  }
+
+  useEffect(pruefeWissen, [])
 
   useEffect(() => {
     if (startAnfrage) {
@@ -24,18 +35,23 @@ export default function SearchPanel({ beispiele = [], startAnfrage = null }) {
     if (state.status === 'loading') return // wiederholtes Absenden verhindern
 
     const query = text.trim()
-    if (query.length < QUERY_MIN || query.length > QUERY_MAX) {
-      setEingabeFehler(`Bitte ${QUERY_MIN} bis ${QUERY_MAX} Zeichen eingeben.`)
+    if (query.length < QUERY_MIN) {
+      setEingabeFehler(`Bitte mindestens ${QUERY_MIN} Zeichen eingeben.`)
+      return
+    }
+    if (utf8Bytes(query) > SUCHE_MAX_BYTES) {
+      setEingabeFehler('Der Suchbegriff ist zu lang. Bitte kürzen Sie ihn.')
       return
     }
 
     setEingabeFehler('')
     setState({ status: 'loading', query })
+    pruefeWissen()
     try {
-      const data = await sucheLeistungen(query)
+      const data = await sucheWissen(query)
       setState({ status: 'ok', query, data })
     } catch (error) {
-      setState({ status: 'error', query, message: beschreibeFehler(error) })
+      setState({ status: 'error', query, message: beschreibeFehler(error), wiederholbar: darfWiederholen(error) })
     }
   }
 
@@ -63,7 +79,7 @@ export default function SearchPanel({ beispiele = [], startAnfrage = null }) {
             type="search"
             value={eingabe}
             onChange={(event) => setEingabe(event.target.value)}
-            maxLength={QUERY_MAX}
+            maxLength={SUCHE_MAX_BYTES}
             placeholder="z. B. Rehabilitation"
             aria-invalid={eingabeFehler ? 'true' : 'false'}
             aria-describedby={eingabeFehler ? 'suchbegriff-fehler' : undefined}
@@ -96,6 +112,7 @@ export default function SearchPanel({ beispiele = [], startAnfrage = null }) {
       </p>
 
       <div className="ergebnisse" aria-live="polite">
+        {wissenFehlt && <p className="meldung">Wissensbasis nicht verfügbar</p>}
         <Ergebnisse state={state} erneut={() => suche(state.query)} />
       </div>
     </section>
@@ -113,34 +130,49 @@ function Ergebnisse({ state, erneut }) {
     return (
       <div className="meldung meldung--fehler">
         <p>{state.message}</p>
-        <button type="button" onClick={erneut}>
-          Erneut versuchen
-        </button>
+        {state.wiederholbar && (
+          <button type="button" onClick={erneut}>
+            Erneut versuchen
+          </button>
+        )}
       </div>
     )
   }
 
-  const { hits, notice } = state.data
-  if (hits.length === 0) {
+  const { fundstellen, altbestand, nurStichwoerter, nichtDurchsuchbar, hinweis } = state.data
+  const hinweise = (
+    <>
+      {altbestand && <p className="hinweis">Eingeschränkter Bestand: nur PDF-Quellen</p>}
+      {nurStichwoerter && <p className="hinweis">Eingeschränkte Suche: nur Stichwörter</p>}
+    </>
+  )
+
+  if (fundstellen.length === 0) {
     return (
-      <p className="meldung">
-        Keine passende Fundstelle gefunden. Versuche einen anderen Suchbegriff.
-      </p>
+      <>
+        {hinweise}
+        <p className="meldung">
+          {nichtDurchsuchbar
+            ? 'Keine Fundstelle gefunden, einige Quellen sind derzeit nicht durchsuchbar'
+            : 'Keine passende Fundstelle gefunden. Versuchen Sie einen anderen Suchbegriff.'}
+        </p>
+      </>
     )
   }
 
   return (
     <>
+      {hinweise}
       <h3 className="ergebnisse__titel">
-        {hits.length === 1 ? '1 Fundstelle' : `${hits.length} Fundstellen`} für „{state.query}“
+        {fundstellen.length === 1 ? '1 Fundstelle' : `${fundstellen.length} Fundstellen`} für „{state.query}“
       </h3>
       <ul className="trefferliste">
-        {hits.map((hit, index) => (
-          <HitCard key={`${hit.source.document_id}-${hit.source.page}-${index}`} hit={hit} query={state.query} />
+        {fundstellen.map((fundstelle, index) => (
+          <HitCard key={`${fundstelle.id}-${index}`} fundstelle={fundstelle} query={state.query} />
         ))}
       </ul>
       <p className="hinweis">
-        Fundstellen sind keine bestätigten Leistungsansprüche. {notice}
+        Fundstellen sind keine bestätigten Leistungsansprüche. {hinweis}
       </p>
     </>
   )

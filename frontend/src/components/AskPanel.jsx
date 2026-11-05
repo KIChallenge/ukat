@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { QUERY_MAX, QUERY_MIN, beschreibeFehler, stelleFrage } from '../api.js'
+import { QUERY_MAX, QUERY_MIN, SUCHE_MAX_BYTES, beschreibeFehler, darfWiederholen, stelleFrage, utf8Bytes } from '../api.js'
 import AntwortAnzeige from './AntwortAnzeige.jsx'
 
 // Fragefunktion: Frage eingeben -> Antwort mit geprüften Zitaten und Quellen.
@@ -25,6 +25,11 @@ export default function AskPanel({ beispiele = [], demo, zeigeDemoSchalter = fal
       setEingabeFehler(`Bitte ${QUERY_MIN} bis ${QUERY_MAX} Zeichen eingeben.`)
       return
     }
+    // Das Backend sucht mit dem Fragetext; die Suche erlaubt höchstens 512 Bytes (Umlaute zählen doppelt).
+    if (utf8Bytes(frage) > SUCHE_MAX_BYTES) {
+      setEingabeFehler('Die Frage ist zu lang. Bitte kürzen Sie sie.')
+      return
+    }
 
     setEingabeFehler('')
     setWartezeit(0)
@@ -39,6 +44,7 @@ export default function AskPanel({ beispiele = [], demo, zeigeDemoSchalter = fal
         frage,
         message: beschreibeFehler(error, 'ki'),
         nichtVerfuegbar: error.status === 404,
+        wiederholbar: darfWiederholen(error),
       })
     }
   }
@@ -132,9 +138,11 @@ export default function AskPanel({ beispiele = [], demo, zeigeDemoSchalter = fal
           <div className="meldung meldung--fehler">
             <p>{state.message}</p>
             {wartezeit > 0 && <p>Erneut möglich in {wartezeit} s.</p>}
-            <button type="button" disabled={wartezeit > 0} onClick={() => frageStellen(state.frage)}>
-              Erneut versuchen
-            </button>{' '}
+            {state.wiederholbar && (
+              <button type="button" disabled={wartezeit > 0} onClick={() => frageStellen(state.frage)}>
+                Erneut versuchen
+              </button>
+            )}{' '}
             {state.nichtVerfuegbar && (
               <button type="button" onClick={demoEinschaltenUndWiederholen}>
                 Demo-Modus einschalten

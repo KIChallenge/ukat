@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useFall } from '../FallKontext.jsx'
 import { maxSchrittLaenge } from '../fall.js'
 import { lesbar } from '../text.js'
+import MehrLesen from './MehrLesen.jsx'
 
 // „Mein Fall“: eigene nächste Schritte (Checkliste), gemerkte Quellen und Druckansicht.
 export default function FallPanel({ person }) {
@@ -97,12 +98,8 @@ export default function FallPanel({ person }) {
             <li key={quelle.id} className="treffer">
               <h4 className="treffer__titel">{quelle.titel}</h4>
               <p className="treffer__auszug">{lesbar(quelle.auszug)}</p>
-              <p
-                className="treffer__quelle"
-                title={quelle.pruefsumme ? `Prüfsumme (SHA-256): ${quelle.pruefsumme}` : undefined}
-              >
-                Quelle: {quelle.datei} · PDF-Seite {quelle.seite}
-              </p>
+              <MehrLesen fundstelle={quelle} />
+              <p className="treffer__quelle">Quelle: {quelle.zitat}</p>
               <button type="button" className="knopf--leise nicht-drucken" onClick={() => vergessen(quelle.id)}>
                 Entfernen
               </button>

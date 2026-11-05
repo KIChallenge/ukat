@@ -12,7 +12,7 @@ repository may become public). Time stamps are Thu 5 Nov 2026, local time.
 | Live endpoints today | `/health` (old shape with `indexed_pages`) and `POST /api/v1/leistungen/suche` (old shape, 61 PDF pages). `/api/v1/tools/*`, `/api/v1/frage`, `/api/v1/statistik` return 404 (not deployed yet; Codex deploys and confirms). |
 | Contract | Source of truth is `docs/frontend-api.md` plus `knowledge/contracts/sv-lotse-tools.schema.json` and `.examples.json` on `private/codex/backend-ausbau` (changes often). Always `git fetch private` and read the file; never rely on chat summaries. |
 | Plans | `DEMO-PLAN.md` (internal strategy, written before the contract change; where it mentions `/zustaendigkeit`, `/antrag`, `/quellen` or German tool names, the contract wins). DEMO-PLAN section 4 "rows" are the build order from now on; the step numbers 0-6 below are history. |
-| UI code vs contract | The UI still uses the OLD shapes (`source.filename/page/sha256`, `hits`, `indexed_pages`) until the contract migration is done. |
+| UI code vs contract | Migrated (row 6c): `src/api/normalisieren.js` turns new AND old answers into one "Fundstelle" shape; components render only that. New paths are tested only with simulated responses until the endpoints are deployed. |
 | Keys | Azure and Voyage keys live only on the server. Never in the frontend, the repo or `VITE_*`. |
 | Rules | Address users with "Sie". No model label on recorded answers. Dev text only with `?praesentation=1`. Only ONE session edits this checkout at a time. `DEMO-PLAN.md` never goes into the public repo. |
 
@@ -42,15 +42,16 @@ Private tool calls need a server-side Bearer token: only through a local proxy h
 | File | Purpose |
 | --- | --- |
 | `main.jsx`, `App.jsx` | Entry; owns "who is logged in" and the font-size switch |
-| `api.js` | The only place that talks to the backend |
+| `api.js` | The only place that talks to the backend (also: search fallback decision, error texts) |
+| `api/normalisieren.js` | Pure adapter: `normalisiereSuche/Frage/Lesen/Health/Statistik`, `fehlerAusAntwort`, `speicherId`, `utf8Bytes` |
 | `text.js` | Pure helpers: `lesbar`, `teileNachTreffern`, `markiereBelege` |
 | `storage.js`, `praesentation.js` | localStorage with try/catch; `?praesentation=1` flag |
-| `fall.js`, `FallKontext.jsx` | "Mein Fall": helpers + React context (merken, schritte), storage `sv.fall.v1.<person>` |
+| `fall.js`, `FallKontext.jsx` | "Mein Fall": helpers + React context (merken, schritte), storage `sv.fall.v2.<person>` (v1 is converted once on load and then left untouched) |
 | `personas.js` | Demo personas (fictional; hero = Lena Berger) + guest |
-| `components/` | `Header`, `LoginScreen`, `Dashboard`, `AskPanel` + `AntwortAnzeige`, `SearchPanel`, `HitCard`, `FallPanel`, `MerkenKnopf`, `BackendStatus` |
-| `mock/` | Demo mode: `frageDaten.json` = recorded real search excerpts (OLD shape, not AI answers; the UI labels them) |
+| `components/` | `Header`, `LoginScreen`, `Dashboard`, `AskPanel` + `AntwortAnzeige`, `SearchPanel`, `HitCard`, `MehrLesen`, `FallPanel`, `MerkenKnopf`, `BackendStatus` |
+| `mock/` | Demo mode: `frageDaten.json` = recorded real search excerpts (new `/frage` shape, `read: null`, not AI answers; the UI labels them) |
 
-## 4. Backend contract (NEW; the UI is not migrated yet, see status row 6c)
+## 4. Backend contract (NEW; the UI is migrated, see status row 6c)
 - Tools: `POST /api/v1/tools/{name}` (names are English: `search_knowledge`, `read_law_section`, `read_source_page`,
   `list_sources`, `list_benefits`, `get_benefit`, `lookup_medication`, `list_forms`, `get_form`; private: `get_profile`,
   `update_profile`, `list_documents`, `extract_document_facts`, `prefill_form`). `GET /api/v1/tools` lists them with `available`.
@@ -65,6 +66,8 @@ Private tool calls need a server-side Bearer token: only through a local proxy h
   Public site: private results only as recorded fixtures. Only synthetic data. nginx upload limit still 64 KiB.
 - Transition: `POST /api/v1/leistungen/suche` keeps the old `{query, hits, notice}` shape (old PDF-only index). Use as fallback while new endpoints return 404.
 - Search can run degraded (keyword only, `degraded: true`): show a neutral notice, keep results.
+- Contract vs backend code (seen on `private/codex/backend-ausbau`, 5 Nov): the examples file shows `read.args.offset` = `next_offset`, `tools/search.py` sets it to the START of the shown passage. `MehrLesen` handles both (known start of the text is not appended twice). `content_complete` is false for every window with offset > 0, so "done" means `next_offset === null`. `/frage` runs `search_knowledge` with the question, so a question over 512 bytes is rejected too (checked in the UI).
+- Known open point: `match` is per passage, so a healthy hybrid search can return `keyword`-only or `semantic`-only hits. The notice rule "match is not hybrid" (row 6c) can then show "nur Stichwörter" without any outage; one line in `normalisiereSuche` if the team wants `degraded` only.
 - Embeddings: Voyage (public sources only). LLM: Azure `gpt-5-4-mini`. Uploaded documents are processed only by Azure. Embedded Qdrant = one server worker, so expect limited concurrency.
 
 ## 5. Conventions
@@ -80,7 +83,7 @@ Private tool calls need a server-side Bearer token: only through a local proxy h
 | --- | --- | --- |
 | steps 0-6 | Setup, Vite+React, status, search, design + demo login, ask mode, "Mein Fall" | done |
 | 6b | Truth fixes (DEMO-PLAN rank 1) | done (`90a4fd4`) |
-| **6c** | **Contract migration**: adapter for the new shapes with fallback to the old search; health, errors, read-more, degraded notice, statistik normaliser; recorded data and "Mein Fall" storage migrated | **next** |
+| 6c | Contract migration: adapter for the new shapes with fallback to the old search; health, errors, read-more, degraded notice, statistik normaliser (`getStatistik`, no screen); recorded data and "Mein Fall" storage migrated | done. Tested for real: old search fallback, `/frage` 404 + demo mode, old `/health`, v1->v2. Only simulated with fetch overrides (endpoints return 404 live): `search_knowledge`, readers, new `/frage`, new `/health`, tool errors. `getStatistik` only checked as a pure normaliser. **Re-test on a real backend after deployment.** |
 | rank 2 | Grenze + Nicht-belegt states (client pattern, referral) | planned (independent of design) |
 | UI direction | Messenger + live Fall-Akte vs guided path: decided by Opus checkpoint A2 into `frontend/UI-DIRECTION.md` | pending (do before rank 4/5) |
 | rank 3 | Replay layer with Samuel's recorded fixtures in the NEW contract shape | waiting for Samuel |

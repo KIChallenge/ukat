@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState } from 'react'
-import { ausTreffer, ladeFall, maxSchrittLaenge, neueId, speichereFall, treffernId } from './fall.js'
+import { speicherId } from './api/normalisieren.js'
+import { ausFundstelle, ladeFall, maxSchrittLaenge, neueId, speichereFall } from './fall.js'
 
 // Ein gemeinsamer „Fall“ für alle Bereiche der Startseite (Suche, Fragen, Mein Fall).
 // Ein Context verhindert, dass wir die Funktionen durch jede Komponente einzeln weiterreichen müssen.
@@ -14,8 +15,8 @@ export function FallProvider({ personId, children }) {
   }, [personId, fall])
 
   const aktionen = {
-    merken(treffer) {
-      const eintrag = ausTreffer(treffer)
+    merken(fundstelle) {
+      const eintrag = ausFundstelle(fundstelle)
       setFall((alt) =>
         alt.gemerkt.some((q) => q.id === eintrag.id) ? alt : { ...alt, gemerkt: [...alt.gemerkt, eintrag] },
       )
@@ -23,8 +24,8 @@ export function FallProvider({ personId, children }) {
     vergessen(id) {
       setFall((alt) => ({ ...alt, gemerkt: alt.gemerkt.filter((q) => q.id !== id) }))
     },
-    istGemerkt(treffer) {
-      const id = treffernId(treffer)
+    istGemerkt(fundstelle) {
+      const id = speicherId(fundstelle)
       return fall.gemerkt.some((q) => q.id === id)
     },
     schrittHinzufuegen(text) {

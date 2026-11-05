@@ -39,13 +39,15 @@ export default function BackendStatus() {
 function tone(state) {
   if (state.status === 'loading') return 'laden'
   if (state.status === 'error') return 'fehler'
-  return state.data.knowledge_ready ? 'ok' : 'warnung'
+  return state.data.wissenBereit && state.data.laufzeitBereit !== false ? 'ok' : 'warnung'
 }
 
 function text(state) {
   if (state.status === 'loading') return 'Verbinde mit dem Backend …'
   if (state.status === 'error') return state.message
-  const { knowledge_ready, indexed_pages, version } = state.data
-  if (!knowledge_ready) return 'Die Wissensbasis ist noch nicht importiert.'
-  return `Backend erreichbar · Wissensbasis bereit (${indexed_pages} Seiten) · Version ${version}`
+  const { laufzeitBereit, wissenBereit, seiten, version } = state.data
+  if (laufzeitBereit === false) return 'Backend erreichbar, aber die Laufzeit ist nicht bereit.'
+  if (!wissenBereit) return 'Wissensbasis nicht verfügbar.'
+  const umfang = seiten === null ? '' : ` (${seiten} Seiten)`
+  return `Backend erreichbar · Wissensbasis bereit${umfang}${version ? ` · Version ${version}` : ''}`
 }
