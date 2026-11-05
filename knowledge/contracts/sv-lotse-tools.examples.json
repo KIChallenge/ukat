@@ -367,6 +367,25 @@
         ]
       },
       "why": "there is no diagnosis fact type"
+    },
+    {
+      "tool": "list_sources",
+      "name": "core-laws",
+      "valid": true,
+      "input": {
+        "source_type": "law",
+        "tier": "core",
+        "limit": 50
+      }
+    },
+    {
+      "tool": "list_sources",
+      "name": "limit-too-high",
+      "valid": false,
+      "input": {
+        "limit": 500
+      },
+      "why": "limit is 1–100"
     }
   ],
   "response_cases": [
@@ -889,6 +908,26 @@
           "message": "The document is still being processed. Try again shortly.",
           "retryable": true
         }
+      }
+    },
+    {
+      "tool": "list_sources",
+      "name": "pdf-sources",
+      "output": {
+        "total": 1,
+        "limit": 50,
+        "offset": 0,
+        "sources": [
+          {
+            "source_id": "oegk_serviceratgeber_2026",
+            "source_type": "guide",
+            "title": "Die ÖGK im Überblick – Leistungen und Services 2026",
+            "abbreviation": "ÖGK Serviceratgeber 2026",
+            "unit_count": 59,
+            "as_of": "2026-01-01",
+            "searchable": true
+          }
+        ]
       }
     }
   ]

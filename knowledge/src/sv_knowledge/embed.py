@@ -30,7 +30,7 @@ def _est_tokens(text: str) -> int:
 class EmbeddingCache:
     def __init__(self, path: Path):
         path.parent.mkdir(parents=True, exist_ok=True)
-        self.conn = sqlite3.connect(path)
+        self.conn = sqlite3.connect(path, check_same_thread=False)
         self.conn.execute(
             "CREATE TABLE IF NOT EXISTS embeddings (profile TEXT, input_type TEXT, text_hash TEXT, vector BLOB,"
             " PRIMARY KEY (profile, input_type, text_hash))"

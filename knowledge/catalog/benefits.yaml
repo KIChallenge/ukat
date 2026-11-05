@@ -1,0 +1,528 @@
+# SV-Lotse benefit catalogue (curated, step 3).
+#
+# Every condition, responsibility and amount must be backed by a reference the
+# build can resolve:
+#   {law: <law_id>, number: "<§>", unit: PARA|ART|..., cite: "<display citation>"}
+#   {source: <pdf source_id>, page: <PDF page>}
+#   {form: <form_id>, page: <PDF page>}          (form descriptions follow in step 4)
+# Facts that are not in the provided sources go to `unknowns`, never into the text.
+# `search_phrases`: typical user phrasings; used for retrieval only, never shown as facts.
+# Language: plain German for insured persons.
+
+- benefit_id: pflegegeld
+  name: Pflegegeld
+  category: pflege_unterstuetzung
+  life_situations: [pflegebedarf, angehoerige_unterstuetzen, nach_krankenhausaufenthalt, chronische_erkrankung]
+  summary: >-
+    Monatliche Geldleistung, wenn jemand wegen einer körperlichen, geistigen oder psychischen
+    Beeinträchtigung voraussichtlich mindestens sechs Monate ständig Betreuung und Hilfe braucht.
+    Die Höhe hängt von der Pflegegeldstufe (1 bis 7) ab.
+  key_conditions:
+    - text: Der Betreuungs- und Hilfsbedarf dauert voraussichtlich mindestens sechs Monate.
+      basis: {law: BPGG, number: "4", cite: "§ 4 Abs. 1 BPGG"}
+    - text: Für Stufe 1 muss der Pflegebedarf durchschnittlich mehr als 65 Stunden im Monat betragen; höhere Stufen setzen mehr Stunden voraus.
+      basis: {law: BPGG, number: "4", cite: "§ 4 Abs. 2 BPGG"}
+    - text: Ein Anspruch entsteht nicht automatisch durch eine bestimmte Erkrankung, sondern hängt vom festgestellten Pflegebedarf ab.
+      basis: {law: BPGG, number: "4", cite: "§ 4 BPGG"}
+  responsible:
+    - authority: pva
+      applies_when: Personen mit Pension der Pensionsversicherungsanstalt sowie weitere in § 22 Abs. 1 Z 5 BPGG genannte Personengruppen.
+    - authority: svs
+      applies_when: Personen mit Pension der Sozialversicherungsanstalt der Selbständigen.
+    - authority: bvaeb
+      applies_when: Beamtinnen und Beamte im Ruhestand sowie Pensionen der BVAEB.
+  responsible_basis: {law: BPGG, number: "22", cite: "§ 22 Abs. 1 BPGG"}
+  how_to_apply:
+    - Antrag beim zuständigen Träger stellen (in der Regel jener, der die Pension auszahlt).
+    - Familienmitglieder oder Haushaltsangehörige dürfen den Antrag auch ohne Vollmacht stellen.
+    - Wird der Antrag bei einer anderen Stelle eingebracht, wird er an den zuständigen Träger weitergeleitet und gilt als rechtzeitig gestellt.
+    - Danach wird der Pflegebedarf begutachtet; die Einstufung entscheidet über die Höhe.
+  how_to_apply_basis: {law: BPGG, number: "25", cite: "§ 25 Abs. 1 und 2 BPGG"}
+  forms: [pva_pflegegeld]
+  required_documents:
+    - Bei anderer Staatsbürgerschaft als Österreich ein Nachweis der Aufenthaltsberechtigung.
+  required_documents_basis: {form: pva_pflegegeld, page: 1}
+  legal_basis:
+    - {law: BPGG, number: "4", cite: "§ 4 BPGG"}
+    - {law: BPGG, number: "5", cite: "§ 5 BPGG"}
+    - {law: BPGG, number: "22", cite: "§ 22 BPGG"}
+    - {law: BPGG, number: "25", cite: "§ 25 BPGG"}
+  conditions:
+    - text: "Stufen nach Pflegebedarf pro Monat: Stufe 1 mehr als 65 Stunden, Stufe 2 mehr als 95, Stufe 3 mehr als 120, Stufe 4 mehr als 160, Stufe 5 bis 7 mehr als 180 Stunden mit zusätzlichen Voraussetzungen."
+      basis: {law: BPGG, number: "4", cite: "§ 4 Abs. 2 BPGG"}
+    - text: Ein neuer Antrag auf Erhöhung innerhalb eines Jahres nach der letzten Entscheidung ist nur bei glaubhafter wesentlicher Änderung möglich.
+      basis: {law: BPGG, number: "25", cite: "§ 25 Abs. 4 BPGG"}
+  related_benefits: [medizinische_hauskrankenpflege, fsw_pflege_betreuung_wien]
+  unknowns:
+    - Die aktuellen monatlichen Beträge je Stufe für 2026 werden jährlich per Verordnung festgestellt und sind in den bereitgestellten Quellen nicht enthalten (§ 5 BPGG nennt nur die Grundbeträge).
+    - Welcher Träger im Einzelfall zuständig ist, hängt von der Pension bzw. dem Versicherungsverhältnis ab.
+  search_phrases:
+    - Meine Mutter braucht Hilfe im Alltag
+    - Mein Vater kommt allein nicht mehr zurecht
+    - Angehörige pflegen und Geld für die Pflege bekommen
+    - chronisch krank und braucht ständig Unterstützung
+  as_of: "2026-01-01"
+
+- benefit_id: medizinische_rehabilitation
+  name: Medizinische Rehabilitation
+  category: behandlung_reha_nachsorge
+  life_situations: [nach_krankenhausaufenthalt, chronische_erkrankung, arbeitsunfall]
+  summary: >-
+    Aufenthalt in einem Rehabilitationszentrum oder ambulante Rehabilitation, damit Sie wieder möglichst
+    ohne fremde Hilfe leben können. Sie muss im Vorhinein beantragt werden und braucht eine medizinische
+    Begründung Ihrer Ärztin bzw. Ihres Arztes.
+  key_conditions:
+    - text: Antrag im Vorhinein (Antrag auf Rehabilitations-, Kur- bzw. Erholungsaufenthalt).
+      basis: {source: oegk_serviceratgeber_2026, page: 25}
+    - text: Medizinische Begründung durch die behandelnde Ärztin bzw. den behandelnden Arzt.
+      basis: {source: oegk_serviceratgeber_2026, page: 25}
+    - text: Der Versicherungsträger prüft und bewilligt den Antrag.
+      basis: {source: oegk_serviceratgeber_2026, page: 25}
+  responsible:
+    - authority: oegk
+      applies_when: Medizinische Rehabilitation aus der Krankenversicherung (§ 154a ASVG); die ÖGK prüft und bewilligt den Antrag.
+    - authority: pva
+      applies_when: Rehabilitation aus der Pensionsversicherung, wenn die Person dort leistungszugehörig ist.
+    - authority: auva
+      applies_when: Nach einem Arbeitsunfall oder bei einer Berufskrankheit; der Antrag wird an den Unfallversicherungsträger übermittelt.
+  responsible_basis: {law: RRK_2021, number: "5", cite: "§ 5 RRK 2021"}
+  how_to_apply:
+    - Antrag gemeinsam mit der behandelnden Ärztin bzw. dem behandelnden Arzt vorbereiten.
+    - Den ärztlichen Teil des Antrags ausfüllen lassen (medizinische Begründung).
+    - Antrag beim zuständigen Träger einreichen und die Bewilligung abwarten.
+  how_to_apply_basis: {source: oegk_serviceratgeber_2026, page: 25}
+  forms: [sv_reha_kur_antrag]
+  required_documents:
+    - Medizinische Begründung der behandelnden Ärztin bzw. des behandelnden Arztes.
+  required_documents_basis: {source: oegk_serviceratgeber_2026, page: 25}
+  legal_basis:
+    - {law: ASVG, number: "154a", cite: "§ 154a ASVG"}
+    - {law: RRK_2021, number: "5", cite: "§ 5 RRK 2021"}
+    - {law: RRK_2021, number: "12", cite: "§ 12 RRK 2021"}
+    - {law: RRK_2021, number: "12a", cite: "§ 12a RRK 2021"}
+  amounts:
+    - label: "Zuzahlung je Tag bei stationärer Reha (höchstens 28 Tage im Kalenderjahr), Bruttoeinkommen bis 1.889,77 Euro"
+      value: "11,06 Euro"
+      as_of: "2026-01-01"
+      basis: {source: oegk_serviceratgeber_2026, page: 25}
+    - label: "Zuzahlung je Tag, Bruttoeinkommen 1.889,78 bis 2.471,16 Euro"
+      value: "18,96 Euro"
+      as_of: "2026-01-01"
+      basis: {source: oegk_serviceratgeber_2026, page: 25}
+    - label: "Zuzahlung je Tag, Bruttoeinkommen über 2.471,16 Euro"
+      value: "26,87 Euro"
+      as_of: "2026-01-01"
+      basis: {source: oegk_serviceratgeber_2026, page: 25}
+  conditions:
+    - text: "Keine Zuzahlung unter anderem bei geringem Einkommen (bis 1.308,39 Euro brutto), bei Ausgleichszulage, für Kinder und Jugendliche unter 18 sowie bei onkologischer und familienorientierter Rehabilitation für Sekundärpatientinnen und -patienten."
+      basis: {source: oegk_serviceratgeber_2026, page: 25}
+    - text: Es gibt stationäre, ambulante und Telerehabilitation.
+      basis: {law: RRK_2021, number: "12a", cite: "§§ 12, 12a, 12b RRK 2021"}
+  related_benefits: [fahrtkostenzuschuss, krankentransport]
+  sources:
+    - {source: oegk_serviceratgeber_2026, page: 25}
+  unknowns:
+    - Welcher Träger zuständig ist, hängt vom Versicherungsverhältnis ab und wird vor der Antragstellung geklärt.
+    - Ob die medizinischen Voraussetzungen erfüllt sind, beurteilen Ärztin bzw. Arzt und der Versicherungsträger.
+  search_phrases:
+    - Im Entlassungsbrief wird eine Reha empfohlen
+    - Reha nach dem Krankenhaus beantragen
+    - wieder fit werden nach einer Operation oder Krankheit
+  as_of: "2026-01-01"
+
+- benefit_id: medizinische_hauskrankenpflege
+  name: Medizinische Hauskrankenpflege
+  category: pflege_unterstuetzung
+  life_situations: [nach_krankenhausaufenthalt, pflegebedarf, chronische_erkrankung]
+  summary: >-
+    Medizinische Pflege zu Hause statt im Spital durch diplomierte Pflegekräfte, z. B. Wundversorgung,
+    Injektionen oder Sondenernährung. Sie erfolgt nur auf ärztliche Anordnung.
+  key_conditions:
+    - text: Nur auf ärztliche Anordnung; durchgeführt vom gehobenen Dienst für Gesundheits- und Krankenpflege.
+      basis: {source: oegk_serviceratgeber_2026, page: 25}
+    - text: Umfasst keine Grundpflege (z. B. Körperpflege) und keine Haushaltshilfe wie Putzen oder Kochen.
+      basis: {source: oegk_serviceratgeber_2026, page: 25}
+    - text: Für denselben Versicherungsfall höchstens vier Wochen; länger nur mit Bewilligung des Medizinischen Dienstes.
+      basis: {source: oegk_serviceratgeber_2026, page: 25}
+  responsible:
+    - authority: oegk
+      applies_when: ÖGK-Versicherte und ihre Angehörigen.
+  responsible_basis: {source: oegk_serviceratgeber_2026, page: 25}
+  how_to_apply:
+    - Die Ärztin bzw. der Arzt ordnet die Hauskrankenpflege an.
+    - Für eine Dauer über vier Wochen ist eine Bewilligung des Medizinischen Dienstes nötig.
+  how_to_apply_basis: {source: oegk_serviceratgeber_2026, page: 25}
+  forms: []
+  required_documents:
+    - Ärztliche Anordnung.
+  required_documents_basis: {source: oegk_serviceratgeber_2026, page: 25}
+  legal_basis:
+    - {law: ASVG, number: "151", cite: "§ 151 ASVG"}
+    - {law: KrankenO_OEGK_2025, number: "48", cite: "§ 48 KrankenO ÖGK 2025"}
+  related_benefits: [fsw_pflege_betreuung_wien, pflegegeld]
+  unknowns:
+    - Grundpflege und Alltagshilfe (Körperpflege, Haushalt, Einkauf) sind nicht enthalten; dafür kommen soziale Dienste in Frage (in Wien z. B. über den FSW).
+  search_phrases:
+    - Krankenschwester kommt nach Hause
+    - Wundversorgung zu Hause nach dem Spital
+    - Pflege zu Hause nach der Entlassung
+  as_of: "2026-01-01"
+
+- benefit_id: fsw_pflege_betreuung_wien
+  name: Pflege und Betreuung in Wien (Fonds Soziales Wien)
+  category: pflege_unterstuetzung
+  life_situations: [pflegebedarf, angehoerige_unterstuetzen, nach_krankenhausaufenthalt]
+  regions: [wien]
+  summary: >-
+    Der Fonds Soziales Wien fördert Leistungen der Pflege und Betreuung, zum Beispiel Pflege und Betreuung
+    zu Hause, Tageszentren, Senior:innen-Wohngemeinschaften, Wohn- und Pflegehäuser, Kurzzeitpflege und
+    Entlastung für Angehörige. Dafür wird ein Antrag auf Förderung gestellt.
+  key_conditions:
+    - text: "Gefördert werden Leistungen der Pflege und Betreuung, u. a.: Pflege und Betreuung zu Hause, Tagesbetreuung, Senior:innen-Wohngemeinschaft, Wohn- und Pflegehäuser, Kurzzeitpflege, Urlaubspflege, Entlastung für Angehörige."
+      basis: {form: fsw_foerderung_leistungen, page: 1}
+  responsible:
+    - authority: fsw
+      applies_when: Förderung von Pflege- und Betreuungsleistungen in Wien.
+  responsible_basis: {form: fsw_foerderung_leistungen, page: 1}
+  how_to_apply:
+    - Antrag auf Förderung von Leistungen beim FSW-Kund:innenservice stellen (Guglgasse 7–9, 1030 Wien, Tel. 01 24 5 24).
+    - Für Wohn- und Pflegehäuser zusätzlich die Beilage „Einrichtungswunsch“ ausfüllen.
+    - Für Senior:innen-Wohngemeinschaften gibt es eine eigene Bedarfsmeldung.
+  how_to_apply_basis: {form: fsw_foerderung_leistungen, page: 1}
+  forms: [fsw_foerderung_leistungen, fsw_einrichtungswunsch, fsw_wg_bedarfsmeldung]
+  required_documents: []
+  legal_basis: []
+  related_benefits: [pflegegeld, medizinische_hauskrankenpflege]
+  unknowns:
+    - Kostenbeiträge und Voraussetzungen im Detail sind in den bereitgestellten Quellen nicht beschrieben; der FSW berät dazu.
+  search_phrases:
+    - Hilfe im Haushalt und beim Duschen in Wien
+    - mobile Pflege und Heimhilfe organisieren
+    - Pflegeheim oder Seniorenwohngemeinschaft in Wien
+    - Angehörige brauchen Entlastung bei der Pflege
+  as_of: "2026-05-01"
+
+- benefit_id: rezeptgebuehrenbefreiung
+  name: Befreiung von der Rezeptgebühr
+  category: soziale_finanzielle_unterstuetzung
+  life_situations: [geringes_einkommen, chronische_erkrankung, nach_krankenhausaufenthalt]
+  summary: >-
+    Wer wenig Einkommen hat, muss für Medikamente auf Kassenrezept keine Rezeptgebühr zahlen. Manche
+    Gruppen sind automatisch befreit, andere können die Befreiung beantragen.
+  key_conditions:
+    - text: Ohne Antrag befreit sind z. B. Bezieherinnen und Bezieher einer Ausgleichszulage oder von Mindestsicherung bzw. Sozialhilfe.
+      basis: {source: oegk_serviceratgeber_2026, page: 22}
+    - text: "Mit Antrag: wenn die monatlichen Nettoeinkünfte 1.308,39 Euro (alleinstehend) bzw. 2.064,12 Euro (Ehepaare, eingetragene Partnerschaft, Lebensgemeinschaft) nicht übersteigen; plus 201,88 Euro je Kind unter bestimmten Voraussetzungen."
+      basis: {source: oegk_serviceratgeber_2026, page: 22}
+    - text: "Bei krankheitsbedingt überdurchschnittlichen Ausgaben gelten höhere Grenzen: 1.504,65 Euro bzw. 2.373,74 Euro netto pro Monat."
+      basis: {source: oegk_serviceratgeber_2026, page: 22}
+  responsible:
+    - authority: oegk
+      applies_when: ÖGK-Versicherte (bei anderen Krankenversicherungen der jeweilige Träger).
+  responsible_basis: {law: RRZ_2008, number: "4", cite: "§ 4 RRZ 2008"}
+  how_to_apply:
+    - Antrag auf Befreiung beim Krankenversicherungsträger stellen.
+    - Das Einkommen aller im gemeinsamen Haushalt lebenden Personen wird berücksichtigt (Partner:in voll, andere Personen teilweise).
+  how_to_apply_basis: {law: RRZ_2008, number: "4", cite: "§ 4 Abs. 1 und 5 RRZ 2008"}
+  forms: []
+  required_documents:
+    - Nachweise über das Nettoeinkommen aller im Haushalt lebenden Personen.
+  required_documents_basis: {law: KrankenO_OEGK_2025, number: "29", cite: "§ 29 KrankenO ÖGK 2025"}
+  legal_basis:
+    - {law: RRZ_2008, number: "3", cite: "§ 3 RRZ 2008"}
+    - {law: RRZ_2008, number: "4", cite: "§ 4 RRZ 2008"}
+    - {law: RRZ_2008, number: "13", cite: "§ 13 RRZ 2008"}
+  conditions:
+    - text: Ein Antrag auf Rezeptgebührenbefreiung gilt gleichzeitig als Antrag auf Befreiung vom Service-Entgelt (e-card).
+      basis: {law: RRZ_2008, number: "9", cite: "§ 9 RRZ 2008"}
+    - text: Unabhängig davon gibt es eine Obergrenze für bezahlte Rezeptgebühren im Jahr (Befreiung wegen Überschreitung der Obergrenze).
+      basis: {law: RRZ_2008, number: "13", cite: "§ 13 RRZ 2008"}
+  related_benefits: [fahrtkostenzuschuss, unterstuetzungsfonds]
+  sources:
+    - {source: oegk_serviceratgeber_2026, page: 22}
+  unknowns:
+    - Der Rezeptgebühren-Betrag 2026 ist in den bereitgestellten Quellen nicht ausgewiesen.
+  search_phrases:
+    - Medikamente sind zu teuer
+    - kleine Pension und viele Rezepte
+    - keine Rezeptgebühr zahlen
+  as_of: "2026-01-01"
+
+- benefit_id: fahrtkostenzuschuss
+  name: Zuschuss zu Fahrtkosten (Reisekosten)
+  category: behandlung_reha_nachsorge
+  life_situations: [geringes_einkommen, chronische_erkrankung, nach_krankenhausaufenthalt]
+  summary: >-
+    Die ÖGK ersetzt Fahrtkosten zu Ärztin oder Arzt, Krankenhaus, Rehabilitation und weiteren Behandlungen,
+    wenn Sie von der Rezeptgebühr befreit sind und der Weg mehr als 20 Kilometer beträgt. Für Fahrten zu
+    Dialyse, Chemo- oder Strahlentherapie gilt das auch ohne Rezeptgebührenbefreiung.
+  key_conditions:
+    - text: Voraussetzung ist grundsätzlich eine Befreiung von der Rezeptgebühr wegen sozialer Schutzbedürftigkeit (nicht die Rezeptgebühren-Obergrenze).
+      basis: {law: Satzung_OEGK_2025, number: "46", cite: "§ 46 Abs. 2 Satzung ÖGK 2025"}
+    - text: Fahrten außerhalb des Ortsgebiets und mehr als 20 Kilometer zwischen Wohnort und nächstgelegener geeigneter Behandlungsstelle.
+      basis: {law: Satzung_OEGK_2025, number: "46", cite: "§ 46 Abs. 2 Satzung ÖGK 2025"}
+    - text: Für Fahrten zu Dialyse, Chemo- oder Strahlentherapie und ausgewählte Reha-Fahrten werden die Kosten auch ohne Rezeptgebührenbefreiung ersetzt.
+      basis: {form: oegk_fahrtkostenzuschuss_wien, page: 2}
+  responsible:
+    - authority: oegk
+      applies_when: ÖGK-Versicherte und ihre Angehörigen.
+  responsible_basis: {law: Satzung_OEGK_2025, number: "46", cite: "§ 46 Satzung ÖGK 2025"}
+  how_to_apply:
+    - Behandlungen von der Einrichtung bzw. Behandlerin oder Behandler auf dem Antrag bestätigen lassen (pro Fahrt ein Stempel).
+    - Antrag mit Kopien der Unterlagen bzw. Belege bei der ÖGK einreichen; die Überweisung erfolgt auf Ihr Konto.
+  how_to_apply_basis: {form: oegk_fahrtkostenzuschuss_wien, page: 1}
+  forms: [oegk_fahrtkostenzuschuss_wien]
+  required_documents:
+    - Bestätigung der Behandlungen durch die Einrichtung bzw. Behandlerin oder Behandler.
+    - Vorhandene Unterlagen zur Behandlung und Belege der tatsächlichen Kosten in Kopie.
+  required_documents_basis: {form: oegk_fahrtkostenzuschuss_wien, page: 1}
+  legal_basis:
+    - {law: Satzung_OEGK_2025, number: "46", cite: "§ 46 Satzung ÖGK 2025"}
+  amounts:
+    - label: Mehr als 20 bis 50 Kilometer, pro Strecke
+      value: "7,20 Euro (mit Begleitperson 10,80 Euro)"
+      as_of: "2024-01-01"
+      basis: {form: oegk_fahrtkostenzuschuss_wien, page: 2}
+    - label: Über 50 Kilometer, pro Kilometer
+      value: "0,13 Euro (mit Begleitperson 0,22 Euro)"
+      as_of: "2024-01-01"
+      basis: {form: oegk_fahrtkostenzuschuss_wien, page: 2}
+  conditions:
+    - text: Kosten für eine Begleitperson werden für Kinder unter 15 Jahren und bei ärztlich bestätigter Notwendigkeit ersetzt.
+      basis: {law: Satzung_OEGK_2025, number: "46", cite: "§ 46 Abs. 3 Satzung ÖGK 2025"}
+    - text: Es muss die nächstgelegene geeignete Vertragspartnerin bzw. der nächstgelegene Vertragspartner aufgesucht werden; ersetzt werden höchstens die tatsächlichen Kosten.
+      basis: {form: oegk_fahrtkostenzuschuss_wien, page: 2}
+  related_benefits: [rezeptgebuehrenbefreiung, krankentransport, medizinische_rehabilitation]
+  unknowns:
+    - Das bereitgestellte Formular gilt für die ÖGK in Wien; andere Bundesländer verwenden eigene Formulare.
+  search_phrases:
+    - Wer zahlt die Fahrt zur Bestrahlung oder Chemotherapie
+    - Fahrtkosten zum Arzt oder ins Krankenhaus ersetzt bekommen
+    - weite Anreise zur Behandlung
+  as_of: "2026-01-01"
+
+- benefit_id: krankentransport
+  name: Krankentransport
+  category: behandlung_reha_nachsorge
+  life_situations: [nach_krankenhausaufenthalt, chronische_erkrankung, pflegebedarf]
+  summary: >-
+    Die ÖGK übernimmt Transportkosten im Inland, wenn eine ärztliche Transportanweisung bestätigt, dass Sie
+    sich nicht selbst außerhalb der Wohnung fortbewegen können (gehunfähig sind).
+  key_conditions:
+    - text: Ärztliche Transportanweisung über die Gehunfähigkeit.
+      basis: {law: Satzung_OEGK_2025, number: "47", cite: "§ 47 Abs. 1 Satzung ÖGK 2025"}
+    - text: Gehunfähig ist, wer sich außerhalb der Wohnung auch nicht in Begleitung oder mit Gehhilfe fortbewegen kann.
+      basis: {law: Satzung_OEGK_2025, number: "47", cite: "§ 47 Abs. 1b Satzung ÖGK 2025"}
+    - text: Fehlende öffentliche Verkehrsmittel oder eine fehlende Begleitperson allein begründen keine Kostenübernahme.
+      basis: {law: Satzung_OEGK_2025, number: "47", cite: "§ 47 Abs. 1a Satzung ÖGK 2025"}
+  responsible:
+    - authority: oegk
+      applies_when: ÖGK-Versicherte und ihre Angehörigen.
+  responsible_basis: {law: Satzung_OEGK_2025, number: "47", cite: "§ 47 Satzung ÖGK 2025"}
+  how_to_apply:
+    - Die Ärztin bzw. der Arzt stellt eine Transportanweisung aus und begründet die Notwendigkeit medizinisch.
+    - Mit der Anweisung den Transport organisieren; die Kosten werden in Höhe der Vertragstarife übernommen.
+  how_to_apply_basis: {source: oegk_serviceratgeber_2026, page: 32}
+  forms: []
+  required_documents:
+    - Ärztliche Transportanweisung.
+  required_documents_basis: {law: Satzung_OEGK_2025, number: "47", cite: "§ 47 Abs. 1 Satzung ÖGK 2025"}
+  legal_basis:
+    - {law: Satzung_OEGK_2025, number: "47", cite: "§ 47 Satzung ÖGK 2025"}
+  related_benefits: [fahrtkostenzuschuss]
+  sources:
+    - {source: oegk_serviceratgeber_2026, page: 32}
+  unknowns:
+    - Ob eine Gehunfähigkeit vorliegt, beurteilt ausschließlich die Ärztin bzw. der Arzt.
+  search_phrases:
+    - kann nicht gehen und muss ins Krankenhaus
+    - Rettung oder Krankentransport zur Behandlung
+  as_of: "2026-01-01"
+
+- benefit_id: vorsorgeuntersuchung
+  name: Vorsorgeuntersuchung
+  category: vorsorge_praevention
+  life_situations: [gesundheit_vorsorge]
+  summary: >-
+    Kostenloser Gesundheits-Check für Personen ab 18 Jahren, meist bei der Hausärztin oder dem Hausarzt.
+    Er dient der Früherkennung und gibt Tipps für einen gesünderen Lebensstil.
+  key_conditions:
+    - text: Für Personen ab 18 Jahren kostenlos.
+      basis: {source: oegk_serviceratgeber_2026, page: 12}
+  responsible:
+    - authority: aerztin_arzt
+      applies_when: Hausärztinnen und Hausärzte, viele Gesundheitseinrichtungen der Sozialversicherung sowie manche Fachärztinnen und Fachärzte und Wahlärztinnen und Wahlärzte mit VU-Vertrag.
+  responsible_basis: {source: oegk_serviceratgeber_2026, page: 12}
+  how_to_apply:
+    - Termin bei der Hausärztin bzw. beim Hausarzt oder in einer Gesundheitseinrichtung der Sozialversicherung vereinbaren.
+    - Zuerst wird ein Fragebogen ausgefüllt (z. B. zu Vorerkrankungen, familiärer Vorbelastung, Bewegung).
+  how_to_apply_basis: {source: oegk_serviceratgeber_2026, page: 12}
+  forms: []
+  required_documents: []
+  legal_basis:
+    - {law: ASVG, number: "132b", cite: "§ 132b ASVG"}
+    - {law: RVU, number: "1", cite: "RVU"}
+  related_benefits: [telefonische_gesundheitsberatung_1450]
+  sources:
+    - {source: oegk_serviceratgeber_2026, page: 12}
+  unknowns: []
+  search_phrases:
+    - Ich möchte etwas für meine Gesundheit tun
+    - Gesundheits-Check machen
+    - Früherkennung und Vorsorge für Erwachsene
+  as_of: "2026-01-01"
+
+- benefit_id: eltern_kind_pass
+  name: Eltern-Kind-Pass-Untersuchungen
+  category: vorsorge_praevention
+  life_situations: [kind_familie, schwangerschaft]
+  summary: >-
+    Kostenlose Untersuchungen für Schwangere und Kinder, um Gesundheitsprobleme früh zu erkennen. Wer die
+    vorgeschriebenen Untersuchungen nicht rechtzeitig nachweist, bekommt weniger Kinderbetreuungsgeld.
+  key_conditions:
+    - text: Werden die zehn vorgeschriebenen Untersuchungen nicht rechtzeitig durchgeführt bzw. nachgewiesen, wird das Kinderbetreuungsgeld je Elternteil um 1.300 Euro gekürzt (plus 650 Euro je weiterem Mehrlingskind).
+      basis: {source: oegk_serviceratgeber_2026, page: 38}
+  responsible:
+    - authority: aerztin_arzt
+      applies_when: Untersuchungen bei Ärztinnen und Ärzten laut Eltern-Kind-Pass.
+  responsible_basis: {source: oegk_serviceratgeber_2026, page: 38}
+  how_to_apply:
+    - Die Untersuchungen laut Eltern-Kind-Pass zu den vorgesehenen Zeitpunkten durchführen lassen.
+    - Die Durchführung für das Kinderbetreuungsgeld nachweisen.
+  how_to_apply_basis: {source: oegk_serviceratgeber_2026, page: 38}
+  forms: []
+  required_documents: []
+  legal_basis:
+    - {law: MuKiPassV_2002, number: "1", cite: "MuKiPassV 2002"}
+  related_benefits: [fruehe_hilfen]
+  sources:
+    - {source: oegk_serviceratgeber_2026, page: 38}
+  unknowns: []
+  search_phrases:
+    - Untersuchungen in der Schwangerschaft und für das Baby
+    - Ich habe ein Kind, welche Untersuchungen gibt es
+  as_of: "2026-01-01"
+
+- benefit_id: fruehe_hilfen
+  name: Frühe Hilfen
+  category: soziale_finanzielle_unterstuetzung
+  life_situations: [kind_familie, schwangerschaft]
+  summary: >-
+    Kostenlose Beratung und Begleitung für Familien ab der Schwangerschaft bis zum dritten Geburtstag des
+    jüngsten Kindes, um Belastungen früh zu verringern.
+  key_conditions:
+    - text: Ab der Schwangerschaft bis zum dritten Geburtstag des jüngsten Kindes; kostenlos.
+      basis: {source: oegk_serviceratgeber_2026, page: 38}
+  responsible: []
+  how_to_apply:
+    - Termine sind zu Hause oder an einem Frühe-Hilfen-Standort möglich; die Beratung ist vertraulich und auf Wunsch anonym.
+  how_to_apply_basis: {source: oegk_serviceratgeber_2026, page: 38}
+  forms: []
+  required_documents: []
+  legal_basis: []
+  related_benefits: [eltern_kind_pass]
+  sources:
+    - {source: oegk_serviceratgeber_2026, page: 38}
+  unknowns:
+    - Zuständige Stelle und Kontaktdaten der Frühe-Hilfen-Standorte sind in den bereitgestellten Quellen nicht enthalten.
+  search_phrases:
+    - schwanger und überfordert
+    - Unterstützung für junge Familien mit Baby oder Kleinkind
+  as_of: "2026-01-01"
+
+- benefit_id: gratis_zahnspange
+  name: Zahnspange für Kinder und Jugendliche
+  category: behandlung_reha_nachsorge
+  life_situations: [kind_familie]
+  summary: >-
+    Bei medizinischer Notwendigkeit bezahlt die ÖGK für Kinder und Jugendliche eine „Gratis-Zahnspange“.
+    Voraussetzung für jede Kostenbeteiligung ist ein bewilligter Therapievorschlag.
+  key_conditions:
+    - text: Der Therapievorschlag muss eingereicht und vom Zahnmedizinischen Dienst der ÖGK bewilligt werden.
+      basis: {source: oegk_serviceratgeber_2026, page: 39}
+    - text: Die „Gratis-Zahnspange“ wird bei medizinischer Notwendigkeit bezahlt.
+      basis: {source: oegk_serviceratgeber_2026, page: 39}
+  responsible:
+    - authority: oegk
+      applies_when: Bewilligung durch den Zahnmedizinischen Dienst der ÖGK.
+  responsible_basis: {source: oegk_serviceratgeber_2026, page: 39}
+  how_to_apply:
+    - Die behandelnde Zahnärztin bzw. der behandelnde Zahnarzt reicht den Therapievorschlag meist ein; zur Sicherheit nachfragen.
+  how_to_apply_basis: {source: oegk_serviceratgeber_2026, page: 39}
+  forms: []
+  required_documents: []
+  legal_basis:
+    - {law: ASVG, number: "153a", cite: "§ 153a ASVG"}
+  related_benefits: []
+  sources:
+    - {source: oegk_serviceratgeber_2026, page: 39}
+  unknowns:
+    - Ob eine medizinische Notwendigkeit vorliegt, entscheidet der Zahnmedizinische Dienst.
+  search_phrases:
+    - Mein Kind braucht eine Zahnspange
+    - Kosten für Zahnspange bei Kindern
+  as_of: "2026-01-01"
+
+- benefit_id: telefonische_gesundheitsberatung_1450
+  name: Telefonische Gesundheitsberatung 1450
+  category: organisation_administration
+  life_situations: [gesundheit_vorsorge, chronische_erkrankung]
+  summary: >-
+    Unter 1450 beraten diplomierte Pflegekräfte am Telefon, wenn plötzlich Beschwerden auftreten und unklar
+    ist, welche Anlaufstelle die richtige ist – auch nachts und am Wochenende.
+  key_conditions:
+    - text: Rufnummer 1450, Beratung durch besonders geschulte diplomierte Krankenpflegepersonen.
+      basis: {source: oegk_serviceratgeber_2026, page: 42}
+  responsible:
+    - authority: oegk
+      applies_when: Telefonische Gesundheitsberatung (ohne Vorwahl).
+  responsible_basis: {source: oegk_serviceratgeber_2026, page: 42}
+  how_to_apply:
+    - Die Nummer 1450 ohne Vorwahl anrufen – an 365 Tagen im Jahr, zu jeder Tages- und Nachtzeit.
+  how_to_apply_basis: {source: oegk_serviceratgeber_2026, page: 42}
+  forms: []
+  required_documents: []
+  legal_basis: []
+  related_benefits: [vorsorgeuntersuchung]
+  sources:
+    - {source: oegk_serviceratgeber_2026, page: 42}
+  unknowns: []
+  search_phrases:
+    - Wohin soll ich mich mit plötzlichen Beschwerden wenden
+    - nachts oder am Wochenende krank, wen anrufen
+  as_of: "2026-01-01"
+
+- benefit_id: unterstuetzungsfonds
+  name: Zuschuss aus dem Unterstützungsfonds
+  category: soziale_finanzielle_unterstuetzung
+  life_situations: [geringes_einkommen, chronische_erkrankung, nach_krankenhausaufenthalt]
+  summary: >-
+    Freiwilliger Zuschuss der ÖGK bei finanziellen Belastungen im Zusammenhang mit einer Krankheit oder
+    medizinischen Behandlung. Familie, Einkommen und Vermögen werden berücksichtigt.
+  key_conditions:
+    - text: Finanzielle Belastung im Zusammenhang mit einer Krankheit oder Behandlung, die zu einer Kassenleistung führt.
+      basis: {source: oegk_serviceratgeber_2026, page: 43}
+    - text: Es handelt sich um eine freiwillige Leistung; Familien-, Einkommens- und Vermögensverhältnisse werden berücksichtigt.
+      basis: {source: oegk_serviceratgeber_2026, page: 43}
+  responsible:
+    - authority: oegk
+      applies_when: ÖGK-Versicherte.
+  responsible_basis: {source: oegk_serviceratgeber_2026, page: 43}
+  how_to_apply:
+    - Schriftlichen Antrag mit den Unterlagen bei der ÖGK einreichen.
+  how_to_apply_basis: {source: oegk_serviceratgeber_2026, page: 43}
+  forms: []
+  required_documents:
+    - Einkommensnachweise aller im gemeinsamen Haushalt lebenden Personen (z. B. Lohnzettel, Pensionsnachweis).
+    - Rechnungen und Kostenvoranschläge.
+  required_documents_basis: {source: oegk_serviceratgeber_2026, page: 43}
+  legal_basis:
+    - {law: RUF_2020, number: "1", cite: "RUF 2020"}
+  related_benefits: [rezeptgebuehrenbefreiung]
+  sources:
+    - {source: oegk_serviceratgeber_2026, page: 43}
+  unknowns: []
+  search_phrases:
+    - finanzielle Notlage wegen Krankheit
+    - Zuschuss für hohe Behandlungskosten
+  as_of: "2026-01-01"

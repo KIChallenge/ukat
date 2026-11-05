@@ -15,7 +15,7 @@ scope here). They cover four areas:
 
 | Area | Tools | Data |
 | --- | --- | --- |
-| Knowledge | `search_knowledge`, `read_law_section`, `read_source_page` | Qdrant (hybrid) + SQLite full texts |
+| Knowledge | `search_knowledge`, `read_law_section`, `read_source_page`, `list_sources` | Qdrant (hybrid) + SQLite full texts |
 | Benefits | `list_benefits`, `get_benefit`, `lookup_medication` | Curated benefit catalogue, EKO table (SQLite) |
 | Forms | `list_forms`, `get_form`, `prefill_form` | Form registry + field mapping (SQLite), PDF templates |
 | Personal | `get_profile`, `update_profile`, `list_documents`, `extract_document_facts` | Per-account store (SQLite) |
@@ -125,6 +125,14 @@ units of the same law.
 with up to four columns, so one PDF page carries two printed pages
 (`printed_pages: "48–49"`). Extraction follows the reading order of the columns.
 Citations use printed pages.
+
+### `list_sources`
+
+Inventory of everything the knowledge base contains, filterable by
+`source_type` and (for laws) `tier`, paginated. `as_of` is the data date of
+the source (newest in-force date of a law, data date of a PDF, EKO export
+date), not the import time. `searchable: false` marks sources that are stored
+and readable but not indexed (e.g. the form registry before step 4).
 
 ## Benefit tools
 

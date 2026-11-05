@@ -1,15 +1,17 @@
 # Knowledge base (step 2)
 
 Ingestion of the public sources into SQLite (full texts, structured EKO data)
-and Qdrant (hybrid retrieval). Search tools on top of it follow in step 3; the
-contract is [tool-contracts.md](tool-contracts.md).
+and Qdrant (hybrid retrieval). The tools on top of it are described in
+[tools.md](tools.md); the contract is [tool-contracts.md](tool-contracts.md).
+The curated benefit catalogue (`catalog/`) is validated and indexed by the same
+build (source type `benefit`).
 
 ## Run
 
 ```sh
 cd knowledge
 cp .env.example .env            # set VOYAGE_API_KEY for dense vectors
-docker compose up -d qdrant     # Qdrant 1.18.2 on localhost:6343 (not 6333)
+docker compose up -d qdrant     # Qdrant 1.18.2 on localhost:6343 (or QDRANT_PATH for embedded mode)
 uv run sv-knowledge build       # data → var/knowledge.sqlite        (~15 s)
 uv run sv-knowledge index       # chunks → Qdrant alias sv_knowledge (~3 min + embedding)
 uv run sv-knowledge stats
@@ -85,7 +87,8 @@ with fewer than 40 characters.
 | EKO | 2 078 |
 | fee schedules | 382 |
 | guide | 191 |
-| **total** | **27 559** |
+| benefit catalogue | 17 |
+| **total** | **27 576** |
 
 ## Retrieval index
 
