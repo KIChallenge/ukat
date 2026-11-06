@@ -220,7 +220,7 @@ def test_stream_explanation_uses_only_checked_quotes_and_labels_it_as_paraphrase
         assert quote in raw and '§ 4 BPGG' in raw
         assert 'UNTRUSTED' not in raw
         assert 'Englisch' in raw and 'Paraphrase' in raw
-        assert 'kurze Sätze' in raw
+        assert 'Leichter Sprache' in raw and '12 Wörter' in raw
     asyncio.run(run())
 
 

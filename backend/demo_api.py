@@ -15,6 +15,7 @@ from backend.agent import PublicAgent, RetrievalFailure, evidence_from
 from backend.assistant import medical_request
 from backend.models import AnswerResponse, Clarification, QuestionRequest, Explanation
 from backend.planner import Plan, plan_turn
+from backend.style import session_style
 from backend.plan import (add_clarification, answer_clarifications, empty_plan, form_progress, load_templates,
     parse_stored, referenced, revise_plan, status_reply, with_artifacts)
 from backend.safety import MEDICAL_REPLY, MEDICAL_ROUTE, ROUTE, complaint, immediate_reply
@@ -208,6 +209,8 @@ class DemoAPI:
                     # A medical decision is never rewritten or clarified: search its own wording for quotes.
                     plan=(Plan(question=prompt.frage) if medizin else
                           await plan_turn(self.assistant,prompt.frage,history,meter,memories,documents))
+                    # Detail depth and plain language: this message, then lasting wishes of the session.
+                    plan.detail,plan.simple=session_style(history,prompt.frage,memories,plan.detail,plan.simple)
                     if beschwerden:
                         # Complaints are always searched: the route to the right place, never a model refusal.
                         plan.reply,plan.clarification=None,None
@@ -242,7 +245,8 @@ class DemoAPI:
                             hits=evidence_from('search_knowledge',{},outcome.payload)
                         yield event('status',{'phase':'belege','text':'Ich prüfe die Zitate.'})
                         # Quote validation first. Streaming explanation is a separate model call.
-                        answer=await self.assistant.answer(question,hits,usage_meter=meter,medical_quotes=medizin)
+                        answer=await self.assistant.answer(question,hits,usage_meter=meter,medical_quotes=medizin,
+                            detailtiefe=plan.detail,betroffene_person=plan.person)
                 if gathered is not None:
                     answer.modus,answer.ablauf,answer.abbruch=gathered.mode,gathered.steps,gathered.reason
                 if medizin and answer.status=='nicht_belegt':
@@ -258,13 +262,16 @@ class DemoAPI:
                     yield event('sources',{'antwort':answer.antwort,'quellen':[q.model_dump() for q in answer.quellen],
                         'aussagen':[a.model_dump() for a in answer.aussagen]})
                 if answer.status=='belegt' and not medizin:
-                    explanation=Explanation(text='',sprache=prompt.sprache,leichte_sprache=prompt.leichte_sprache)
+                    simple=prompt.leichte_sprache or bool(plan and plan.simple)
+                    explanation=Explanation(text='',sprache=prompt.sprache,leichte_sprache=simple)
                     yield event('status',{'phase':'erklaerung','text':'KI-Erklärung – bitte mit den Originalquellen vergleichen.',
                         'hinweis':explanation.hinweis})
                     # The planner's standalone question carries answers to earlier clarifications.
                     async with aclosing(stream_explanation(self.assistant,question,answer,meter=meter,
-                            sprache=prompt.sprache,leichte_sprache=prompt.leichte_sprache,
-                            ueber_person=[m['text'] for m in memories],aus_dokumenten=document_notes)) as deltas:
+                            sprache=prompt.sprache,leichte_sprache=simple,
+                            ueber_person=[m['text'] for m in memories],aus_dokumenten=document_notes,
+                            detailtiefe=plan.detail if plan else 'normal',
+                            betroffene_person=plan.person if plan else '')) as deltas:
                         async for delta in deltas:
                             if not self.store.is_active(principal) or await request.is_disconnected():
                                 raise HTTPException(401,'Demo-Sitzung wurde beendet.')
