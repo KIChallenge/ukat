@@ -251,7 +251,7 @@ class FormChat:
         body = {'model': self.assistant.settings.openai_model,
                 'messages': [{'role': 'system', 'content': system},
                              {'role': 'user', 'content': json.dumps(payload, ensure_ascii=False)}],
-                'max_completion_tokens': 800, 'reasoning_effort': 'low', 'store': False,
+                'max_completion_tokens': 3000, 'reasoning_effort': 'low', 'store': False,
                 'response_format': {'type': 'json_schema', 'json_schema': {'name': name, 'strict': True, 'schema': schema}}}
         choice = await self.assistant.complete(body, meter)
         if choice.get('finish_reason') != 'stop' or choice['message'].get('refusal'):
