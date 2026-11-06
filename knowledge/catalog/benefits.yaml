@@ -12,57 +12,172 @@
 - benefit_id: pflegegeld
   name: Pflegegeld
   category: pflege_unterstuetzung
-  life_situations: [pflegebedarf, angehoerige_unterstuetzen, nach_krankenhausaufenthalt, chronische_erkrankung]
-  summary: >-
-    Monatliche Geldleistung, wenn jemand wegen einer körperlichen, geistigen oder psychischen
-    Beeinträchtigung voraussichtlich mindestens sechs Monate ständig Betreuung und Hilfe braucht.
-    Die Höhe hängt von der Pflegegeldstufe (1 bis 7) ab.
+  life_situations:
+  - pflegebedarf
+  - angehoerige_unterstuetzen
+  - nach_krankenhausaufenthalt
+  - chronische_erkrankung
+  summary: Monatliche Geldleistung, wenn jemand wegen einer körperlichen, geistigen oder psychischen Beeinträchtigung
+    voraussichtlich mindestens sechs Monate ständig Betreuung und Hilfe braucht. Die Höhe hängt von der Pflegegeldstufe
+    (1 bis 7) ab.
   key_conditions:
-    - text: Der Betreuungs- und Hilfsbedarf dauert voraussichtlich mindestens sechs Monate.
-      basis: {law: BPGG, number: "4", cite: "§ 4 Abs. 1 BPGG"}
-    - text: Für Stufe 1 muss der Pflegebedarf durchschnittlich mehr als 65 Stunden im Monat betragen; höhere Stufen setzen mehr Stunden voraus.
-      basis: {law: BPGG, number: "4", cite: "§ 4 Abs. 2 BPGG"}
-    - text: Ein Anspruch entsteht nicht automatisch durch eine bestimmte Erkrankung, sondern hängt vom festgestellten Pflegebedarf ab.
-      basis: {law: BPGG, number: "4", cite: "§ 4 BPGG"}
+  - text: Der Betreuungs- und Hilfsbedarf dauert voraussichtlich mindestens sechs Monate.
+    basis:
+      law: BPGG
+      number: '4'
+      cite: § 4 Abs. 1 BPGG
+  - text: Für Stufe 1 muss der Pflegebedarf durchschnittlich mehr als 65 Stunden im Monat betragen; höhere Stufen
+      setzen mehr Stunden voraus.
+    basis:
+      law: BPGG
+      number: '4'
+      cite: § 4 Abs. 2 BPGG
+  - text: Ein Anspruch entsteht nicht automatisch durch eine bestimmte Erkrankung, sondern hängt vom festgestellten
+      Pflegebedarf ab.
+    basis:
+      law: BPGG
+      number: '4'
+      cite: § 4 BPGG
   responsible:
-    - authority: pva
-      applies_when: Personen mit Pension der Pensionsversicherungsanstalt sowie weitere in § 22 Abs. 1 Z 5 BPGG genannte Personengruppen.
-    - authority: svs
-      applies_when: Personen mit Pension der Sozialversicherungsanstalt der Selbständigen.
-    - authority: bvaeb
-      applies_when: Beamtinnen und Beamte im Ruhestand sowie Pensionen der BVAEB.
-  responsible_basis: {law: BPGG, number: "22", cite: "§ 22 Abs. 1 BPGG"}
+  - authority: pva
+    applies_when: Personen mit Pension der Pensionsversicherungsanstalt sowie weitere in § 22 Abs. 1 Z 5 BPGG genannte
+      Personengruppen.
+  - authority: svs
+    applies_when: Personen mit Pension der Sozialversicherungsanstalt der Selbständigen.
+  - authority: bvaeb
+    applies_when: Beamtinnen und Beamte im Ruhestand sowie Pensionen der BVAEB.
+  responsible_basis:
+    law: BPGG
+    number: '22'
+    cite: § 22 Abs. 1 BPGG
   how_to_apply:
-    - Antrag beim zuständigen Träger stellen (in der Regel jener, der die Pension auszahlt).
-    - Familienmitglieder oder Haushaltsangehörige dürfen den Antrag auch ohne Vollmacht stellen.
-    - Wird der Antrag bei einer anderen Stelle eingebracht, wird er an den zuständigen Träger weitergeleitet und gilt als rechtzeitig gestellt.
-    - Danach wird der Pflegebedarf begutachtet; die Einstufung entscheidet über die Höhe.
-  how_to_apply_basis: {law: BPGG, number: "25", cite: "§ 25 Abs. 1 und 2 BPGG"}
-  forms: [pva_pflegegeld]
+  - Antrag beim zuständigen Träger stellen (in der Regel jener, der die Pension auszahlt).
+  - Familienmitglieder oder Haushaltsangehörige dürfen den Antrag auch ohne Vollmacht stellen.
+  - Wird der Antrag bei einer anderen Stelle eingebracht, wird er an den zuständigen Träger weitergeleitet und gilt
+    als rechtzeitig gestellt.
+  - Danach wird der Pflegebedarf begutachtet; die Einstufung entscheidet über die Höhe.
+  how_to_apply_basis:
+    law: BPGG
+    number: '25'
+    cite: § 25 Abs. 1 und 2 BPGG
+  forms:
+  - pva_pflegegeld
   required_documents:
-    - Vorhandene Befunde von Ärztin bzw. Arzt oder Krankenhaus in Kopie.
-    - Bei anderer Staatsbürgerschaft als Österreich ein Nachweis der Aufenthaltsberechtigung.
-  required_documents_basis: {form: pva_pflegegeld, page: 2}
+  - Vorhandene Befunde von Ärztin bzw. Arzt oder Krankenhaus in Kopie.
+  - Bei anderer Staatsbürgerschaft als Österreich ein Nachweis der Aufenthaltsberechtigung.
+  required_documents_basis:
+    form: pva_pflegegeld
+    page: 2
   legal_basis:
-    - {law: BPGG, number: "4", cite: "§ 4 BPGG"}
-    - {law: BPGG, number: "5", cite: "§ 5 BPGG"}
-    - {law: BPGG, number: "22", cite: "§ 22 BPGG"}
-    - {law: BPGG, number: "25", cite: "§ 25 BPGG"}
+  - law: BPGG
+    number: '4'
+    cite: § 4 BPGG
+  - law: BPGG
+    number: '5'
+    cite: § 5 BPGG
+  - law: BPGG
+    number: '22'
+    cite: § 22 BPGG
+  - law: BPGG
+    number: '25'
+    cite: § 25 BPGG
+  - law: Aufwertung_und_Anpassung_nach_ASVG,_GSVG,_BSVG,_B-KUVG,_BPGG_fuer_2026
+    unit: ART
+    number: '3'
+    cite: Art. 3 § 1, Anpassungsverordnung für 2026
   conditions:
-    - text: "Stufen nach Pflegebedarf pro Monat: Stufe 1 mehr als 65 Stunden, Stufe 2 mehr als 95, Stufe 3 mehr als 120, Stufe 4 mehr als 160, Stufe 5 bis 7 mehr als 180 Stunden mit zusätzlichen Voraussetzungen."
-      basis: {law: BPGG, number: "4", cite: "§ 4 Abs. 2 BPGG"}
-    - text: Ein neuer Antrag auf Erhöhung innerhalb eines Jahres nach der letzten Entscheidung ist nur bei glaubhafter wesentlicher Änderung möglich.
-      basis: {law: BPGG, number: "25", cite: "§ 25 Abs. 4 BPGG"}
-  related_benefits: [medizinische_hauskrankenpflege, fsw_pflege_betreuung_wien]
+  - text: 'Stufen nach Pflegebedarf pro Monat: Stufe 1 mehr als 65 Stunden, Stufe 2 mehr als 95, Stufe 3 mehr als
+      120, Stufe 4 mehr als 160, Stufe 5 bis 7 mehr als 180 Stunden mit zusätzlichen Voraussetzungen.'
+    basis:
+      law: BPGG
+      number: '4'
+      cite: § 4 Abs. 2 BPGG
+  - text: Ein neuer Antrag auf Erhöhung innerhalb eines Jahres nach der letzten Entscheidung ist nur bei glaubhafter
+      wesentlicher Änderung möglich.
+    basis:
+      law: BPGG
+      number: '25'
+      cite: § 25 Abs. 4 BPGG
+  - text: 'Monatliche Pflegegeldbeträge im Kalenderjahr 2026: Stufe 1: 206,20 Euro; Stufe 2: 380,30 Euro; Stufe
+      3: 592,60 Euro; Stufe 4: 888,50 Euro; Stufe 5: 1.206,90 Euro; Stufe 6: 1.685,40 Euro; Stufe 7: 2.214,80 Euro.'
+    basis:
+      law: Aufwertung_und_Anpassung_nach_ASVG,_GSVG,_BSVG,_B-KUVG,_BPGG_fuer_2026
+      unit: ART
+      number: '3'
+      cite: Art. 3 § 1, Anpassungsverordnung für 2026
+  related_benefits:
+  - medizinische_hauskrankenpflege
+  - fsw_pflege_betreuung_wien
+  - pflegeberatung
+  - angehoerigenbonus
+  - ersatzpflege
+  - pflegekarenz
+  - betreuung_24_stunden
   unknowns:
-    - Die aktuellen monatlichen Beträge je Stufe für 2026 werden jährlich per Verordnung festgestellt und sind in den bereitgestellten Quellen nicht enthalten (§ 5 BPGG nennt nur die Grundbeträge).
-    - Welcher Träger im Einzelfall zuständig ist, hängt von der Pension bzw. dem Versicherungsverhältnis ab.
+  - Welcher Träger im Einzelfall zuständig ist, hängt von der Pension bzw. dem Versicherungsverhältnis ab.
   search_phrases:
-    - Meine Mutter braucht Hilfe im Alltag
-    - Mein Vater kommt allein nicht mehr zurecht
-    - Angehörige pflegen und Geld für die Pflege bekommen
-    - chronisch krank und braucht ständig Unterstützung
-  as_of: "2026-01-01"
+  - Meine Mutter braucht Hilfe im Alltag
+  - Mein Vater kommt allein nicht mehr zurecht
+  - Angehörige pflegen und Geld für die Pflege bekommen
+  - chronisch krank und braucht ständig Unterstützung
+  as_of: '2026-01-01'
+  amounts:
+  - label: Pflegegeld Stufe 1 pro Monat im Kalenderjahr 2026
+    value: 206,20 Euro
+    as_of: '2026-01-01'
+    basis:
+      law: Aufwertung_und_Anpassung_nach_ASVG,_GSVG,_BSVG,_B-KUVG,_BPGG_fuer_2026
+      unit: ART
+      number: '3'
+      cite: Art. 3 § 1, Anpassungsverordnung für 2026
+  - label: Pflegegeld Stufe 2 pro Monat im Kalenderjahr 2026
+    value: 380,30 Euro
+    as_of: '2026-01-01'
+    basis:
+      law: Aufwertung_und_Anpassung_nach_ASVG,_GSVG,_BSVG,_B-KUVG,_BPGG_fuer_2026
+      unit: ART
+      number: '3'
+      cite: Art. 3 § 1, Anpassungsverordnung für 2026
+  - label: Pflegegeld Stufe 3 pro Monat im Kalenderjahr 2026
+    value: 592,60 Euro
+    as_of: '2026-01-01'
+    basis:
+      law: Aufwertung_und_Anpassung_nach_ASVG,_GSVG,_BSVG,_B-KUVG,_BPGG_fuer_2026
+      unit: ART
+      number: '3'
+      cite: Art. 3 § 1, Anpassungsverordnung für 2026
+  - label: Pflegegeld Stufe 4 pro Monat im Kalenderjahr 2026
+    value: 888,50 Euro
+    as_of: '2026-01-01'
+    basis:
+      law: Aufwertung_und_Anpassung_nach_ASVG,_GSVG,_BSVG,_B-KUVG,_BPGG_fuer_2026
+      unit: ART
+      number: '3'
+      cite: Art. 3 § 1, Anpassungsverordnung für 2026
+  - label: Pflegegeld Stufe 5 pro Monat im Kalenderjahr 2026
+    value: 1.206,90 Euro
+    as_of: '2026-01-01'
+    basis:
+      law: Aufwertung_und_Anpassung_nach_ASVG,_GSVG,_BSVG,_B-KUVG,_BPGG_fuer_2026
+      unit: ART
+      number: '3'
+      cite: Art. 3 § 1, Anpassungsverordnung für 2026
+  - label: Pflegegeld Stufe 6 pro Monat im Kalenderjahr 2026
+    value: 1.685,40 Euro
+    as_of: '2026-01-01'
+    basis:
+      law: Aufwertung_und_Anpassung_nach_ASVG,_GSVG,_BSVG,_B-KUVG,_BPGG_fuer_2026
+      unit: ART
+      number: '3'
+      cite: Art. 3 § 1, Anpassungsverordnung für 2026
+  - label: Pflegegeld Stufe 7 pro Monat im Kalenderjahr 2026
+    value: 2.214,80 Euro
+    as_of: '2026-01-01'
+    basis:
+      law: Aufwertung_und_Anpassung_nach_ASVG,_GSVG,_BSVG,_B-KUVG,_BPGG_fuer_2026
+      unit: ART
+      number: '3'
+      cite: Art. 3 § 1, Anpassungsverordnung für 2026
 
 - benefit_id: medizinische_rehabilitation
   name: Medizinische Rehabilitation
@@ -529,3 +644,503 @@
     - finanzielle Notlage wegen Krankheit
     - Zuschuss für hohe Behandlungskosten
   as_of: "2026-01-01"
+
+# Ergänzungen vom 6. November: nur im UC1-Bestand belegte Programme.
+- benefit_id: kinderimpfprogramm
+  name: Kostenloses Kinderimpfangebot (österreichweite Impfprogramme)
+  category: vorsorge_praevention
+  life_situations:
+  - kind_familie
+  - gesundheit_vorsorge
+  regions:
+  - at
+  insurers: []
+  summary: Im Rahmen österreichweiter Impfprogramme gibt es für Kinder ein umfangreiches kostenloses Impfangebot.
+    Für Impfungen können Sie sich an Ihre Ärztin oder Ihren Arzt wenden. Welche Impfungen in welchem Alter
+    dazugehören und welche Impfstellen es vor Ort gibt, ist im bereitgestellten Ratgeber nicht vollständig
+    beschrieben.
+  key_conditions:
+  - text: Für Kinder gibt es ein umfangreiches kostenloses Impfangebot.
+    basis:
+      source: oegk_serviceratgeber_2026
+      page: 17
+  responsible:
+  - authority: aerztin_arzt
+    applies_when: Ansprechperson für Impfungen; konkrete Impfstellen werden im bereitgestellten Ratgeber nicht
+      benannt.
+  responsible_basis:
+    source: oegk_serviceratgeber_2026
+    page: 17
+  how_to_apply:
+  - Für Impfungen an die Ärztin bzw. den Arzt wenden.
+  - Der Ratgeber verweist für weitere Informationen auf www.oegk.at/impfen; der aktuelle Inhalt dieser Website
+    ist nicht Teil der hier geprüften Quelle.
+  how_to_apply_basis:
+    source: oegk_serviceratgeber_2026
+    page: 17
+  forms: []
+  required_documents: []
+  legal_basis: []
+  related_benefits:
+  - eltern_kind_pass
+  sources:
+  - source: oegk_serviceratgeber_2026
+    page: 17
+  unknowns:
+  - Ein vollständiger Kinderimpfplan, einzelne Impfungen mit allen Altersgrenzen und Dosierungsabständen sind
+    im bereitgestellten Ratgeber nicht ausgeführt.
+  - Konkrete Impfstellen, Standorte, Öffnungszeiten und Buchungswege sind im geprüften Bestand nicht belegt.
+  - Die ausdrückliche Aussage, dass das Kinderangebot unabhängig von ÖGK, SVS, BVAEB oder fehlender Krankenversicherung
+    für alle Kinder gilt, ist im geprüften UC1-Bestand nicht nachgewiesen.
+  search_phrases:
+  - Kostenloses Kinderimpfprogramm
+  - Welche Impfungen sind für mein Kind kostenlos und wo bekomme ich sie
+  - Kinderimpfungen kostenlos bei SVS oder BVAEB
+  - Impfangebot für Babys und Kinder
+  as_of: '2026-01-01'
+- benefit_id: gesundheitsfoerderung_bewegung
+  name: Gesundheitsförderung und Bewegung für Erwachsene
+  category: gesundheitsfoerderung
+  life_situations:
+  - gesundheit_vorsorge
+  regions:
+  - at
+  insurers: []
+  summary: 'Die ÖGK beschreibt kostenlose Bewegungsangebote für Erwachsene: „Beweg'' dich – Gesunder Rücken“
+    bietet angeleitete Gruppenkurse für alle ab 18 Jahren mit leichten Rückenbeschwerden oder entsprechenden
+    Risikofaktoren sowie kostenlose Online-Bewegungsberatung; zu den begleitenden Online-Angeboten sind alle
+    Interessierten eingeladen. „Bewusst leben +“ richtet sich an Menschen ab der Lebensmitte. „Trittsicher
+    & aktiv“ bietet österreichweit kostenlose mehrwöchige Kurse ab 65 Jahren. Für „Bewegt im Park“ sowie konkrete
+    Kursstandorte und Termine in Wien enthält der geprüfte Bestand keine belegten Angaben.'
+  key_conditions:
+  - text: Das Programm „Beweg' dich – Gesunder Rücken“ umfasst angeleitete Bewegungskurse in der Gruppe, die
+      14 Wochen mit je zwei Einheiten dauern. Die Teilnahme am Kurs ist kostenlos, eine Anmeldung ist erforderlich.
+    basis:
+      source: oegk_serviceratgeber_2026
+      page: 17
+  - text: Das Kursprogramm steht allen ab 18 Jahren offen, die bereits an leichten Rückenbeschwerden leiden
+      oder Risikofaktoren für das Entstehen von Rückenschmerzen aufweisen.
+    basis:
+      source: oegk_serviceratgeber_2026
+      page: 17
+  - text: Zu den begleitenden Online-Angeboten des Rückengesundheitsprogramms (Bewegungsberatung und Webinare)
+      sind alle Interessierten eingeladen.
+    basis:
+      source: oegk_serviceratgeber_2026
+      page: 17
+  - text: Mit dem kostenlosen Angebot „Bewusst leben +“ lädt die ÖGK alle Menschen ab der Lebensmitte zum Mitmachen
+      und Gesundbleiben ein.
+    basis:
+      source: oegk_serviceratgeber_2026
+      page: 14
+  - text: „Trittsicher & aktiv“ bietet österreichweit kostenlose mehrwöchige Kurse für Personen ab 65 Jahren
+      an.
+    basis:
+      source: oegk_serviceratgeber_2026
+      page: 14
+  responsible:
+  - authority: oegk
+    applies_when: Anbieterin der beschriebenen Programme und Anlaufstelle für Informationen zu Angeboten und
+      Terminen; daraus folgt keine pauschale Beschränkung sämtlicher Programme auf ÖGK-Versicherte.
+  responsible_basis:
+    source: oegk_serviceratgeber_2026
+    page: 12
+  how_to_apply:
+  - Für das Rückenkursprogramm ist eine Anmeldung erforderlich. Weitere Informationen nennt der Ratgeber unter
+    www.oegk.at/ruecken; ein konkreter Anmeldekanal wird im bereitgestellten Text nicht beschrieben.
+  - Angebote und Termine in der Umgebung bei der nächsten ÖGK-Kundenservicestelle oder unter www.oegk.at/gesundleben
+    erfragen.
+  - Für „Bewusst leben +“ nennt der Ratgeber www.oegk.at/bewusstleben und die Telefonnummer 05 0766-158008
+    (Montag bis Freitag, 08.00 bis 12.00 Uhr).
+  how_to_apply_basis:
+    source: oegk_serviceratgeber_2026
+    page: 12
+  forms: []
+  required_documents: []
+  legal_basis: []
+  related_benefits:
+  - vorsorgeuntersuchung
+  sources:
+  - source: oegk_serviceratgeber_2026
+    page: 12
+  - source: oegk_serviceratgeber_2026
+    page: 14
+  - source: oegk_serviceratgeber_2026
+    page: 17
+  - source: oegk_serviceratgeber_2026
+    page: 18
+  unknowns:
+  - Für „Bewegt im Park“ sind im geprüften Bestand keine konkrete Leistungsbeschreibung, Kursorte, Termine
+    oder Anmeldewege belegt.
+  - Konkrete aktuelle Kursstandorte und Termine, insbesondere in Wien, sind im geprüften Bestand nicht benannt.
+  - Die medizinische Eignung für ein Kursangebot wird durch diese administrativen Informationen nicht festgestellt.
+  search_phrases:
+  - Ich möchte etwas für meine Gesundheit tun und mich mehr bewegen
+  - Bewegung und Gesundheitskurse für Erwachsene
+  - Bewegt im Park Wien
+  - Gibt es Gesundheitskurse in meiner Nähe
+  - Kostenlose Rückenkurse und Online-Bewegungsberatung
+  - Trittsicher aktiv ab 65
+  as_of: '2026-01-01'
+
+# Pflegeergänzungen: Voraussetzungen und Quellenstand jeweils am Eintrag.
+- benefit_id: pflegeberatung
+  name: Kostenlose Pflegeberatung zu Hause (PVA-Pflegegeldformular)
+  category: pflege_unterstuetzung
+  life_situations:
+  - pflegebedarf
+  - angehoerige_unterstuetzen
+  summary: Im PVA-Pflegegeldantrag kann eine kostenlose Pflegeberatung zu Hause durch eine diplomierte Pflegefachkraft
+    gewünscht werden. Dabei gibt es auch Informationen über das regionale Unterstützungsangebot.
+  key_conditions:
+  - text: Für die Weiterleitung der personenbezogenen Daten an das Kompetenzzentrum zur Qualitätssicherung in der
+      häuslichen Pflege ist die Zustimmung vorgesehen.
+    basis:
+      form: pva_pflegegeld
+      page: 4
+  - text: Stellt ein Familienmitglied oder eine dem Haushalt angehörende Person den Antrag, bestätigt es die eingeholte
+      Zustimmung der pflegebedürftigen Person.
+    basis:
+      form: pva_pflegegeld
+      page: 4
+  responsible: []
+  how_to_apply:
+  - Im PVA-Pflegegeldformular auf PDF-Seite 4 die Frage zur kostenlosen Pflegeberatung und die passende Zustimmung
+    ausfüllen.
+  forms:
+  - pva_pflegegeld
+  required_documents: []
+  legal_basis: []
+  as_of: '2026-07-08'
+  how_to_apply_basis:
+    form: pva_pflegegeld
+    page: 4
+  sources:
+  - form: pva_pflegegeld
+    page: 4
+  related_benefits:
+  - pflegegeld
+  - ersatzpflege
+  - betreuung_24_stunden
+  unknowns:
+  - Das Formular belegt diesen Zugangsweg; eine allgemeine Zuständigkeit der PVA für Pflegeberatung aller Versicherten,
+    insbesondere der SVS, ist damit nicht belegt.
+  - Ein eigenständiges Beratungsformular, weitere Zugangswege und konkrete regionale Angebote sind hier nicht belegt.
+  search_phrases:
+  - Pflegeberatung zu Hause
+  - Wer hilft uns bei der Pflege daheim
+  - Beratung für pflegende Angehörige
+  regions:
+  - at
+  insurers: []
+- benefit_id: angehoerigenbonus
+  name: Angehörigenbonus
+  category: pflege_unterstuetzung
+  life_situations:
+  - pflegebedarf
+  - angehoerige_unterstuetzen
+  summary: Monatlicher Bonus für die häusliche Pflege naher Angehöriger mit Pflegegeld mindestens der Stufe 4. Es
+    gibt einen Weg bei bestimmter Selbst- oder Weiterversicherung in der Pensionsversicherung und einen gesonderten
+    Weg auf Antrag ohne Anspruch nach § 21g BPGG.
+  key_conditions:
+  - text: 'Für den Weg nach § 21g: häusliche Pflege einer nahen angehörigen Person mit Pflegegeld mindestens der
+      Stufe 4 und Selbstversicherung nach § 18a oder § 18b ASVG oder Weiterversicherung nach § 77 Abs. 6 ASVG, §
+      28 Abs. 6 BSVG oder § 33 Abs. 9 GSVG aufgrund dieser Pflegetätigkeit.'
+    basis:
+      law: BPGG
+      number: 21g
+      cite: § 21g Abs. 1 BPGG
+  - text: 'Für den Weg nach § 21h: seit mindestens einem Jahr überwiegende häusliche Pflege einer nahen angehörigen
+      Person, in diesem Zeitraum Pflegegeld mindestens der Stufe 4 und kein Anspruch auf den Bonus nach § 21g.'
+    basis:
+      law: BPGG
+      number: 21h
+      cite: § 21h Abs. 1 und 2 BPGG
+  - text: Beim Weg nach § 21h darf das monatliche Netto-Jahresdurchschnittseinkommen im Kalenderjahr vor der Antragstellung
+      die Grenze nicht überschreiten; für 2026 beträgt diese 1.710,90 Euro.
+    basis:
+      law: Aufwertung_und_Anpassung_nach_ASVG,_GSVG,_BSVG,_B-KUVG,_BPGG_fuer_2026
+      unit: ART
+      number: '3'
+      cite: Art. 3 § 2, Anpassungsverordnung für 2026
+  responsible: []
+  how_to_apply:
+  - Bei Selbst- oder Weiterversicherung nach § 21g erfolgt die Auszahlung bei Vorliegen der Voraussetzungen von
+    Amts wegen durch den dafür zuständigen Entscheidungsträger.
+  - Der Bonus nach § 21h wird auf Antrag gewährt; zuständig ist der Entscheidungsträger für das Pflegegeld der gepflegten
+    Person.
+  forms: []
+  required_documents:
+  - 'Für den Einkommensnachweis nach § 21h: etwa letzter rechtskräftiger Einkommensteuerbescheid, Lohnzettel, Einnahmen-Ausgaben-Rechnung,
+    Einkommensteuererklärung, wahrheitsgemäße Einkommenserklärung oder Bestätigung der auszahlenden Stelle.'
+  legal_basis:
+  - law: BPGG
+    number: 21g
+    cite: § 21g BPGG
+  - law: BPGG
+    number: 21h
+    cite: § 21h BPGG
+  - law: Aufwertung_und_Anpassung_nach_ASVG,_GSVG,_BSVG,_B-KUVG,_BPGG_fuer_2026
+    unit: ART
+    number: '3'
+    cite: Art. 3 § 2, Anpassungsverordnung für 2026
+  as_of: '2026-05-20'
+  required_documents_basis:
+    law: BPGG
+    number: 21h
+    cite: § 21h Abs. 2 Z 2 BPGG
+  amounts:
+  - label: Angehörigenbonus pro Monat im Kalenderjahr 2026
+    value: 134,30 Euro
+    as_of: '2026-01-01'
+    basis:
+      law: Aufwertung_und_Anpassung_nach_ASVG,_GSVG,_BSVG,_B-KUVG,_BPGG_fuer_2026
+      unit: ART
+      number: '3'
+      cite: Art. 3 § 2, Anpassungsverordnung für 2026
+  related_benefits:
+  - pflegegeld
+  - pflegeberatung
+  - ersatzpflege
+  unknowns:
+  - Der konkret zuständige Träger hängt vom Versicherungs- bzw. Pflegegeldfall ab; nicht pauschal die PVA.
+  - Ein eigenständiges Antragsformular für den Bonus ist im bereitgestellten Formularbestand nicht enthalten.
+  search_phrases:
+  - Geld für pflegende Angehörige
+  - Angehörigenbonus beantragen
+  - Ich pflege meine Mutter zu Hause
+  conditions:
+  - text: Für das Kalenderjahr 2026 beträgt der Angehörigenbonus 134,30 Euro pro Monat.
+    basis:
+      law: Aufwertung_und_Anpassung_nach_ASVG,_GSVG,_BSVG,_B-KUVG,_BPGG_fuer_2026
+      unit: ART
+      number: '3'
+      cite: Art. 3 § 2, Anpassungsverordnung für 2026
+  regions:
+  - at
+  insurers: []
+- benefit_id: ersatzpflege
+  name: Unterstützung bei Verhinderung pflegender Angehöriger (Ersatzpflege)
+  category: pflege_unterstuetzung
+  life_situations:
+  - pflegebedarf
+  - angehoerige_unterstuetzen
+  summary: Bei sozialer Härte können aus verfügbaren Fondsmitteln Zuwendungen gewährt werden, wenn nahe Angehörige
+    ihre überwiegend erbrachte Pflege wegen Krankheit, Urlaub oder aus anderen wichtigen Gründen vorübergehend nicht
+    erbringen können.
+  key_conditions:
+  - text: Die nahe angehörige Person pflegt seit mindestens einem Jahr überwiegend und ist wegen Krankheit, Urlaub
+      oder aus sonstigen wichtigen Gründen an der Pflege verhindert.
+    basis:
+      law: BPGG
+      number: 21a
+      cite: § 21a Abs. 1 Z 1 BPGG
+  - text: Die gepflegte Person hat mindestens Pflegegeld der Stufe 3. Bei nachweislicher demenzieller Erkrankung
+      oder bei Minderjährigen reicht mindestens Stufe 1.
+    basis:
+      law: BPGG
+      number: 21a
+      cite: § 21a Abs. 1 Z 1 lit. a bis c BPGG
+  - text: Die Zuwendung setzt soziale Härte voraus und kann nur nach Maßgabe der verfügbaren Mittel gewährt werden.
+    basis:
+      law: BPGG
+      number: 21a
+      cite: § 21a Abs. 1 BPGG
+  responsible:
+  - authority: sozialministeriumservice
+    applies_when: Ansuchen auf Zuwendung nach § 21a BPGG sind beim Sozialministeriumservice einzubringen.
+  how_to_apply:
+  - Ansuchen mit den erforderlichen Unterlagen beim Sozialministeriumservice einbringen.
+  forms: []
+  required_documents: []
+  legal_basis:
+  - law: BPGG
+    number: 21a
+    cite: § 21a BPGG
+  - law: BPGG
+    number: 21e
+    cite: § 21e Abs. 7 BPGG
+  as_of: '2023-07-01'
+  responsible_basis:
+    law: BPGG
+    number: 21a
+    cite: § 21a Abs. 2 BPGG
+  how_to_apply_basis:
+    law: BPGG
+    number: 21a
+    cite: § 21a Abs. 2 BPGG
+  conditions:
+  - text: Für Zeiträume, in denen Pflegekarenzgeld bezogen wird, ist eine finanzielle Zuwendung nach § 21a nicht
+      möglich.
+    basis:
+      law: BPGG
+      number: 21e
+      cite: § 21e Abs. 7 BPGG
+  related_benefits:
+  - pflegegeld
+  - pflegeberatung
+  - pflegekarenz
+  unknowns:
+  - Die im Bestand enthaltene Richtlinie zu § 21a enthält nur einen Link, keinen Richtlinientext. Konkrete Förderhöhen,
+    Einkommensgrenzen, Mindestdauer und vollständige Unterlagenliste sind damit nicht belegt.
+  - Ein passendes Antragsformular ist im bereitgestellten Formularbestand nicht enthalten.
+  search_phrases:
+  - Ersatzpflege wenn ich Urlaub brauche
+  - Ich pflege meinen Vater und bin krank
+  - Vertretung für pflegende Angehörige
+  regions:
+  - at
+  insurers: []
+- benefit_id: pflegekarenz
+  name: Pflegekarenz und Pflegekarenzgeld
+  category: pflege_unterstuetzung
+  life_situations:
+  - pflegebedarf
+  - angehoerige_unterstuetzen
+  summary: Pflegekarenzgeld unterstützt während einer Pflegekarenz oder Pflegeteilzeit. Das BPGG regelt die Geldleistung;
+    die arbeitsrechtlichen Voraussetzungen der Freistellung sind gesondert zu prüfen.
+  key_conditions:
+  - text: Pflegekarenz oder Pflegeteilzeit nach den genannten gesetzlichen Regelungen muss vereinbart oder aufgrund
+      eines Rechtsanspruchs in Anspruch genommen werden. Auch eine Abmeldung von Arbeitslosengeld oder Notstandshilfe
+      zum Zweck der Pflegekarenz ist erfasst.
+    basis:
+      law: BPGG
+      number: 21c
+      cite: § 21c Abs. 1 BPGG
+  - text: Für die Geldleistung aus einem nunmehr karenzierten Arbeitsverhältnis sind davor ununterbrochen drei Monate
+      Vollversicherung nach ASVG, Krankenversicherung nach B-KUVG oder eine vergleichbare landesgesetzliche Absicherung
+      bei einer Krankenfürsorgeanstalt vorgesehen.
+    basis:
+      law: BPGG
+      number: 21c
+      cite: § 21c Abs. 2 BPGG
+  responsible:
+  - authority: sozialministeriumservice
+    applies_when: Das Bundesamt für Soziales und Behindertenwesen entscheidet über das Pflegekarenzgeld; Anträge
+      sind dort einzubringen.
+  how_to_apply:
+  - Antrag auf Pflegekarenzgeld mit den für die jeweilige Maßnahme erforderlichen Nachweisen beim Bundesamt für
+    Soziales und Behindertenwesen einbringen.
+  - Die Antragsfrist beträgt grundsätzlich zwei Monate ab Beginn. Bei Inanspruchnahme aufgrund eines Rechtsanspruchs
+    ohne weitere Vereinbarung gilt die Frist bis Ende der Maßnahme, längstens zwei Monate ab Beginn. Spätere Anträge
+    vor Ende können die Leistung auf den Zeitraum ab Antragstellung begrenzen.
+  forms: []
+  required_documents:
+  - Vereinbarung oder sonstiger Nachweis über Pflegekarenz oder Pflegeteilzeit.
+  - Erklärung, dass Pflege und Betreuung während Pflegekarenz oder Pflegeteilzeit überwiegend erbracht werden.
+  - 'Je nach Fall: AMS-Bestätigung über Abmeldung und Leistungshöhe, Nachweis des reduzierten Entgelts im ersten
+    Monat der Pflegeteilzeit oder Nachweis für Kinderzuschläge.'
+  legal_basis:
+  - law: BPGG
+    number: 21c
+    cite: § 21c BPGG
+  - law: BPGG
+    number: 21d
+    cite: § 21d BPGG
+  - law: BPGG
+    number: 21e
+    cite: § 21e BPGG
+  as_of: '2023-11-01'
+  responsible_basis:
+    law: BPGG
+    number: 21d
+    cite: § 21d Abs. 1 und 2 BPGG
+  how_to_apply_basis:
+    law: BPGG
+    number: 21d
+    cite: § 21d BPGG
+  required_documents_basis:
+    law: BPGG
+    number: 21d
+    cite: § 21d Abs. 2 BPGG
+  conditions:
+  - text: Für Pflegekarenz bzw. Pflegeteilzeit gebührt die Geldleistung grundsätzlich höchstens drei Monate pro
+      betreuender Person und insgesamt höchstens sechs Monate pro gepflegter Person. Bei neuerlicher Maßnahme wegen
+      Erhöhung um mindestens eine Pflegegeldstufe sind weitere Zeiträume nach § 21c Abs. 1 möglich.
+    basis:
+      law: BPGG
+      number: 21c
+      cite: § 21c Abs. 1 BPGG
+  - text: Die Höhe richtet sich nach den gesetzlichen Berechnungsregeln; bei Pflegeteilzeit wird ein aliquotes Pflegekarenzgeld
+      gewährt.
+    basis:
+      law: BPGG
+      number: 21c
+      cite: § 21c Abs. 1, 2 und 3a BPGG
+  related_benefits:
+  - pflegegeld
+  - ersatzpflege
+  - angehoerigenbonus
+  unknowns:
+  - AVRAG und Pflegekarenzgeld-Verordnung sind nicht als eigene Texte im bereitgestellten Bestand enthalten. Konkrete
+    arbeitsrechtliche Anspruchsvoraussetzungen, Arbeitgebergrenzen und individuelle Leistungshöhe sind hier nicht
+    vollständig belegt.
+  - Ein passendes Antragsformular ist im bereitgestellten Formularbestand nicht enthalten.
+  search_phrases:
+  - Pflegekarenz beantragen
+  - Pflegeteilzeit wegen Angehörigen
+  - Pflegekarenzgeld
+  regions:
+  - at
+  insurers: []
+- benefit_id: betreuung_24_stunden
+  name: Förderung der 24-Stunden-Betreuung
+  category: pflege_unterstuetzung
+  life_situations:
+  - pflegebedarf
+  - angehoerige_unterstuetzen
+  summary: Für eine 24-Stunden-Betreuung im Sinne des Hausbetreuungsgesetzes können aus verfügbaren Fondsmitteln
+    Zuwendungen an pflegebedürftige Personen oder ihre Angehörigen gewährt werden.
+  key_conditions:
+  - text: Betreuung gemäß § 1 Abs. 1 HBeG, festgestellter Bedarf einer bis zu 24-Stunden-Betreuung und Anspruch
+      auf Pflegegeld mindestens der Stufe 3 nach BPGG oder einem Landespflegegeldgesetz.
+    basis:
+      law: BPGG
+      number: 21b
+      cite: § 21b Abs. 2 Z 1 bis 3 BPGG
+  - text: 'Das Gesetz nennt außerdem eine angemessene Kostenbeteiligung anderer Gebietskörperschaften und eine von
+      drei Alternativen zur Betreuungskraft: entsprechende theoretische Ausbildung, mindestens sechs Monate sachgerechte
+      Betreuung oder eine der genannten gesetzlichen Befugnisse.'
+    basis:
+      law: BPGG
+      number: 21b
+      cite: § 21b Abs. 2 Z 4 und 5 BPGG
+  - text: Die Zuwendung kann nur nach Maßgabe der verfügbaren Mittel gewährt werden.
+    basis:
+      law: BPGG
+      number: 21b
+      cite: § 21b Abs. 1 BPGG
+  responsible:
+  - authority: sozialministeriumservice
+    applies_when: Das Bundesamt für Soziales und Behindertenwesen ist im BPGG für die Förderabwicklung und Kostenabrechnung
+      mit den Ländern genannt.
+  how_to_apply: []
+  forms: []
+  required_documents: []
+  legal_basis:
+  - law: BPGG
+    number: 21b
+    cite: § 21b BPGG
+  as_of: '2024-07-20'
+  responsible_basis:
+    law: BPGG
+    number: 21b
+    cite: § 21b Abs. 6 und 7 BPGG
+  related_benefits:
+  - pflegegeld
+  - pflegeberatung
+  - ersatzpflege
+  unknowns:
+  - Förderhöhe, konkrete Einkommensgrenzen, weitere Richtlinienbedingungen und Einreichungsweg sind aus dem hier
+    vorhandenen Gesetzestext nicht vollständig belegt.
+  - HBeG und die maßgeblichen Förderrichtlinien liegen im bereitgestellten Bestand nicht als vollständiger Text
+    vor.
+  - Ein passendes Antragsformular und eine vollständige Unterlagenliste sind im bereitgestellten Formularbestand
+    nicht enthalten.
+  search_phrases:
+  - 24 Stunden Betreuung fördern
+  - Zuschuss zur 24-Stunden-Betreuung
+  - Betreuung rund um die Uhr zu Hause
+  regions:
+  - at
+  insurers: []
