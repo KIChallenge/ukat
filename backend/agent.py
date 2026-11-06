@@ -12,7 +12,7 @@ from langsmith import tracing_context
 from backend.models import EvidenceHit, ToolStep
 from backend.tool_service import ToolOutcome
 from backend.usage import UsageMeter
-from backend.catalog_evidence import benefit_evidence, catalog_evidence
+from backend.catalog_evidence import benefit_evidence, catalog_evidence, medication_evidence
 
 
 class RetrievalFailure(Exception):
@@ -44,6 +44,9 @@ class AgentState(TypedDict):
     retrieval_failure: ToolOutcome | None
     successful_retrieval: bool
     next_step: str
+    # Deterministic follow-up reads ({'tool','args','parent'}) and executed calls.
+    followups: list[dict]
+    executed: set[str]
 
 
 class _UntracedStructuredTool(StructuredTool):
@@ -69,7 +72,55 @@ def evidence_from(name,arguments,payload):
         return benefit_evidence(arguments,payload)
     if name in ('get_form','list_forms'):
         return catalog_evidence(name,arguments,payload)
+    if name=='lookup_medication':
+        return medication_evidence(payload)
     return []
+
+
+def call_key(name,arguments):
+    return name+':'+json.dumps(arguments,sort_keys=True,ensure_ascii=False)
+
+
+def announces_list(text):
+    """The excerpt ends in an announced or running list, so its items are cut off."""
+    lines=[line.strip() for line in text.splitlines() if line.strip()]
+    return bool(lines) and (lines[-1].endswith(':') or lines[-1][0] in '•·▪-–*')
+
+
+def ends_mid_sentence(text):
+    return bool(text.strip()) and (announces_list(text) or not re.search(r'[.!?;)"“”]$',text.rstrip()))
+
+
+def followups_for(name,arguments,payload,hits):
+    """Reads the evidence itself points at but the planner may skip.
+
+    - a catalogue entry's legal basis (e.g. "jährlich" in § 132b ASVG behind
+      the Vorsorgeuntersuchung card),
+    - the continuation of a reader excerpt cut off mid-sentence or mid-list
+      (next_offset),
+    - the full page behind a search excerpt that stops inside a list.
+    Only the two side-effect-free readers are ever followed.
+    """
+    found=[]
+    if name=='get_benefit' and hits:
+        for basis in payload.get('legal_basis') or []:
+            read=basis.get('read') if isinstance(basis,dict) else None
+            if isinstance(read,dict) and read.get('tool')=='read_law_section' and isinstance(read.get('args'),dict):
+                found.append({'tool':'read_law_section','args':read['args'],'parent':hits[0]})
+                break
+    elif name in ('read_source_page','read_law_section') and hits:
+        offset=payload.get('next_offset')
+        if (isinstance(offset,int) and not isinstance(offset,bool)
+                and ends_mid_sentence(payload.get('content') or '')):
+            found.append({'tool':name,'args':{**arguments,'offset':offset},'parent':hits[0]})
+    elif name=='search_knowledge':
+        for passage,hit in zip(payload.get('results') or [],hits):
+            read=passage.get('read')
+            if (passage.get('content_complete') is False and announces_list(passage.get('content') or '')
+                    and isinstance(read,dict) and read.get('tool') in ('read_source_page','read_law_section')
+                    and isinstance(read.get('args'),dict)):
+                found.append({'tool':read['tool'],'args':read['args'],'parent':hit})
+    return found
 
 
 class PublicAgent:
@@ -77,6 +128,8 @@ class PublicAgent:
     # (SV_AGENT_TIMEOUT_SECONDS) and the Azure per-minute cap still bound a turn.
     MAX_TOOLS=24
     MAX_ROUNDS=20
+    # Local reads after planning, no model call: legal basis / continuation.
+    MAX_FOLLOWUPS=2
 
     def __init__(self,assistant,service):
         self.assistant,self.service=assistant,service
@@ -139,13 +192,15 @@ class PublicAgent:
         graph.add_node('plan',self._plan)
         graph.add_node('tools',self._tools)
         graph.add_node('fallback',self._fallback)
+        graph.add_node('complete',self._complete)
         graph.add_node('finish',self._finish)
         graph.add_edge(START,'plan')
         graph.add_conditional_edges('plan',self._route,
-            {'tools':'tools','fallback':'fallback','finish':'finish'})
+            {'tools':'tools','fallback':'fallback','complete':'complete','finish':'finish'})
         graph.add_conditional_edges('tools',self._route,
-            {'plan':'plan','fallback':'fallback','finish':'finish'})
+            {'plan':'plan','fallback':'fallback','complete':'complete','finish':'finish'})
         graph.add_edge('fallback','finish')
+        graph.add_edge('complete','finish')
         graph.add_edge('finish',END)
         # State exists only for this invocation. No conversation or intermediate
         # tool output is checkpointed, cached, or stored by the framework.
@@ -156,7 +211,10 @@ class PublicAgent:
         return state['next_step']
 
     def _after_plan(self,state):
-        state['next_step']='fallback' if not state['result'].hits and state['attempts']<self.MAX_TOOLS else 'finish'
+        if not state['result'].hits:
+            state['next_step']='fallback' if state['attempts']<self.MAX_TOOLS else 'finish'
+        else:
+            state['next_step']='complete' if state['followups'] else 'finish'
         return state
 
     async def _plan(self,state):
@@ -225,6 +283,7 @@ class PublicAgent:
                     status='invalid_arguments'
                     payload={'error':{'code':status,'message':'Arguments must be a contract JSON object.'}}
                 else:
+                    state['executed'].add(call_key(name,arguments))
                     outcome=await self._invoke_tool(state['tools'][name],arguments)
                     payload=outcome.payload
                     status='ok' if outcome.status==200 else payload['error']['code']
@@ -237,7 +296,9 @@ class PublicAgent:
                         field_name={'search_knowledge':'results','list_benefits':'benefits',
                             'list_sources':'sources','list_forms':'forms','lookup_medication':'items'}.get(name)
                         count=len(payload[field_name]) if field_name else 1
-                        result.hits.extend(evidence_from(name,arguments,payload))
+                        hits=evidence_from(name,arguments,payload)
+                        result.hits.extend(hits)
+                        state['followups'].extend(followups_for(name,arguments,payload,hits))
                         if name in ('get_benefit','get_form'):
                             result.lookups.append({'tool':name,'args':arguments})
             result.steps.append(ToolStep(tool_name=name if name in state['tools'] else None,
@@ -253,6 +314,37 @@ class PublicAgent:
             return self._after_plan(state)
         else:
             state['next_step']='plan'
+        return state
+
+    async def _complete(self,state):
+        """Follow up to MAX_FOLLOWUPS references the gathered evidence points at.
+
+        Each follow-up hit is placed right after the hit that referenced it, so
+        the answer model sees an announced list or a legal basis next to its
+        context and the final hit cap does not drop it before its parent.
+        """
+        result=state['result']
+        done=0
+        for followup in state['followups']:
+            if done>=self.MAX_FOLLOWUPS or state['attempts']>=self.MAX_TOOLS:
+                break
+            name,arguments=followup['tool'],followup['args']
+            key=call_key(name,arguments)
+            if name not in state['tools'] or key in state['executed']:
+                continue
+            state['executed'].add(key)
+            state['attempts']+=1
+            done+=1
+            outcome=await self._invoke_tool(state['tools'][name],arguments)
+            if outcome.status!=200:
+                result.steps.append(ToolStep(tool_name=name,status=outcome.payload['error']['code'],trefferzahl=0))
+                continue
+            state['successful_retrieval']=True
+            hits=evidence_from(name,arguments,outcome.payload)
+            index=next((i for i,hit in enumerate(result.hits) if hit is followup['parent']),len(result.hits)-1)
+            result.hits[index+1:index+1]=hits
+            result.steps.append(ToolStep(tool_name=name,status='ok',trefferzahl=1))
+        state['followups']=[]
         return state
 
     async def _fallback(self,state):
@@ -286,6 +378,14 @@ class PublicAgent:
             'Du sammelst öffentliche Belege für einen österreichischen SV-Lotsen. '
             'Wähle die passenden Werkzeuge selbst. Suche zuerst konkrete Quellen; lies bei Bedarf '
             'weitere Belegstellen oder Leistungs-/Formulardetails über die gelieferten read-Verweise. '
+            'Beantwortet eine Leistungskarte (get_benefit) die konkrete Frage nicht vollständig, '
+            'etwa wie oft, wie lange, ab wann oder wie viel, lies ihre legal_basis bzw. die '
+            'basis-Verweise der Voraussetzungen über den angegebenen read-Verweis. '
+            'Ist ein Ergebnis abgeschnitten (content_complete=false) und fehlt der relevante Teil, '
+            'etwa die Punkte einer angekündigten Aufzählung, lies die Fortsetzung mit offset=next_offset. '
+            'Fragt die Person nach Erstattung, EKO-Status, Kassenübernahme oder Bewilligung eines '
+            'Medikaments, nutze lookup_medication mit dem Präparat- oder Wirkstoffnamen als query; '
+            'das ist eine administrative Auskunft, keine Therapieberatung. '
             'Bei offenen Lebenssituationen suche nach passenden Hilfsangeboten, Entlastung '
             'und administrativen nächsten Schritten. Prüfe dafür die gefundenen Leistungen '
             'und ihre Stellen oder Antragswege. Rechtliche Schwellen oder einzelne '
@@ -309,7 +409,7 @@ class PublicAgent:
         initial=AgentState(question=question,meter=meter,definitions=definitions,
             tools=self.structured_tools(definitions),result=AgentResult(),messages=messages,
             seen=set(),attempts=0,rounds=0,pending=[],retrieval_failure=None,
-            successful_retrieval=False,next_step='plan')
+            successful_retrieval=False,next_step='plan',followups=[],executed=set())
         with tracing_context(enabled=False):
-            completed=await self.graph.ainvoke(initial,config={'callbacks':[],'recursion_limit':2*self.MAX_ROUNDS+8})
+            completed=await self.graph.ainvoke(initial,config={'callbacks':[],'recursion_limit':2*self.MAX_ROUNDS+9})
         return completed['result']

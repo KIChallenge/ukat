@@ -104,3 +104,47 @@ def benefit_evidence(arguments, payload) -> list[EvidenceHit]:
         excerpt += '\n' + line
     return [EvidenceHit(title=name, excerpt=excerpt, citation='Leistungskatalog: ' + name,
                         read={'tool': 'get_benefit', 'args': deepcopy(arguments)})]
+
+
+BOXES = {'green': 'Grüner Bereich', 'yellow': 'Gelber Bereich'}
+APPROVALS = {'none_required': 'Bewilligung: nicht erforderlich',
+             'prior_approval': 'Bewilligung: vorab erforderlich (RE1)',
+             'subsequent_control': 'Bewilligung: nachfolgende Kontrolle (RE2)'}
+
+
+def medication_evidence(payload) -> list[EvidenceHit]:
+    """EKO reimbursement facts per pack (box, approval, restrictions).
+
+    Administrative reimbursement status only, never dosing or therapy advice.
+    The citation matches EKO search hits ("Erstattungskodex: <name>").
+    """
+    items = payload.get('items')
+    if not isinstance(items, list):
+        return []
+    hits = []
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        name, number = item.get('name'), item.get('pharma_nr')
+        if not isinstance(name, str) or not name.strip() or not isinstance(number, str) or not number:
+            continue
+        pack = item.get('pack_size')
+        lines = [name + (f' ({pack})' if isinstance(pack, str) and pack.strip() else '') + ' – '
+                 + BOXES.get(item.get('box'), 'Bereich unbekannt')]
+        lines.append(APPROVALS.get(item.get('approval'), 'Bewilligung: laut EKO-Daten nicht eindeutig'))
+        for restriction in item.get('restrictions') or []:
+            if isinstance(restriction, dict) and isinstance(restriction.get('text'), str):
+                code = restriction.get('code')
+                lines.append(f'Einschränkung ({code}): ' if isinstance(code, str) and code else 'Einschränkung: ')
+                lines[-1] += restriction['text'].strip()
+        if isinstance(item.get('as_of'), str) and item['as_of']:
+            lines.append('EKO-Stand: ' + item['as_of'])
+        excerpt = lines[0]
+        for line in lines[1:]:
+            if len(excerpt) + 1 + len(line) > MAX_EXCERPT_CHARS:
+                break
+            excerpt += '\n' + line
+        hits.append(EvidenceHit(title='Erstattungskodex (EKO)', excerpt=excerpt,
+                                citation='Erstattungskodex: ' + name,
+                                read={'tool': 'lookup_medication', 'args': {'pharma_nr': number}}))
+    return hits
