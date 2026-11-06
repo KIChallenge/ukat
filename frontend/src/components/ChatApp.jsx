@@ -5,6 +5,7 @@ import BegleiterKnopf from '../begleiter/BegleiterKnopf.jsx'
 import { neueId } from '../chats.js'
 import { personaZu } from '../konto.js'
 import { istPraesentation } from '../praesentation.js'
+import { ladeSprachwahl, speichereSprachwahl } from '../sprache.js'
 import { leseSpeicher, schreibeSpeicher } from '../storage.js'
 import { useChats } from '../useChats.js'
 import ChatVerlauf from './ChatVerlauf.jsx'
@@ -33,6 +34,8 @@ export default function ChatApp({ konto, onAbmelden, grosseSchrift, onSchriftUms
   const [dokumenteOffen, setDokumenteOffen] = useState(false)
   // Angehängte Dokumente für die nächste Nachricht: { lokalId, name, status: 'laedt'|'bereit'|'fehler', id?, art?, hinweise?, fehler? }
   const [anhaenge, setAnhaenge] = useState([])
+  // Antwortsprache und Leichte Sprache gelten für alle Fragen, auch für Schnellantworten (gemerkt)
+  const [sprachwahl, setSprachwahl] = useState(ladeSprachwahl)
   const feldRef = useRef(null)
   const dateiRef = useRef(null)
 
@@ -124,8 +127,15 @@ export default function ChatApp({ konto, onAbmelden, grosseSchrift, onSchriftUms
     if (!istSchmal()) feldRef.current?.focus()
   }
 
+  function sprachwahlAendern(wahl) {
+    setSprachwahl(wahl)
+    speichereSprachwahl(wahl)
+  }
+
+  const fragen = (text, bereit = []) => chats.frage(text, bereit, sprachwahl)
+
   function senden(text, bereit) {
-    chats.frage(text, bereit)
+    fragen(text, bereit)
     // Gesendete Anhänge verlassen das Feld; fehlgeschlagene bleiben sichtbar, bis man sie entfernt
     setAnhaenge((alle) => alle.filter((a) => a.status === 'fehler'))
   }
@@ -143,6 +153,8 @@ export default function ChatApp({ konto, onAbmelden, grosseSchrift, onSchriftUms
         onDateien={dateienAnhaengen}
         onEntfernen={(lokalId) => setAnhaenge((alle) => alle.filter((a) => a.lokalId !== lokalId))}
         anhangGesperrt={demo}
+        sprachwahl={sprachwahl}
+        onSprachwahl={sprachwahlAendern}
       />
     </div>
   )
@@ -217,8 +229,8 @@ export default function ChatApp({ konto, onAbmelden, grosseSchrift, onSchriftUms
               chat={aktiv}
               lauf={chats.lauf}
               laeuft={laeuft}
-              onFrage={chats.frage}
-              onFormularVorbereiten={demo ? undefined : () => chats.frage('Kannst du mir ein Formular vorbereiten?')}
+              onFrage={fragen}
+              onFormularVorbereiten={demo ? undefined : () => fragen('Kannst du mir ein Formular vorbereiten?')}
               onWiederholen={(nachrichtId, optionen) => chats.wiederholen(aktiv.id, nachrichtId, optionen)}
               onDemoEinschalten={(nachrichtId) => {
                 onDemoChange(true)
@@ -228,7 +240,7 @@ export default function ChatApp({ konto, onAbmelden, grosseSchrift, onSchriftUms
             <div className="unten">{eingabe}</div>
           </>
         ) : (
-          <Willkommen konto={konto} persona={persona} laeuft={laeuft} onFrage={chats.frage}>
+          <Willkommen konto={konto} persona={persona} laeuft={laeuft} onFrage={fragen}>
             {eingabe}
           </Willkommen>
         )}

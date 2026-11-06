@@ -18,7 +18,7 @@ export default function Antwort({ nachricht, gesperrt = false, onSchnellantwort,
     return <FormularAntwort daten={daten} gesperrt={gesperrt} onSchnellantwort={onSchnellantwort} />
   }
   if (daten.status === 'formular') {
-    return <article className="antwort" aria-label="Formularvorbereitung">
+    return <article dir="auto" className="antwort" aria-label="Formularvorbereitung">
       <p>{daten.antwort}</p>
       <div className="aktionen"><button type="button" className="knopf knopf--rahmen" disabled={gesperrt || !onFormularVorbereiten}
         onClick={onFormularVorbereiten}><FilePenLine aria-hidden="true" /> Formular vorbereiten</button></div>
@@ -30,7 +30,7 @@ export default function Antwort({ nachricht, gesperrt = false, onSchnellantwort,
   }
   if (daten.status === 'direkt') {
     return (
-      <article className="antwort" aria-label="Antwort des SV-Lotsen">
+      <article dir="auto" className="antwort" aria-label="Antwort des SV-Lotsen">
         <Markdown text={daten.antwort} quellenIds={[]} />
         <GedaechtnisHinweis gedaechtnis={daten.gedaechtnis} />
       </article>
@@ -60,7 +60,7 @@ function FormularAntwort({ daten, gesperrt, onSchnellantwort }) {
   }
 
   return (
-    <article className="antwort" aria-label="Formularentwurf">
+    <article dir="auto" className="antwort" aria-label="Formularentwurf">
       <Markdown text={daten.antwort} quellenIds={[]} />
       <div className={`formular-karte${formular.vollstaendig ? ' formular-karte--fertig' : ''}`}>
         <span className="formular-karte__symbol" aria-hidden="true"><FileText /></span>
@@ -86,7 +86,7 @@ function FormularAntwort({ daten, gesperrt, onSchnellantwort }) {
 // Ein Klick schickt die Antwort als nächste Nachricht; frei tippen geht immer auch.
 function Rueckfrage({ rueckfrage, gesperrt, onSchnellantwort }) {
   return (
-    <article className="antwort rueckfrage" aria-label="Rückfrage des SV-Lotsen">
+    <article dir="auto" className="antwort rueckfrage" aria-label="Rückfrage des SV-Lotsen">
       <p className="rueckfrage__frage">{rueckfrage.frage}</p>
       {rueckfrage.warum && <p className="rueckfrage__warum">{rueckfrage.warum}</p>}
       {onSchnellantwort && (
@@ -147,7 +147,7 @@ function BelegteAntwort({ nachricht, gesperrt, onSchnellantwort, onWiederholen }
   }
 
   return (
-    <article className="antwort" aria-label="Antwort des SV-Lotsen">
+    <article dir="auto" className="antwort" aria-label="Antwort des SV-Lotsen">
       {(!belegt || demo) && (
         <p className="antwort__status">
           {!belegt && (

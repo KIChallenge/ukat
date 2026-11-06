@@ -119,8 +119,8 @@ def without_questions(text: str) -> str:
         if not line.strip():
             lines.append('')
             continue
-        sentences = re.split(r'(?<=[.!?…])\s+', line.strip())
-        kept = [x for x in sentences if not x.rstrip(' )]*').endswith('?') and not _OFFER.match(x.lstrip('-*• '))]
+        sentences = re.split(r'(?<=[.!?…؟])\s+', line.strip())
+        kept = [x for x in sentences if not x.rstrip(' )]*').endswith(('?', '؟')) and not _OFFER.match(x.lstrip('-*• '))]
         if kept:
             lines.append((line[:len(line) - len(line.lstrip())]) + ' '.join(kept))
     return re.sub(r'\n{3,}', '\n\n', '\n'.join(lines)).strip()
@@ -128,12 +128,14 @@ def without_questions(text: str) -> str:
 
 async def stream_explanation(assistant, question, answer, *, meter, sprache='de', leichte_sprache=False,
                              ueber_person=(), aus_dokumenten=(), detailtiefe='normal', betroffene_person='',
-                             betragshinweis=None, traeger=''):
+                             betragshinweis=None, traeger='', nachricht=None):
     """Paraphrase only validated claims, never general excerpts or model prose.
 
+    question is the German search question; nachricht the person's own message (any language).
     traeger: fixed instruction about the person's insurance carrier (backend.traeger.explanation_rule).
     """
     from backend.assistant import normalize, medical_request
+    from backend.language import LANGUAGES
     from backend.style import MAX_CLAIMS, PLAIN_LANGUAGE, addressee, clean_person, explanation_depth
     detailtiefe = detailtiefe if detailtiefe in MAX_CLAIMS else 'normal'
     if answer.status != 'belegt' or not 1 <= len(answer.aussagen) <= max(MAX_CLAIMS.values()) or medical_request(question):
@@ -146,9 +148,9 @@ async def stream_explanation(assistant, question, answer, *, meter, sprache='de'
                 or normalize(claim.beleg) not in normalize(source.excerpt)):
             return
         evidence.append({'id': claim.quellen_id, 'zitat': claim.beleg, 'quelle': source.citation})
-    languages = {'de': 'Deutsch', 'en': 'Englisch', 'uk': 'Ukrainisch', 'tr': 'Türkisch',
-                 'bs': 'Bosnisch', 'hr': 'Kroatisch', 'sr': 'Serbisch'}
-    if sprache not in languages or type(leichte_sprache) is not bool or not isinstance(question, str) or len(question) > 2000:
+    languages = LANGUAGES
+    if (sprache not in languages or type(leichte_sprache) is not bool or not isinstance(question, str)
+            or len(question) > 2000 or not (nachricht is None or isinstance(nachricht, str) and len(nachricht) <= 2000)):
         from fastapi import HTTPException
         raise HTTPException(422, 'Ungültige Sprache oder Frage für die Erklärung.')
     body = {'model': assistant.settings.openai_model, 'messages': [
@@ -177,7 +179,7 @@ async def stream_explanation(assistant, question, answer, *, meter, sprache='de'
             'Einschränkungen; mache aus einer besonderen Pflegegeldstufe keine allgemeine '
             'Voraussetzung und leite aus der Frage keine Stufe oder Zuständigkeit ab. '
             + (traeger if isinstance(traeger, str) else '') +
-            f'Antworte auf {languages[sprache]}, als Klartext mit höchstens 4000 Zeichen. '
+            'Antworte als Klartext mit höchstens 4000 Zeichen. '
             'Nenne die vorhandenen Quellenkennungen [Q1] usw. passend zu den Zitaten. '
             'Keine zusätzlichen Fakten, Anspruchszusagen, Diagnosen, Therapieempfehlungen, '
             'Formularwerte, Werkzeugaufrufe oder Behauptungen über erledigte Handlungen. '
@@ -197,8 +199,16 @@ async def stream_explanation(assistant, question, answer, *, meter, sprache='de'
                '(etwa eine empfohlene Rehabilitation). Du darfst kurz darauf Bezug nehmen („In Ihrem Entlassungsbrief '
                'wird … empfohlen“), wenn es zur Frage passt; nenne keine Diagnosen, Befundinhalte oder persönlichen '
                'Daten daraus, und belege Wege und Bedingungen nur mit den geprüften Zitaten. '
-               if aus_dokumenten else ''))},
-        {'role': 'user', 'content': json.dumps({'frage': question, 'belegte_aussagen': evidence,
+               if aus_dokumenten else '')
+            + ('nachricht ist der Originaltext der Person, frage die deutsche Suchfrage dazu. Antworte inhaltlich auf '
+               'frage, im Ton passend zu nachricht. ' if nachricht and nachricht != question else '')
+            # The language comes last: the system prompt and the quotes are German.
+            + f'Antworte ausschließlich auf {languages[sprache]} (antwortsprache), auch wenn frage und Zitate Deutsch '
+              'sind. ' + ('Deutsche Leistungs- und Stellennamen wie Pflegegeld, PVA oder ÖGK darfst du beibehalten '
+                          'und kurz erklären.' if sprache != 'de' else ''))},
+        {'role': 'user', 'content': json.dumps({'antwortsprache': languages[sprache], 'frage': question,
+            **({'nachricht': nachricht} if nachricht and nachricht != question else {}),
+            'belegte_aussagen': evidence,
             **({'ueber_person': list(ueber_person)} if ueber_person else {}),
             **({'aus_dokumenten': list(aus_dokumenten)} if aus_dokumenten else {}),
             **({'betragshinweis': betragshinweis} if betragshinweis else {})}, ensure_ascii=False)}],

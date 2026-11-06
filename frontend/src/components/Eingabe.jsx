@@ -2,6 +2,7 @@ import { AlertCircle, ArrowUp, FileText, LoaderCircle, Paperclip, Square, X } fr
 import { useLayoutEffect, useRef, useState } from 'react'
 import { QUERY_MAX, QUERY_MIN, SUCHE_MAX_BYTES, utf8Bytes } from '../api.js'
 import { ERLAUBT } from '../api/dokumente.js'
+import { SPRACHEN } from '../sprache.js'
 
 const MAX_HOEHE = 200 // px; darüber scrollt das Feld
 export const STANDARD_FRAGE = 'Was bedeutet dieses Dokument für mich und was sind meine nächsten Schritte?'
@@ -11,8 +12,9 @@ export const STANDARD_FRAGE = 'Was bedeutet dieses Dokument für mich und was si
 // Bei gestreamten Antworten wird der Senden-Knopf zum Stopp-Knopf (onStopp).
 // Die Büroklammer hängt Dokumente an (PDF, JPEG, PNG); sie werden sofort hochgeladen und ausgewertet und gehen
 // mit der nächsten Nachricht an den Lotsen. Ohne Text fragt die Nachricht nach den nächsten Schritten.
+// Unter dem Feld: Antwortsprache (Automatisch = Sprache der Frage) und Leichte Sprache (sprachwahl, onSprachwahl).
 export default function Eingabe({ feldRef, dateiRef: dateiRefVonAussen, laeuft, onSenden, onStopp, anhaenge = [], onDateien,
-  onEntfernen, anhangGesperrt }) {
+  onEntfernen, anhangGesperrt, sprachwahl, onSprachwahl }) {
   const [text, setText] = useState('')
   const [fehler, setFehler] = useState('')
   const eigenerDateiRef = useRef(null)
@@ -135,6 +137,7 @@ export default function Eingabe({ feldRef, dateiRef: dateiRefVonAussen, laeuft, 
               if (fehler) setFehler('')
             }}
             onKeyDown={beiTaste}
+            dir="auto"
             aria-invalid={fehler ? 'true' : 'false'}
             aria-describedby={fehler ? 'frage-fehler' : undefined}
           />
@@ -162,6 +165,24 @@ export default function Eingabe({ feldRef, dateiRef: dateiRefVonAussen, laeuft, 
           </div>
         </div>
       </div>
+      {sprachwahl && onSprachwahl && (
+        <div className="eingabe__sprache">
+          <label>
+            <span>Antwortsprache</span>
+            <select value={sprachwahl.sprache} onChange={(event) => onSprachwahl({ ...sprachwahl, sprache: event.target.value })}
+              title="Automatisch: Der Lotse antwortet in der Sprache, in der Sie schreiben. Zitate bleiben deutsche Originale.">
+              {SPRACHEN.map(({ code, label }) => (
+                <option key={code} value={code} lang={code === 'auto' ? 'de' : code}>{label}</option>
+              ))}
+            </select>
+          </label>
+          <button type="button" className="eingabe__leicht" aria-pressed={sprachwahl.leicht}
+            title="Kurze Sätze, einfache Wörter, Fachwörter erklärt"
+            onClick={() => onSprachwahl({ ...sprachwahl, leicht: !sprachwahl.leicht })}>
+            Leichte Sprache
+          </button>
+        </div>
+      )}
     </form>
   )
 }

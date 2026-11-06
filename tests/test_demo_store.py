@@ -308,3 +308,19 @@ def test_parked_chats_are_bounded(tmp_path):
         assert count == 10
     finally:
         store.close()
+
+
+def test_switching_chats_parks_and_restores_the_appointment_flow(tmp_path):
+    """Integration of per-chat conversations (fix/neuer-chat-ki-label) with the appointment flow (fix/arzttermin)."""
+    store = DemoStore(tmp_path / 'demo.sqlite')
+    try:
+        _, _, principal = store.create()
+        assert store.switch_chat(principal, 'chat-a')
+        store.save_appointment_flow(principal, {'art': 'hausarzt', 'ort': 'Graz'})
+        assert store.switch_chat(principal, 'chat-b')
+        assert store.appointment_flow(principal) is None
+        assert store.switch_chat(principal, 'chat-a')
+        assert store.appointment_flow(principal) == {'art': 'hausarzt', 'ort': 'Graz'}
+        assert store.forget_chat(principal, 'chat-a') and store.appointment_flow(principal) is None
+    finally:
+        store.close()

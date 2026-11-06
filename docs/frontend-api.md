@@ -106,7 +106,7 @@ Only synthetic or supplied anonymized challenge examples may be used here.
 
 `POST /api/v1/frage` with `{ "frage": "Was ist Pflegegeld?", "sprache": "en",
 "leichte_sprache": true }`, 2–500 trimmed characters. Optional `sprache` defaults
-to `de`; allowed codes: `de`, `en`, `uk`, `tr`, `bs`, `hr`, `sr`.
+to `de`; allowed codes: `de`, `en`, `uk`, `tr`, `bs`, `hr`, `sr`, `ar`.
 `leichte_sprache` is a strict boolean, default false. Unknown fields/codes are 422.
 These additions passed an actual Azure run in the internal server preview;
 they are also included in the verified public backend release described below.
@@ -377,6 +377,21 @@ personal-account memory. Creation is bounded (30/minute, 500 active sessions).
 ```json
 { "frage": "Und welche Stelle ist dafür zuständig?", "sprache": "de", "leichte_sprache": false }
 ```
+
+Language in the chat: send `sprache` only when the person chose one. Without
+`sprache` the Lotse answers in the language of the message (detected on the
+server; a neutral reply like a place name keeps the language of the previous
+turn; dialect counts as German). An explicit `sprache` always wins. The chosen
+or detected language applies to the explanation, clarification question,
+`warum`, `optionen` (including the added "I don't know"), `vorschlaege`, the plan
+summaries, direct replies and the fixed safety and route texts (emergency numbers
+142/144/1450/141 and 01 406 43 43 are the same in every language). The search
+question stays German, and the verified quotes in `antwort`/`aussagen` stay
+German originals under a localised intro such as "Original quotes from the
+documents (in German):". `result.sprache` names the language of the turn;
+`erklaerung.sprache` is `de` if the model answered German anyway. Render answer
+text with `dir="auto"` (Arabic is right-to-left). `leichte_sprache: true` asks
+for short, simple sentences in the explanation and simple clarifications.
 
 Use `fetch` plus a ReadableStream reader, not browser EventSource (POST + CSRF).
 Content-Type is `text/event-stream`; each event has one JSON `data` field. Decode

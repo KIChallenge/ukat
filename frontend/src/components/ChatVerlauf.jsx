@@ -42,7 +42,7 @@ export default function ChatVerlauf({ chat, lauf, laeuft, onFrage, onFormularVor
       <div className="verlauf__spalte" role="log" aria-label="Unterhaltung">
         {chat.nachrichten.map((nachricht) =>
           nachricht.rolle === 'nutzer' ? (
-            <div key={nachricht.id} className="nachricht nachricht--nutzer">
+            <div key={nachricht.id} dir="auto" className="nachricht nachricht--nutzer">
               {nachricht.anhaenge?.length > 0 && (
                 <ul className="anhaenge" aria-label="Angehängte Dokumente">
                   {nachricht.anhaenge.map((anhang) => (
@@ -118,7 +118,7 @@ function Zwischenstand({ lauf }) {
   const quellenIds = zwischen?.quellen.map((quelle) => quelle.id) ?? []
 
   return (
-    <article className="antwort antwort--laeuft" aria-busy="true" aria-label="Antwort wird erstellt">
+    <article dir="auto" className="antwort antwort--laeuft" aria-busy="true" aria-label="Antwort wird erstellt">
       {lauf.erklaerung ? (
         <>
           <KiErklaerungLabel />
