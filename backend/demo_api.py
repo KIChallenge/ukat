@@ -12,11 +12,12 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import ValidationError
 
 from backend.agent import PublicAgent, RetrievalFailure, evidence_from
-from backend.assistant import medical_request, unknown
+from backend.assistant import medical_request
 from backend.models import AnswerResponse, Clarification, QuestionRequest, Explanation
 from backend.planner import plan_turn
-from backend.plan import (add_clarification, answer_clarifications, empty_plan, load_templates, parse_stored,
-    referenced, revise_plan, with_artifacts)
+from backend.plan import (add_clarification, answer_clarifications, empty_plan, form_progress, load_templates,
+    parse_stored, referenced, revise_plan, status_reply, with_artifacts)
+from backend.safety import MEDICAL_REPLY, ROUTE, complaint, immediate_reply
 from backend.runtime import DemoExecutor, LibraryRuntime
 from backend.tool_service import ToolService
 from backend.usage import UsageMeter
@@ -137,8 +138,28 @@ class DemoAPI:
             return self.forms.reply('Das Formular konnte ich gerade nicht vorbereiten. Bitte versuchen Sie es gleich noch einmal.')
         return None
 
+    def direct(self,text):
+        return AnswerResponse(status='direkt',antwort=text,quellen=[],aussagen=[],modell=self.assistant.settings.openai_model)
+
+    @staticmethod
+    def form_stage(before,after,answer,message=''):
+        """Where the in-chat form preparation stands after this turn, for the step plan."""
+        if answer.status=='formular' and answer.formular:
+            info=answer.formular
+            stage='fertig' if info.get('vollstaendig') or after is None else 'entwurf'
+            return stage,{'form_id':info.get('form_id') or '','title':info.get('titel') or '',
+                          'filled':info.get('ausgefuellt') or 0,'missing':info.get('fehlend') or 0}
+        if after is not None and after.get('schritt')=='waehlen':
+            return 'waehlen',{}
+        if after is not None and after.get('form_id'):
+            return 'angaben',{'form_id':after['form_id'],'title':after.get('titel') or ''}
+        from backend.form_chat import is_cancel
+        if before is not None and after is None and answer.status=='direkt' and is_cancel(message):
+            return 'abgebrochen',{}
+        return None,{}
+
     async def events(self,request,prompt,principal,release=None,user=None):
-        from backend.streaming import stream_explanation
+        from backend.streaming import stream_explanation, without_questions
         meter=UsageMeter()
         status='fehler'
         def event(name,data):
@@ -150,28 +171,45 @@ class DemoAPI:
                 planbar=False
                 # This message answers any clarification step still open from the last turn.
                 stored_plan=self.current_plan(principal)
-                steps_plan=answer_clarifications(stored_plan,prompt.frage)
+                history=self.store.history(principal)
+                last=(history[-1].get('antwort') or {}) if history else {}
+                steps_plan=answer_clarifications(stored_plan,prompt.frage,(last.get('rueckfrage') or {}).get('optionen') or ())
+                form_stage=None
+                urgent=immediate_reply(prompt.frage)
                 memory_update=None
                 question=prompt.frage
                 memories=self.memory.store.list(user) if self.memory is not None and user else []
                 documents=None
-                if self.documents is not None and user:
+                if self.documents is not None and user and not urgent:
                     # Forms in this chat may use the account's documents as evidence.
                     await self.documents.link(principal,user)
                     if prompt.dokumente:
                         yield event('status',{'phase':'dokumente','text':'Ich lese Ihre Dokumente.'})
                     documents=await self.documents.context(user,prompt.dokumente,prompt.frage)
-                form_answer=await self.form_turn(principal,user,prompt.frage,meter)
+                # Emergencies first; then "Wo stehe ich?" from the plan, unless a form is being prepared.
+                flow_before=None if urgent else self.store.form_flow(principal)
+                progress=None if urgent or flow_before is not None else status_reply(steps_plan,prompt.frage)
+                form_answer=None if urgent or progress else await self.form_turn(principal,user,prompt.frage,meter)
+                if form_answer is not None:
+                    form_stage=self.form_stage(flow_before,self.store.form_flow(principal),form_answer,prompt.frage)
                 document_notes=[f"{d['art']} ({d['datei']}): "+' '.join(h['hinweis'] for h in d['hinweise'])
                                 for d in (documents or {}).get('dokumente',[]) if d['hinweise']]
-                if form_answer is not None:
+                beschwerden=complaint(prompt.frage)
+                if urgent:
+                    answer=self.direct(urgent)
+                elif progress:
+                    answer=self.direct(progress)
+                elif form_answer is not None:
                     answer=form_answer
                 elif medical_request(prompt.frage):
-                    answer=unknown('Medizinische Diagnosen und Therapieentscheidungen gehören zu den zuständigen Gesundheitsberufen.')
+                    answer=self.direct(MEDICAL_REPLY)
                 else:
                     # One planner call: ask one clarification with quick replies, or a standalone question.
                     yield event('status',{'phase':'verstehen','text':'Ich ordne Ihr Anliegen ein.'})
-                    plan=await plan_turn(self.assistant,prompt.frage,self.store.history(principal),meter,memories,documents)
+                    plan=await plan_turn(self.assistant,prompt.frage,history,meter,memories,documents)
+                    if beschwerden:
+                        # Complaints are always searched: the route to the right place, never a model refusal.
+                        plan.reply,plan.clarification=None,None
                     question=plan.question
                     if self.memory is not None and user and (plan.remember or plan.forget):
                         changes=self.memory.store.apply(user,plan.remember,plan.forget)
@@ -188,7 +226,7 @@ class DemoAPI:
                             rueckfrage=Clarification(frage=plan.clarification,warum=plan.why,optionen=plan.options))
                         yield event('rueckfrage',answer.rueckfrage.model_dump())
                     elif medical_request(question):
-                        answer=unknown('Medizinische Diagnosen und Therapieentscheidungen gehören zu den zuständigen Gesundheitsberufen.')
+                        answer=self.direct(MEDICAL_REPLY)
                     else:
                         planbar=True
                         yield event('status',{'phase':'suche','text':'Ich suche passende Originalquellen.'})
@@ -206,6 +244,10 @@ class DemoAPI:
                         answer=await self.assistant.answer(question,hits,usage_meter=meter)
                 if gathered is not None:
                     answer.modus,answer.ablauf,answer.abbruch=gathered.mode,gathered.steps,gathered.reason
+                if beschwerden and answer.status=='nicht_belegt':
+                    answer=self.direct(ROUTE)
+                elif beschwerden and answer.status=='belegt':
+                    answer.wegweiser=ROUTE
                 if answer.status not in ('rueckfrage','formular'):
                     yield event('sources',{'antwort':answer.antwort,'quellen':[q.model_dump() for q in answer.quellen],
                         'aussagen':[a.model_dump() for a in answer.aussagen]})
@@ -222,6 +264,8 @@ class DemoAPI:
                                 raise HTTPException(401,'Demo-Sitzung wurde beendet.')
                             explanation.text+=delta
                             yield event('explanation_delta',{'text':delta})
+                    # No questions or offers in the explanation: the planner would not see them.
+                    explanation.text=without_questions(explanation.text)
                     answer.erklaerung=explanation
                 if plan is not None and answer.status!='rueckfrage':
                     answer.vorschlaege=plan.follow_ups
@@ -245,7 +289,9 @@ class DemoAPI:
                     raise HTTPException(409,'Antwort konnte nicht im Demo-Verlauf gespeichert werden.')
                 if revision is not None:
                     steps_plan=revision.plan
-                if answer.status=='rueckfrage' and answer.rueckfrage is not None:
+                if form_stage is not None and form_stage[0] is not None:
+                    steps_plan=form_progress(steps_plan,form_stage[0],**form_stage[1])
+                elif answer.status=='rueckfrage' and answer.rueckfrage is not None:
                     steps_plan=add_clarification(steps_plan,answer.rueckfrage.frage)
                 if steps_plan!=stored_plan and self.store.save_plan(principal,steps_plan):
                     yield event('plan',with_artifacts(steps_plan,self.artifacts(principal)))
@@ -271,7 +317,8 @@ class DemoAPI:
                 self.busy.discard(principal)
             try:
                 self.telemetry.record_usage(self.assistant.settings.openai_model,meter.summary(),status)
-            except sqlite3.Error:
+            except (sqlite3.Error,ValueError):
+                # Telemetry never breaks a finished answer stream.
                 logging.getLogger(__name__).warning('Anonymous usage telemetry is unavailable.')
 
     def register(self,app):

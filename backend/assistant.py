@@ -38,7 +38,9 @@ def normalize(text: str) -> str:
 
 
 def medical_request(question: str) -> bool:
-    return bool(re.search(r'welche diagnose|was habe ich|welches medikament|welche dosis|therapie empfehlen', question, re.I))
+    """Diagnosis, findings, risk, medication, dosage or therapy decisions (see backend.safety)."""
+    from backend.safety import medical_decision
+    return medical_decision(question)
 
 
 class AzureAssistant:
@@ -174,7 +176,7 @@ class AzureAssistant:
             'Erhalte Bedingungen und Einschränkungen; nenne belegte nächste Schritte, '
             'sofern die ausgewählten Aussagen solche enthalten. Nenne regionale '
             'Einschränkungen ausdrücklich und behaupte bei unbekanntem Wohnort keine '
-            'individuelle Zuständigkeit. '
+            'individuelle Zuständigkeit. Stelle keine Fragen und biete keine weiteren Auskünfte an. '
             'Originalbelege weder übersetzen noch ändern. Bei fehlenden Belegen erklaerung leer lassen. '
             + ('Nutze einfache Wörter und kurze Sätze; erkläre Fachwörter. ' if leichte_sprache else '')
         ) if personalised else ''

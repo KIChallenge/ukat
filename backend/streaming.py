@@ -4,6 +4,7 @@ Text is provisional until the generator finishes normally. A caller must clear
 partial text after any error and must not persist an interrupted explanation.
 """
 import json
+import re
 from contextlib import aclosing
 
 MAX_TEXT_CHARS = 4000
@@ -103,6 +104,28 @@ async def azure_text_deltas(response, meter=None, usage_index=None):
     raise ValueError()
 
 
+# Questions and offers belong to the planner's clarifications and quick replies, never to the
+# explanation: the planner does not see them, so an answer like "Steiermark" would get lost.
+_OFFER = re.compile(r'^(wenn sie (moechten|möchten|wollen|magst)|moechten sie|möchten sie|soll ich|sollen wir|'
+                    r'ich kann ihnen (gerne |gern )?(auch |als naechstes |als nächstes )|'
+                    r'gerne (kann|helfe|suche|sage|erklaere|erkläre) ich|dafuer brauche ich|dafür brauche ich|'
+                    r'sagen sie mir|teilen sie mir)', re.I)
+
+
+def without_questions(text: str) -> str:
+    """Drop sentences that ask the person something or offer a further answer; keep line structure."""
+    lines = []
+    for line in text.split('\n'):
+        if not line.strip():
+            lines.append('')
+            continue
+        sentences = re.split(r'(?<=[.!?…])\s+', line.strip())
+        kept = [x for x in sentences if not x.rstrip(' )]*').endswith('?') and not _OFFER.match(x.lstrip('-*• '))]
+        if kept:
+            lines.append((line[:len(line) - len(line.lstrip())]) + ' '.join(kept))
+    return re.sub(r'\n{3,}', '\n\n', '\n'.join(lines)).strip()
+
+
 async def stream_explanation(assistant, question, answer, *, meter, sprache='de', leichte_sprache=False,
                              ueber_person=(), aus_dokumenten=()):
     """Paraphrase only validated claims, never general excerpts or model prose."""
@@ -137,10 +160,11 @@ async def stream_explanation(assistant, question, answer, *, meter, sprache='de'
             'Schritte zur Frage passen. Konzentriere dich auf höchstens zwei passende '
             'Möglichkeiten statt eines langen Katalogs. Beachte den regionalen Geltungsbereich '
             'auch in der Quellenbezeichnung: Ein Wiener Angebot gilt nicht automatisch '
-            'bundesweit. Nenne eine belegte regionale Einschränkung ausdrücklich und frage '
-            'bei unbekanntem Wohnort nach, bevor du eine Stelle als zuständig darstellst. '
-            'Fehlen Informationen für einen passenden nächsten Schritt, stelle höchstens '
-            'eine konkrete Rückfrage wie nach dem Bundesland. Erkläre dabei nicht den '
+            'bundesweit. Nenne eine belegte regionale Einschränkung ausdrücklich und stelle '
+            'bei unbekanntem Wohnort keine Stelle als zuständig dar. '
+            'Stelle keine Fragen und biete keine weiteren Auskünfte an (kein „Wenn Sie möchten …“, '
+            'kein „dafür brauche ich …“): Rückfragen und Vorschläge zeigt die Oberfläche getrennt. '
+            'Erkläre nicht den '
             'Rechercheprozess und schreibe nicht, was in Belegen steht oder fehlt. '
             'Versprich keine spätere Antwort, die du noch nicht belegen kannst. '
             'Erhalte alle Bedingungen und '

@@ -80,7 +80,11 @@ DOCUMENT_RULES = (
 
 SYSTEM = (
     'Du planst den nächsten Schritt des österreichischen Sozialversicherungs-Lotsen. Er hilft bei '
-    'administrativen Wegen (Leistungen, Anträge, Unterlagen, zuständige Stellen), nicht bei medizinischen Fragen. '
+    'administrativen Wegen (Leistungen, Anträge, Unterlagen, zuständige Stellen). Er stellt keine Diagnosen und gibt '
+    'keine Therapie- oder Medikamentenempfehlungen, zeigt aber auch bei Beschwerden den Weg: Schildert die Person '
+    'Beschwerden („Ich habe Kopfweh, was soll ich tun?“), wähle ohne Rückfrage aktion="suche" mit einer suchfrage '
+    'nach der passenden Anlaufstelle ohne medizinische Begriffe, etwa „Wohin wende ich mich bei plötzlichen '
+    'Beschwerden?“; beantworte Beschwerden nie mit aktion="direkt". '
     'Schildert die Person eine Lebenslage, ohne eine konkrete Leistung zu nennen, stelle zuerst eine Rückfrage '
     '(aktion="rueckfrage"), die den Weg eingrenzt. Beispiele: „Meine Mutter ist krank und kommt allein nicht mehr '
     'zurecht“ → fragen, welche Hilfe am dringendsten ist (Hilfe im Alltag zu Hause, Pflegegeld, Pflegeplatz); '
@@ -189,10 +193,25 @@ def _parse_navigation(data, question, allow_clarification) -> Plan:
     return Plan(question=standalone, follow_ups=follow_ups)
 
 
-async def plan_turn(assistant, question: str, history: list[dict], meter, memories=(), documents=None) -> Plan:
-    allow = clarifications_in_a_row(history) < MAX_CLARIFICATIONS_IN_A_ROW
+def navigation_context(history: list[dict]) -> list[dict]:
+    """Bounded history for navigation, including the explanation the person actually read.
+
+    The explanation is context for understanding short replies ("Steiermark"), never
+    evidence: the planner only builds a search question or a clarification.
+    """
     context = [{'role': 'user' if m.type == 'human' else 'assistant', 'content': m.content}
                for m in history_messages(history)]
+    shown = [((t.get('antwort') or {}).get('erklaerung') or {}).get('text') or '' for t in history[-6:]]
+    answers = [c for c in context if c['role'] == 'assistant']
+    for message, text in zip(answers, shown[-len(answers):] if answers else []):
+        if text:
+            message['content'] += '\n[Gezeigte KI-Erklärung, kein Beleg] ' + ' '.join(text.split())[:600]
+    return context
+
+
+async def plan_turn(assistant, question: str, history: list[dict], meter, memories=(), documents=None) -> Plan:
+    allow = clarifications_in_a_row(history) < MAX_CLARIFICATIONS_IN_A_ROW
+    context = navigation_context(history)
     body = {'model': assistant.settings.openai_model,
             'messages': [{'role': 'system', 'content': SYSTEM + (DOCUMENT_RULES if documents else '')},
                          {'role': 'user', 'content': json.dumps(
