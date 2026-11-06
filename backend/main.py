@@ -24,6 +24,7 @@ from backend.assistant import AzureAssistant, medical_request, unknown
 from backend.agent import PublicAgent, RetrievalFailure
 from backend.catalog_evidence import search_hit
 from backend.contracts import ContractRegistry
+from backend.model_gate import model_turn
 from backend.models import AnswerResponse, QuestionRequest, SearchRequest, SearchResponse
 from backend.runtime import LibraryRuntime, RuntimeUnavailable, DemoExecutor
 from backend.demo_api import DemoAPI, COOKIE
@@ -285,7 +286,7 @@ def create_app(executor=None,*,azure_transport:httpx.AsyncBaseTransport|None=Non
                 answer=unknown('Medizinische Diagnosen und Therapieentscheidungen gehören zu den zuständigen Gesundheitsberufen.')
             else:
                 try:
-                    async with asyncio.timeout(settings.agent_timeout_seconds):
+                    async with asyncio.timeout(settings.agent_timeout_seconds),model_turn(settings.agent_timeout_seconds):
                         if settings.agent_enabled:
                             gathered=await PublicAgent(assistant,question_service).gather(request.frage,meter)
                             hits=gathered.hits

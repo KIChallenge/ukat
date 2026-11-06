@@ -99,8 +99,8 @@ sie ist kein semantisch geprüfter Beleg. Die API liefert den Ablauf und echte
 Azure-Tokenzähler; ohne Preisgrundlage bleiben Kosten unbekannt.
 Ohne ausreichende Belege lautet die Antwort „Das weiß ich nicht.“.
 Fragen werden bei vorhandenen Treffern an Azure übertragen; die Statistik
-anonymisiert diese Übertragung nicht. Budget: zehn Aufrufe/Minute pro
-Prozess, zwei gleichzeitig. Die Belegprüfung garantiert keine fachliche
+anonymisiert diese Übertragung nicht. Budget pro Prozess: `AZURE_MAX_REQUESTS_PER_MINUTE` (10) Aufrufe/Minute,
+`AZURE_MAX_CONCURRENT_REQUESTS` (4) gleichzeitig; ältere Turns zuerst (siehe docs/frontend-api.md). Die Belegprüfung garantiert keine fachliche
 Relevanz oder Aktualität.
 
 Mit Azure-Konfiguration nutzt auch Samuels Dokumentauswertung den Dienst,

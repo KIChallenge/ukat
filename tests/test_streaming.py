@@ -135,29 +135,32 @@ def test_provider_error_statuses_do_not_expose_azure_details(status, expected):
     asyncio.run(run())
 
 
-def test_closing_stream_early_releases_response_and_shared_semaphore():
+def test_closing_stream_early_releases_response_and_shared_slot():
     async def run():
         wire = Wire([event({'content': 'one'}), event({'content': 'two'})])
         svc = assistant(wire)
         async with aclosing(svc.stream_complete({'messages': []})) as stream:
             assert await anext(stream) == 'one'
-            assert svc.semaphore._value == 1
-        assert wire.closed and svc.semaphore._value == 2
+            assert svc.gate.active == 1
+        assert wire.closed and svc.gate.active == 0
     asyncio.run(run())
 
 
-def test_stream_waits_for_same_semaphore_as_non_stream_calls():
+def test_stream_waits_for_same_slots_as_non_stream_calls():
+    from contextlib import AsyncExitStack
     async def run():
         wire = Wire([event({'content': 'ok'}), event(finish='stop'), DONE])
         svc = assistant(wire)
-        await svc.semaphore.acquire()
-        await svc.semaphore.acquire()
+        svc.gate.concurrency = 2
+        held = AsyncExitStack()
+        await held.enter_async_context(svc.gate.slot())
+        await held.enter_async_context(svc.gate.slot())
         pending = asyncio.create_task(collect(svc))
         await asyncio.sleep(0)
         assert not pending.done() and wire.read == 0
-        svc.semaphore.release()
+        await held.aclose()
         assert await pending == ['ok']
-        svc.semaphore.release()
+        assert svc.gate.active == 0
     asyncio.run(run())
 
 
@@ -178,7 +181,7 @@ def test_cancelled_network_read_closes_response_and_keeps_missing_usage_unknown(
         pending.cancel()
         with pytest.raises(asyncio.CancelledError):
             await pending
-        assert wire.closed and svc.semaphore._value == 2
+        assert wire.closed and svc.gate.active == 0
         assert meter.summary().total_tokens is None
     asyncio.run(run())
 
@@ -196,7 +199,7 @@ def test_stream_has_total_deadline_even_when_provider_keeps_sending_comments():
         with pytest.raises(HTTPException) as exc:
             await collect(svc)
         assert exc.value.status_code == 504 and wire.closed
-        assert svc.semaphore._value == 2
+        assert svc.gate.active == 0
     asyncio.run(run())
 
 

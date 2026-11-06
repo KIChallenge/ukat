@@ -2,8 +2,6 @@
 import asyncio
 import json
 import re
-import time
-from collections import deque
 from contextlib import aclosing
 from urllib.parse import urlparse
 
@@ -12,6 +10,7 @@ from fastapi import HTTPException
 from pydantic import AliasChoices, Field, SecretStr, ValidationError
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from backend.model_gate import ModelGate
 from backend.models import AnswerResponse, AnswerSource, ModelAnswer, EvidenceHit, ExplainedModelAnswer, Explanation
 from backend.usage import UsageMeter
 
@@ -23,6 +22,8 @@ class AzureSettings(BaseSettings):
     openai_model: str = 'gpt-5-4-mini'
     timeout_seconds: float = Field(30, ge=1, le=120)
     max_requests_per_minute: int = Field(10, ge=1, le=60)
+    # Model calls running at the same time in this process (all chat turns, documents, forms).
+    max_concurrent_requests: int = Field(4, ge=1, le=16)
 
 
 def unknown(reason: str = 'Dazu finde ich keine ausreichenden Belege in der Wissensbasis.') -> AnswerResponse:
@@ -89,8 +90,9 @@ class AzureAssistant:
     def __init__(self, transport: httpx.AsyncBaseTransport | None = None, settings: AzureSettings | None = None):
         self.settings = settings or AzureSettings()
         self.transport = transport
-        self.calls = deque()
-        self.semaphore = asyncio.Semaphore(2)
+        # Shared by the streaming and non-streaming paths: one concurrency and request budget.
+        self.gate = ModelGate(self.settings.max_concurrent_requests, self.settings.max_requests_per_minute,
+                              self.settings.timeout_seconds)
 
     def configuration(self) -> tuple[str, str]:
         s = self.settings
@@ -101,15 +103,6 @@ class AzureAssistant:
                 or not url.path.rstrip('/').endswith('/openai/v1')):
             raise HTTPException(503, 'Azure ist serverseitig noch nicht gültig konfiguriert.')
         return s.openai_base_url.rstrip('/')+'/chat/completions', s.api_key.get_secret_value()
-
-    def _reserve_call(self):
-        """The streaming and non-streaming paths share one request budget."""
-        now = time.monotonic()
-        while self.calls and self.calls[0] <= now-60:
-            self.calls.popleft()
-        if len(self.calls) >= self.settings.max_requests_per_minute:
-            raise HTTPException(429, 'Das gemeinsame KI-Aufruflimit ist erreicht. Bitte in einer Minute erneut versuchen.', headers={'Retry-After':'60'})
-        self.calls.append(now)
 
     def chat_model(self, usage_meter=None):
         from backend.langchain_model import AzureChatModel
@@ -134,9 +127,8 @@ class AzureAssistant:
     async def _complete_http(self, body: dict, usage_meter: UsageMeter | None = None) -> dict:
         """One bounded Azure call, shared by planning and verified answers."""
         endpoint, key = self.configuration()
-        self._reserve_call()
         try:
-            async with self.semaphore:
+            async with self.gate.slot():
                 async with httpx.AsyncClient(transport=self.transport, timeout=self.settings.timeout_seconds,
                                              follow_redirects=False) as client:
                     usage_index=usage_meter.start_call() if usage_meter is not None else None
@@ -170,22 +162,21 @@ class AzureAssistant:
         """
         from backend.streaming import azure_text_deltas
         endpoint, key = self.configuration()
-        self._reserve_call()
         request_body = {**body, 'stream': True, 'stream_options': {'include_usage': True},
                         'n': 1, 'store': False}
         try:
-            async with asyncio.timeout(self.settings.timeout_seconds):
-                async with self.semaphore:
-                    async with httpx.AsyncClient(transport=self.transport, timeout=self.settings.timeout_seconds,
-                                                 follow_redirects=False) as client:
-                        usage_index = usage_meter.start_call() if usage_meter is not None else None
-                        async with client.stream('POST', endpoint, headers={'api-key': key}, json=request_body) as response:
-                            response.raise_for_status()
-                            if response.headers.get('content-type', '').split(';')[0].strip().lower() != 'text/event-stream':
-                                raise ValueError()
-                            async with aclosing(azure_text_deltas(response, usage_meter, usage_index)) as deltas:
-                                async for delta in deltas:
-                                    yield delta
+            # Waiting for a slot counts against the turn deadline, not against the call timeout.
+            async with self.gate.slot(), asyncio.timeout(self.settings.timeout_seconds):
+                async with httpx.AsyncClient(transport=self.transport, timeout=self.settings.timeout_seconds,
+                                             follow_redirects=False) as client:
+                    usage_index = usage_meter.start_call() if usage_meter is not None else None
+                    async with client.stream('POST', endpoint, headers={'api-key': key}, json=request_body) as response:
+                        response.raise_for_status()
+                        if response.headers.get('content-type', '').split(';')[0].strip().lower() != 'text/event-stream':
+                            raise ValueError()
+                        async with aclosing(azure_text_deltas(response, usage_meter, usage_index)) as deltas:
+                            async for delta in deltas:
+                                yield delta
         except (TimeoutError, httpx.TimeoutException):
             raise HTTPException(504, 'Der KI-Dienst hat nicht rechtzeitig geantwortet.') from None
         except httpx.HTTPStatusError as exc:

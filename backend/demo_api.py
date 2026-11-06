@@ -20,6 +20,7 @@ from backend.plan import (add_clarification, answer_clarifications, apply_progre
 from backend.safety import MEDICAL_REPLY, MEDICAL_ROUTE, ROUTE, complaint, immediate_reply
 from backend.runtime import DemoExecutor, LibraryRuntime
 from backend.tool_service import ToolService
+from backend.model_gate import within_turn
 from backend.usage import UsageMeter
 
 COOKIE='sv_demo'
@@ -472,6 +473,8 @@ class DemoAPI:
                 if not released:
                     released=True
                     self.busy.discard(principal)
-            return DemoStreamResponse(self.events(request,prompt,principal,release,user),
+            # The turn's model calls queue by turn age and give up before its deadline.
+            return DemoStreamResponse(within_turn(self.events(request,prompt,principal,release,user),
+                    self.settings.agent_timeout_seconds),
                 release=release,media_type='text/event-stream',
                 headers={**HEADERS,'X-Accel-Buffering':'no'})
