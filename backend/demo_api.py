@@ -19,6 +19,7 @@ from backend.planner import Plan, plan_turn
 from backend.style import session_style
 from backend.plan import (add_clarification, answer_clarifications, apply_progress, describes_process, empty_plan,
     form_progress, load_templates, parse_stored, referenced, revise_plan, status_reply, with_artifacts)
+from backend.traeger import carrier_note, explanation_rule, person_carrier
 from backend.safety import MEDICAL_REPLY, MEDICAL_ROUTE, ROUTE, complaint, immediate_reply
 from backend.scope import NOT_FOUND_REPLY, SUGGESTIONS, scope_reply
 from backend.runtime import DemoExecutor, LibraryRuntime
@@ -207,6 +208,7 @@ class DemoAPI:
                     steps_plan=apply_progress(steps_plan,prompt.frage)
                 memory_update=None
                 question=prompt.frage
+                carrier=None
                 memories=self.memory.store.list(user) if self.memory is not None and user else []
                 documents=None
                 if self.documents is not None and user and not urgent:
@@ -274,13 +276,16 @@ class DemoAPI:
                         # Medical questions add no plan steps.
                         planbar=not medizin
                         yield event('status',{'phase':'suche','text':'Ich suche passende Originalquellen.'})
+                        # Only what the person said (never sources or answers) names their carrier.
+                        carrier=person_carrier(prompt.frage,[t['frage'] for t in history],
+                                               [m['text'] for m in memories])
                         service=self.scoped_service()
                         if self.settings.agent_enabled:
                             gathered=await PublicAgent(self.assistant,service).gather(question,meter,
-                                deadline=deadline-self.GATHER_LEFT*total)
+                                insurer=carrier.id if carrier else None,deadline=deadline-self.GATHER_LEFT*total)
                             hits=gathered.hits
                         else:
-                            outcome=await service.execute('search_knowledge',{'query':question,'limit':5})
+                            outcome=await service.execute('search_knowledge',{'query':question,'limit':5,**({'insurer':carrier.id} if carrier else {})})
                             if outcome.status!=200:
                                 raise RetrievalFailure(outcome)
                             hits=evidence_from('search_knowledge',{},outcome.payload)
@@ -315,6 +320,10 @@ class DemoAPI:
                     answer.antwort=NOT_FOUND_REPLY
                 # A quoted § 5 BPGG amount is a statutory base amount: fixed note, independent of the model.
                 betragshinweis=base_amount_note(answer.quellen,answer.aussagen) if answer.status=='belegt' else None
+                # A rule of another carrier (e.g. ÖGK-Satzung for an SVS insured person) is never theirs.
+                note=None if medizin else carrier_note(answer,carrier)
+                if note:
+                    answer.wegweiser=' '.join(filter(None,[answer.wegweiser,note]))
                 if answer.status not in ('rueckfrage','formular'):
                     yield event('sources',{'antwort':answer.antwort,'quellen':[q.model_dump() for q in answer.quellen],
                         'aussagen':[a.model_dump() for a in answer.aussagen]})
@@ -331,7 +340,8 @@ class DemoAPI:
                                     ueber_person=[m['text'] for m in memories],aus_dokumenten=document_notes,
                                     detailtiefe=plan.detail if plan else 'normal',
                                     betroffene_person=plan.person if plan else '',
-                                    betragshinweis=betragshinweis)) as deltas:
+                                    betragshinweis=betragshinweis,
+                                    traeger=explanation_rule(carrier) if carrier or note else '')) as deltas:
                                 async for delta in deltas:
                                     if not self.store.is_active(principal) or await request.is_disconnected():
                                         raise HTTPException(401,'Demo-Sitzung wurde beendet.')
