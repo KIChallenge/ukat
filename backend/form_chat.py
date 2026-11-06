@@ -255,6 +255,7 @@ class FormChat:
                 'response_format': {'type': 'json_schema', 'json_schema': {'name': name, 'strict': True, 'schema': schema}}}
         choice = await self.assistant.complete(body, meter)
         if choice.get('finish_reason') != 'stop' or choice['message'].get('refusal'):
+            log.warning('Form model call %s incomplete: finish_reason=%s', name, choice.get('finish_reason'))
             raise ValueError('incomplete')
         return json.loads(choice['message']['content'])
 
@@ -362,7 +363,8 @@ class FormChat:
                     'type': 'object', 'properties': {'id': {'type': 'string', 'enum': ids}, 'wert': {'type': 'string'}},
                     'required': ['id', 'wert'], 'additionalProperties': False}}},
                  'required': ['werte'], 'additionalProperties': False}, meter, 'form_values')
-        except (HTTPException, KeyError, ValueError, TypeError):
+        except (HTTPException, KeyError, ValueError, TypeError) as exc:
+            log.warning('Form value extraction failed (%d fields): %s', len(fields), type(exc).__name__)
             return []
         by_id = {f['id']: f for f in fields}
         values = []
