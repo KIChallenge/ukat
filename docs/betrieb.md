@@ -73,6 +73,30 @@ Der bisherige Suchpfad bleibt als ausdrücklich begrenzter PDF-Adapter
 verfügbar. Azure-Quellenkarten und Health-Felder brauchen die im
 [Frontend-Vertrag](frontend-api.md) beschriebene Umstellung.
 
+**Mitschauen (Begleiter-Modus)** nutzt einen WebSocket unter
+`/api/v1/mitschauen/{CODE}/gastgeber|zuschauer` (backend/mitschauen.py). Der
+Server leitet nur Ende-zu-Ende-verschlüsselte Frames weiter, hält sie nur im
+Arbeitsspeicher und protokolliert nichts. nginx braucht dafür vor dem
+allgemeinen `/api`-Block:
+
+```nginx
+location /api/v1/mitschauen/ {
+    proxy_pass http://127.0.0.1:8790;
+    proxy_http_version 1.1;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection "upgrade";
+    proxy_set_header Host $host;
+    proxy_read_timeout 120s;   # Browser senden alle 2 s bzw. 25 s ein Lebenszeichen
+    proxy_buffering off;
+}
+```
+
+Ohne diesen Block schlägt der Aufbau fehl und die App zeigt den Rückfall
+„nur auf diesem Gerät“. Prüfen: `curl -i -H 'Connection: Upgrade' -H 'Upgrade: websocket'
+-H 'Sec-WebSocket-Version: 13' -H 'Sec-WebSocket-Key: dGVzdA==' https://<host>/api/v1/mitschauen/ABCD2345/zuschauer`
+muss 403 liefern (kein Gastgeber zu diesem Code, also richtig verdrahtet). 404 heißt: nginx reicht
+den Upgrade nicht durch oder das Backend ist zu alt.
+
 nginx begrenzt aktuell auf 64 KiB und 10 Requests/s je IP. Vor größeren
 Dokumentuploads wurde nur für `/api/v1/documents` eine Grenze von 16 MiB gesetzt,
 `nginx -t` und reload erfolgreich. Keine allgemeinen Body-Limits anderer Sites
