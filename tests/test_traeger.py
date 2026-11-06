@@ -21,7 +21,7 @@ from tests.test_demo_api import enable, parse_events, plan, start
     ('Ich bin Landwirtin.', Carrier('svs', False)),
     ('Ich bin 72 und bei der BVAEB versichert.', Carrier('bvaeb', True)),
     ('Ich bin Beamtin im Ruhestand.', Carrier('bvaeb', False)),
-    ('Ich bekomme eine Pension von der PVA.', Carrier('oegk', False)),
+    ('Ich bekomme eine Pension von der PVA.', Carrier('oegk', False, 'pva')),
     ('Meine Kasse ist die Österreichische Gesundheitskasse.', Carrier('oegk', True)),
     ('Ich bin nicht bei der ÖGK, sondern bei der SVS.', Carrier('svs', True)),
     ('Ich bin nicht mehr selbständig.', None),
@@ -54,7 +54,8 @@ FAHRT = ('Die ÖGK ersetzt Fahrtkosten zu Ärztin oder Arzt, Krankenhaus, Rehabi
 
 def test_svs_person_gets_no_oegk_reha_rule_as_theirs():  # u10
     note = carrier_note(answer(REHA), Carrier('svs', True))
-    assert 'stammt von der ÖGK' in note and 'bei der SVS versichert' in note and 'Zuständig ist die SVS' in note
+    assert 'stammt von der ÖGK' in note and 'bei der SVS versichert' in note and 'in der Regel die SVS' in note
+    assert 'Zuständig ist' not in note
 
 
 def test_bvaeb_person_gets_no_oegk_travel_costs_as_theirs():  # u11
@@ -98,6 +99,39 @@ def test_explanation_rule_names_the_person_carrier():
     assert 'unbekannt' in explanation_rule(None)
 
 
+def test_pva_pension_and_health_insurer_stay_separate_roles():  # r2 c11-01/c11-02
+    carrier = person_carrier('Ich bin Pensionistin und bekomme meine Pension von der PVA. Wer bezahlt meine Reha?')
+    assert carrier == Carrier('oegk', False, 'pva')
+    rule = explanation_rule(carrier)
+    assert 'Pension der PVA' in rule and 'Pensionsversicherungsträger, nicht ihre Krankenversicherung' in rule
+    assert 'in der Regel bei der ÖGK' in rule and 'nie „als ÖGK-Versicherte“' in rule
+    # Responsibility per benefit, only when a quote says so; no flat „für die Person ist die ÖGK zuständig“.
+    assert 'hängt von der Leistung' in rule and 'nie pauschal „für Sie ist … zuständig“' in rule
+    assert 'für die Person die ÖGK zuständig' not in rule
+    # A PVA statute (Fahrtkosten bei Reha) is not „a rule of another carrier“ for her.
+    assert 'PVA' not in rule.split('Stammt ein Zitat von')[1].split(',')[0]
+    pva = answer('Reise– oder Transportkosten werden von der Anstalt übernommen.',
+                 '§ 5 Satzung PVA', 'Satzung 2020 der Pensionsversicherungsanstalt')
+    assert carrier_note(pva, carrier) is None
+
+
+def test_own_pension_insurer_is_not_foreign_for_another_health_insurer():
+    pva = answer('Zuständig: Pensionsversicherungsanstalt (PVA) – Rehabilitation aus der Pensionsversicherung')
+    assert foreign_carriers(pva, Carrier('bvaeb', True, 'pva')) == []
+    assert foreign_carriers(pva, Carrier('bvaeb', True)) == ['pva']
+
+
+def test_note_for_pension_inferred_carrier_keeps_the_uncertainty():
+    note = carrier_note(answer('Die SVS ersetzt Fahrtkosten.'), Carrier('oegk', False, 'pva'))
+    assert 'Pension der PVA' in note and 'in der Regel bei der ÖGK' in note and 'Zuständigkeit' in note
+
+
+def test_conditional_rule_is_not_applied_to_the_person():  # r2 c12-01 (Bundesbeamtin, Krankengeld)
+    for carrier in (Carrier('bvaeb', True), Carrier('oegk', False, 'pva'), None):
+        rule = explanation_rule(carrier)
+        assert 'nie mit „Für Sie gilt“' in rule and 'ausgenommen' in rule
+
+
 def test_agent_filters_unfiltered_searches_by_the_person_carrier():
     assert PublicAgent._with_insurer('search_knowledge', {'query': 'Reha'}, 'svs') == {'query': 'Reha', 'insurer': 'svs'}
     assert PublicAgent._with_insurer('list_benefits', {}, 'bvaeb') == {'insurer': 'bvaeb'}
@@ -129,7 +163,7 @@ def test_rest_agent_searches_with_insurer_and_adds_the_note(monkeypatch):
     with TestClient(create_app(executor, azure_transport=httpx.MockTransport(handle))) as client:
         body = client.post('/api/v1/frage', json={'frage': 'Ich bin bei der BVAEB versichert. Bekomme ich Fahrtkosten ersetzt?'}).json()
     assert [args.get('insurer') for name, args, _ in executor.calls if name == 'search_knowledge'] == ['bvaeb']
-    assert body['status'] == 'belegt' and 'Zuständig ist die BVAEB' in body['wegweiser']
+    assert body['status'] == 'belegt' and 'Ansprechstelle ist in der Regel die BVAEB' in body['wegweiser']
 
 
 def test_demo_chat_uses_the_carrier_from_history_for_search_note_and_explanation(monkeypatch, tmp_path):
@@ -163,6 +197,6 @@ def test_demo_chat_uses_the_carrier_from_history_for_search_note_and_explanation
 
         first = turn('Ich bin selbständig und bei der SVS versichert. Was steht mir nach dem Spital zu?')
         second = turn('Wer ist bei mir für eine Reha zuständig?')
-    assert 'Zuständig ist die SVS' in first['wegweiser'] and 'Zuständig ist die SVS' in second['wegweiser']
+    assert all('Ansprechstelle ist in der Regel die SVS' in t['wegweiser'] for t in (first, second))
     assert [args.get('insurer') for name, args, _ in executor.calls if name == 'search_knowledge'] == ['svs', 'svs']
     assert all('bei der SVS versichert' in e for e in explanations) and len(explanations) == 2

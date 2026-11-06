@@ -4,6 +4,11 @@ Much of the public knowledge base is written for the ÖGK (Serviceratgeber, Satz
 catalogue entries such as fahrtkostenzuschuss). An SVS or BVAEB insured person must not be told
 „die ÖGK ersetzt …" as if it were their rule. The carrier comes only from what the person said
 (message, earlier messages, memory); it is never guessed from sources or model output.
+
+Health insurer and pension insurer are different roles: a PVA pension says only that the person is
+*usually* ÖGK health-insured, and never which carrier is responsible for a particular benefit
+(Reha, Pflegegeld, Fahrtkosten each follow their own rules). Responsibility is stated only where a
+quote says so; otherwise the explanation keeps it open („in der Regel …, bitte nachfragen“).
 """
 from dataclasses import dataclass
 import re
@@ -27,7 +32,8 @@ _IMPLIED = {
 _NEGATED = re.compile(r'(?:\bnicht|\bnie|\bkein\w*|\bfrüher|\bnicht mehr)\b[^.,;!?]{0,25}$', re.I)
 
 # Health insurers whose rules can differ from each other; the PVA is a pension insurer whose
-# responsibilities (Reha, Pflegegeld) belong to SVS/BVAEB for their own insured persons.
+# responsibilities (Reha, Pflegegeld) belong to SVS/BVAEB for their own insured persons. A PVA rule is
+# never foreign for an ÖGK insured person or anyone who named a PVA pension (see Carrier.pension).
 _FOREIGN = {'oegk': {'svs', 'bvaeb'}, 'svs': {'oegk', 'bvaeb', 'pva'}, 'bvaeb': {'oegk', 'svs', 'pva'}}
 
 
@@ -35,6 +41,7 @@ _FOREIGN = {'oegk': {'svs', 'bvaeb'}, 'svs': {'oegk', 'bvaeb', 'pva'}, 'bvaeb': 
 class Carrier:
     id: str           # oegk | svs | bvaeb (health insurer, matches the search_knowledge insurer filter)
     explicit: bool    # named by the person; False = inferred from occupation or pension
+    pension: str | None = None   # pension insurer the person named (pva), a separate role
 
 
 def _matches(pattern, text):
@@ -48,12 +55,14 @@ def _carrier_in(text):
     if not isinstance(text, str) or not text.strip():
         return None
     found = []
+    pension = None
     for cid, pattern in _MENTIONS.items():
         found += [(m.start(), cid, True) for m in _matches(pattern, text)]
     for m in _matches(_PVA_PENSION, text):
-        # An ASVG pension from the PVA comes with ÖGK health insurance.
+        # An ASVG pension from the PVA usually comes with ÖGK health insurance (not certain).
         found = [f for f in found if not (f[1] == 'pva' and m.start() <= f[0] < m.end())]
         found.append((m.start(), 'oegk', False))
+        pension = 'pva'
     for cid, pattern in _IMPLIED.items():
         found += [(m.start(), cid, False) for m in _matches(pattern, text)]
     # The PVA alone is a pension insurer, not a health insurer: no statement about the carrier.
@@ -65,9 +74,9 @@ def _carrier_in(text):
         return None   # „ÖGK oder SVS?" – the person did not say which one is theirs
     if named:
         cid = named.pop()
-        return Carrier(cid, True)
+        return Carrier(cid, True, pension)
     implied = {f[1] for f in found}
-    return Carrier(implied.pop(), False) if len(implied) == 1 else None
+    return Carrier(implied.pop(), False, pension) if len(implied) == 1 else None
 
 
 def person_carrier(message, history=(), memories=()):
@@ -104,7 +113,8 @@ def foreign_carriers(answer, carrier):
         elif carrier.id in named:
             continue
         else:
-            named &= _FOREIGN[carrier.id]
+            # The person's own pension insurer is not foreign, whatever the health insurer.
+            named &= _FOREIGN[carrier.id] - {carrier.pension}
         flagged += [c for c in ('oegk', 'svs', 'bvaeb', 'pva') if c in named and c not in flagged]
     return flagged
 
@@ -128,21 +138,52 @@ def carrier_note(answer, carrier):
         return (rule + ' Sie gilt nur für Versicherte dieses Trägers. Zuständig ist Ihr eigener '
                 'Versicherungsträger; seine Regeln können abweichen.')
     own = NAMES[carrier.id]
-    who = (f'Sie sind laut Ihren Angaben bei der {own} versichert' if carrier.explicit else
-           f'Nach Ihren Angaben sind Sie in der Regel bei der {own} versichert')
-    return (f'{rule} {who}: Zuständig ist die {own}, ihre Regeln und Beträge können abweichen. '
-            f'Bitte klären Sie Voraussetzungen und Antrag direkt bei der {own}.')
+    if carrier.explicit:
+        who = f'Sie sind laut Ihren Angaben bei der {own} versichert'
+    elif carrier.pension:
+        who = (f'Sie beziehen laut Ihren Angaben eine Pension der {NAMES[carrier.pension]}; krankenversichert '
+               f'sind Sie damit in der Regel bei der {own}')
+    else:
+        who = f'Nach Ihren Angaben sind Sie in der Regel bei der {own} versichert'
+    # Which carrier handles a benefit depends on the benefit: never a flat „zuständig ist …“.
+    return (f'{rule} {who}. Diese Regel ist für Sie nicht maßgeblich; Ansprechstelle ist in der Regel die {own}, '
+            f'ihre Regeln und Beträge können abweichen. Bitte klären Sie Zuständigkeit, Voraussetzungen und Antrag '
+            f'direkt bei der {own}.')
+
+
+# Quotes with exclusions or person groups („ausgenommen …“, „für die nach § … Anspruchsberechtigten“) are
+# rules for some persons; the explanation must not turn them into „Für Sie gilt …“ (c12: Bundesbeamtin).
+_CONDITIONAL = ('Wende eine Regel nie mit „Für Sie gilt“, „Sie bekommen“ oder „Ihnen steht zu“ auf die Person an, '
+                'wenn das Zitat Ausnahmen, bestimmte Personengruppen oder Voraussetzungen nennt (etwa „ausgenommen …“, '
+                '„für Anspruchsberechtigte nach § …“), von denen die Person nicht ausdrücklich gesagt hat, dass sie '
+                'sie erfüllt: Gib die Regel dann mit ihrer Ausnahme als Regel des Trägers wieder („Die BVAEB leistet '
+                '… für Anspruchsberechtigte, ausgenommen …“) und sage, dass der Träger klärt, ob sie auf die Person '
+                'zutrifft. ')
 
 
 def explanation_rule(carrier):
-    """Instruction for the explanation stream; empty when the carrier is unknown."""
+    """Instruction for the explanation stream about carriers, roles and responsibility."""
     if carrier is None:
         return ('Nennt ein Zitat einen bestimmten Versicherungsträger (etwa die ÖGK), stelle ihn nicht als '
                 'Träger der Person dar: Der Träger der Person ist unbekannt. Schreibe dann, dass die Regel '
-                'für Versicherte dieses Trägers gilt. ')
+                'für Versicherte dieses Trägers gilt. ' + _CONDITIONAL)
     own = NAMES[carrier.id]
-    return (f'Die Person ist {"" if carrier.explicit else "vermutlich "}bei der {own} versichert. Stammt ein Zitat '
-            f'von einem anderen Träger (etwa ÖGK oder PVA), schreibe nie, dass dieser Träger für die Person '
-            f'zuständig ist, ihr etwas ersetzt oder ihren Antrag bewilligt. Stelle es ausdrücklich als Regel '
-            f'dieses anderen Trägers dar und sage, dass für die Person die {own} zuständig ist und andere '
-            f'Regeln haben kann. ')
+    if carrier.explicit:
+        facts = f'Die Person ist laut eigenen Angaben bei der {own} versichert. '
+    elif carrier.pension:
+        pension = NAMES[carrier.pension]
+        facts = (f'Die Person bezieht laut eigenen Angaben eine Pension der {pension}. Die {pension} ist ihr '
+                 f'Pensionsversicherungsträger, nicht ihre Krankenversicherung; krankenversichert ist sie damit nur '
+                 f'in der Regel bei der {own} (nicht gesichert, schreibe „in der Regel“, nie „als ÖGK-Versicherte“). ')
+    else:
+        facts = f'Die Person ist vermutlich bei der {own} versichert (nicht gesichert, schreibe „in der Regel“). '
+    foreign = sorted(_FOREIGN[carrier.id] - {carrier.pension}, key=list(NAMES).index)
+    return (facts +
+            'Welcher Träger für eine Leistung zuständig ist, hängt von der Leistung und der Lage der Person ab '
+            '(etwa Rehabilitation, Pflegegeld oder Fahrtkosten können bei verschiedenen Trägern liegen). Schreibe '
+            'nie pauschal „für Sie ist … zuständig“. Nenne einen Träger nur dann als für diese Leistung zuständig, '
+            'wenn ein Zitat das für die Lage der Person ausdrücklich sagt; sonst schreibe „in der Regel …“ und '
+            'empfiehl, die Zuständigkeit bei dem Träger nachzufragen. '
+            f'Stammt ein Zitat von {" oder ".join("der " + NAMES[c] for c in foreign)}, stelle es als Regel dieses Trägers dar, nicht als Regel '
+            f'der Person, und schreibe nie, dass dieser Träger ihr etwas ersetzt oder ihren Antrag bewilligt. '
+            + _CONDITIONAL)
