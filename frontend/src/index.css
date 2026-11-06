@@ -1245,6 +1245,38 @@ mark {
   gap: 0.5rem;
 }
 
+.eingabe__sprache {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.4rem 0 0 0.5rem;
+  font-size: 0.8rem;
+  color: var(--farbe-text-blass);
+}
+
+.eingabe__sprache label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.eingabe__sprache select,
+.eingabe__leicht {
+  padding: 0.15rem 0.5rem;
+  font: inherit;
+  color: var(--farbe-text);
+  background: transparent;
+  border: 1px solid var(--farbe-seite-aktiv);
+  border-radius: 999px;
+}
+
+.eingabe__leicht[aria-pressed='true'] {
+  color: #fff;
+  background: var(--farbe-marke-text);
+  border-color: var(--farbe-marke-text);
+}
+
 .eingabe__zaehler {
   font-size: 0.75rem;
   color: var(--farbe-text-blass);

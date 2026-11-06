@@ -17,7 +17,8 @@ from backend.models import AnswerResponse, Clarification, QuestionRequest, Expla
 from backend.planner import Plan, plan_turn
 from backend.plan import (add_clarification, answer_clarifications, empty_plan, form_progress, load_templates,
     parse_stored, referenced, revise_plan, status_reply, with_artifacts)
-from backend.safety import MEDICAL_REPLY, MEDICAL_ROUTE, ROUTE, complaint, immediate_reply
+from backend.language import alarm, detect, initial, localize_answer
+from backend.safety import MEDICAL_REPLY, MEDICAL_ROUTE, ROUTE, complaint
 from backend.runtime import DemoExecutor, LibraryRuntime
 from backend.tool_service import ToolService
 from backend.usage import UsageMeter
@@ -102,7 +103,7 @@ class DemoAPI:
     def current_plan(self,principal):
         return parse_stored(self.store.plan(principal)) if principal else empty_plan()
 
-    async def revise(self,principal,frage,answer,meter,lookups=(),plan=None):
+    async def revise(self,principal,frage,answer,meter,lookups=(),plan=None,language='de'):
         """Catalogue templates for cited or looked-up benefits/forms, then one bounded model revision.
 
         Cited sources come first; then entries the agent read with get_benefit/get_form even
@@ -115,7 +116,8 @@ class DemoAPI:
             {s['id'] for s in plan['steps']})
         messages=[t['frage'] for t in self.store.history(principal)]+[frage]
         text=(answer.erklaerung.text if answer.erklaerung else '') or answer.antwort
-        return await revise_plan(self.assistant,plan,templates,messages=messages,answer=text,meter=meter)
+        return await revise_plan(self.assistant,plan,templates,messages=messages,answer=text,meter=meter,
+                                 language=language)
 
     def scoped_service(self):
         return ToolService(self.service.registry,DemoExecutor(self.executor,active=self.store.is_active),
@@ -173,9 +175,18 @@ class DemoAPI:
                 stored_plan=self.current_plan(principal)
                 history=self.store.history(principal)
                 last=(history[-1].get('antwort') or {}) if history else {}
-                steps_plan=answer_clarifications(stored_plan,prompt.frage,(last.get('rueckfrage') or {}).get('optionen') or ())
+                # Answer language: the person's choice, else the language of the message, else the last turn's.
+                previous=last.get('sprache') if history else None
+                explicit=prompt.sprache if 'sprache' in prompt.model_fields_set else None
+                language,confident=initial(explicit,prompt.frage,previous)
+                steps_plan=answer_clarifications(stored_plan,prompt.frage,(last.get('rueckfrage') or {}).get('optionen') or (),
+                                                 language=language)
                 form_stage=None
-                urgent=immediate_reply(prompt.frage)
+                found=alarm(prompt.frage)
+                urgent=found[0] if found else None
+                if found and found[1] and not explicit:
+                    # "chest pain now" is too short to detect: the alarm words tell the language.
+                    language,confident=found[1],True
                 memory_update=None
                 question=prompt.frage
                 memories=self.memory.store.list(user) if self.memory is not None and user else []
@@ -206,8 +217,11 @@ class DemoAPI:
                     # One planner call: ask one clarification with quick replies, or a standalone question.
                     yield event('status',{'phase':'verstehen','text':'Ich ordne Ihr Anliegen ein.'})
                     # A medical decision is never rewritten or clarified: search its own wording for quotes.
-                    plan=(Plan(question=prompt.frage) if medizin else
-                          await plan_turn(self.assistant,prompt.frage,history,meter,memories,documents))
+                    plan=(Plan(question=prompt.frage,language=language) if medizin else
+                          await plan_turn(self.assistant,prompt.frage,history,meter,memories,documents,
+                              language=language if confident else None,previous=previous,
+                              leichte_sprache=prompt.leichte_sprache))
+                    language=plan.language
                     if beschwerden:
                         # Complaints are always searched: the route to the right place, never a model refusal.
                         plan.reply,plan.clarification=None,None
@@ -254,16 +268,19 @@ class DemoAPI:
                     answer=self.direct(ROUTE)
                 elif beschwerden and answer.status=='belegt':
                     answer.wegweiser=ROUTE
+                # Fixed texts in the person's language; the verified quotes stay German originals.
+                answer=localize_answer(answer,language)
+                answer.sprache=language
                 if answer.status not in ('rueckfrage','formular'):
                     yield event('sources',{'antwort':answer.antwort,'quellen':[q.model_dump() for q in answer.quellen],
                         'aussagen':[a.model_dump() for a in answer.aussagen]})
                 if answer.status=='belegt' and not medizin:
-                    explanation=Explanation(text='',sprache=prompt.sprache,leichte_sprache=prompt.leichte_sprache)
+                    explanation=Explanation(text='',sprache=language,leichte_sprache=prompt.leichte_sprache)
                     yield event('status',{'phase':'erklaerung','text':'KI-Erklärung – bitte mit den Originalquellen vergleichen.',
                         'hinweis':explanation.hinweis})
                     # The planner's standalone question carries answers to earlier clarifications.
                     async with aclosing(stream_explanation(self.assistant,question,answer,meter=meter,
-                            sprache=prompt.sprache,leichte_sprache=prompt.leichte_sprache,
+                            sprache=language,leichte_sprache=prompt.leichte_sprache,nachricht=prompt.frage,
                             ueber_person=[m['text'] for m in memories],aus_dokumenten=document_notes)) as deltas:
                         async for delta in deltas:
                             if not self.store.is_active(principal) or await request.is_disconnected():
@@ -272,6 +289,9 @@ class DemoAPI:
                             yield event('explanation_delta',{'text':delta})
                     # No questions or offers in the explanation: the planner would not see them.
                     explanation.text=without_questions(explanation.text)
+                    if language!='de' and detect(explanation.text)=='de':
+                        # The model ignored the language: label it honestly instead of claiming a translation.
+                        explanation.sprache='de'
                     answer.erklaerung=explanation
                 if plan is not None and answer.status!='rueckfrage':
                     answer.vorschlaege=plan.follow_ups
@@ -283,7 +303,7 @@ class DemoAPI:
                     try:
                         async with asyncio.timeout(min(left,15)):
                             revision=await self.revise(principal,prompt.frage,answer,meter,
-                                gathered.lookups if gathered is not None else (),plan=steps_plan)
+                                gathered.lookups if gathered is not None else (),plan=steps_plan,language=language)
                     except Exception:
                         # The plan is navigation; its failure never fails the answer.
                         logging.getLogger(__name__).warning('Plan revision failed.')

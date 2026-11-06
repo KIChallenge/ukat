@@ -19,6 +19,8 @@ import re
 
 from fastapi import HTTPException
 
+from backend.language import DONT_KNOW_ANY, LANGUAGES, text as _text
+
 KINDS = ('klaeren', 'leistung', 'unterlagen', 'antrag', 'erledigen')
 STATUSES = ('open', 'in_progress', 'done', 'skipped')
 MAX_STEPS = 8
@@ -213,11 +215,15 @@ async def load_templates(service, benefit_ids: list[str], form_ids: list[str], k
 
 
 async def revise_plan(assistant, plan: dict, templates: list[dict], *, messages: list[str], answer: str,
-                      meter) -> Revision:
+                      meter, language: str = 'de') -> Revision:
     if not plan['steps'] and not templates:
         return Revision(plan, False)
+    # Plan texts in the person's language; catalogue names of benefits and forms may stay German.
+    spoken = (f' Schreibe titel und zusammenfassung neuer oder geänderter Schritte auf {LANGUAGES[language]}; '
+              'Namen von Leistungen und Formularen aus dem Katalog dürfen Deutsch bleiben.'
+              if language in LANGUAGES and language != 'de' else '')
     body = {'model': assistant.settings.openai_model,
-            'messages': [{'role': 'system', 'content': SYSTEM},
+            'messages': [{'role': 'system', 'content': SYSTEM + spoken},
                          {'role': 'user', 'content': json.dumps({
                              'aktueller_plan': [_brief(s) for s in plan['steps']],
                              'vorlagen': [_brief(t) for t in templates if t['id'] not in {s['id'] for s in plan['steps']}],
@@ -237,7 +243,7 @@ async def revise_plan(assistant, plan: dict, templates: list[dict], *, messages:
 
 
 CLARIFY_PREFIX = 'rueckfrage-'
-DONT_KNOW = re.compile(r'wei(ß|ss)\s+(ich\s+)?nicht|unbekannt|keine ahnung', re.I)
+DONT_KNOW = DONT_KNOW_ANY
 
 
 def _fold(text: str) -> str:
@@ -283,16 +289,16 @@ def answers_clarification(reply: str, options=()) -> bool:
     return not text.endswith('?') and not QUESTION_START.match(text) and len(text.split()) <= 8
 
 
-def answer_clarifications(plan: dict, reply: str, options=()) -> dict:
+def answer_clarifications(plan: dict, reply: str, options=(), language: str = 'de') -> dict:
     """The next message answers the open clarification steps (done, or skipped for "weiß ich nicht")."""
     open_steps = [s for s in plan['steps'] if s['id'].startswith(CLARIFY_PREFIX) and s['status'] == 'in_progress']
     if not open_steps:
         return plan
     if DONT_KNOW.search(reply):
-        status, summary = 'skipped', 'Nicht bekannt. Der Lotse sucht ohne diese Angabe weiter.'
+        status, summary = 'skipped', _text('step_unknown', language)
     elif answers_clarification(reply, options):
         answer = _safe(_clean(reply, 120))
-        status, summary = 'done', f'Ihre Antwort: „{answer}“' if answer else 'Beantwortet.'
+        status, summary = 'done', _text('step_answer', language).format(answer) if answer else 'Beantwortet.'
     else:
         return plan
     ids = {s['id'] for s in open_steps}

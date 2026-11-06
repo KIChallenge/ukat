@@ -167,8 +167,7 @@ class AzureAssistant:
                     for sid,h in sources.items()]
         personalised = sprache != 'de' or leichte_sprache
         answer_type = ExplainedModelAnswer if personalised else ModelAnswer
-        language_names = {'de':'Deutsch','en':'Englisch','uk':'Ukrainisch','tr':'Türkisch',
-                          'bs':'Bosnisch','hr':'Kroatisch','sr':'Serbisch'}
+        from backend.language import LANGUAGES as language_names
         explanation_instruction = (
             ' Zusätzlich erstelle erklaerung als kurze, vorsichtige Paraphrase der belegten Aussagen '
             f'auf {language_names[sprache]}. Keine zusätzlichen Fakten oder Anspruchszusagen. '

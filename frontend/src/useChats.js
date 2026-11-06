@@ -72,7 +72,7 @@ export function useChats(kontoId, { demo }) {
     )
   }
 
-  async function beantworteStream(chatId, nachrichtId, frage, dokumente = []) {
+  async function beantworteStream(chatId, nachrichtId, frage, dokumente = [], sprachwahl) {
     const controller = new AbortController()
     let grund = null
     const abbrechen = (warum) => {
@@ -90,13 +90,13 @@ export function useChats(kontoId, { demo }) {
         // Demo auf dem Server doch nicht aktiv: diese und weitere Fragen zustandslos beantworten
         if (error?.status !== 404) throw error
         streamingAbschalten()
-        return { daten: await stelleFrage(frage), plan: null }
+        return { daten: await stelleFrage(frage, { sprachwahl }), plan: null }
       }
 
       let ergebnis = null
       let plan = null
       let fertig = false
-      for await (const { event, data } of await streameFrage(frage, { signal: controller.signal, nutzer: kontoId, dokumente })) {
+      for await (const { event, data } of await streameFrage(frage, { signal: controller.signal, nutzer: kontoId, dokumente, sprachwahl })) {
         if (event === 'status') {
           setLauf((stand) => stand && { ...stand, phase: data?.phase ?? stand.phase })
         } else if (event === 'sources') {
@@ -132,12 +132,12 @@ export function useChats(kontoId, { demo }) {
 
   // Antwort holen und in die Lotse-Nachricht schreiben. Der Chat wird über seine id gefunden, nicht über den
   // gerade sichtbaren Chat: Wer während des Wartens wechselt, bekommt die Antwort trotzdem an die richtige Stelle.
-  async function beantworte(chatId, nachrichtId, frage, mitDemo, dokumente = []) {
+  async function beantworte(chatId, nachrichtId, frage, mitDemo, dokumente = [], sprachwahl) {
     try {
       const { daten, plan } =
         !mitDemo && (await streamingVerfuegbar())
-          ? await beantworteStream(chatId, nachrichtId, frage, dokumente)
-          : { daten: await stelleFrage(frage, { demo: mitDemo }), plan: null }
+          ? await beantworteStream(chatId, nachrichtId, frage, dokumente, sprachwahl)
+          : { daten: await stelleFrage(frage, { demo: mitDemo, sprachwahl }), plan: null }
       // Der Plan gehört zum Chat (kommt nur mit, wenn er sich geändert hat)
       setChats((alle) =>
         alle.map((chat) =>
@@ -162,14 +162,15 @@ export function useChats(kontoId, { demo }) {
   }
 
   // anhaenge: angehängte eigene Dokumente ({ id, name, art, hinweise }); nur ihre ids gehen an das Backend.
-  function frage(text, anhaenge = []) {
+  // sprachwahl: Antwortsprache und Leichte Sprache (sprache.js); bleibt an der Nachricht für „Neu generieren“.
+  function frage(text, anhaenge = [], sprachwahl) {
     if (laeuft) return
     const jetzt = Date.now()
     const dokumente = anhaenge.map((a) => a.id)
     const nutzer = { id: neueId(), rolle: 'nutzer', text, zeit: jetzt,
       ...(anhaenge.length ? { anhaenge: anhaenge.map(({ id, name, art, hinweise }) => ({ id, name, art, hinweise })) } : {}) }
     const lotse = { id: neueId(), rolle: 'lotse', frage: text, zeit: jetzt, ...(dokumente.length ? { dokumente } : {}),
-      status: 'laedt' }
+      ...(sprachwahl ? { sprachwahl } : {}), status: 'laedt' }
 
     let chatId = aktiv?.id
     if (chatId) {
@@ -196,7 +197,7 @@ export function useChats(kontoId, { demo }) {
       setAktivId(chatId)
     }
     // Auch Formulare bereitet der Lotse im Chat vor (Rückfragen: welches Formular, welche Angaben)
-    beantworte(chatId, lotse.id, text, demo, dokumente)
+    beantworte(chatId, lotse.id, text, demo, dokumente, sprachwahl)
     return chatId
   }
 
@@ -206,7 +207,7 @@ export function useChats(kontoId, { demo }) {
     const nachricht = chats.find((chat) => chat.id === chatId)?.nachrichten.find((n) => n.id === nachrichtId)
     if (!nachricht) return
     aendereNachricht(chatId, nachrichtId, { status: 'laedt', daten: undefined, fehler: undefined, zeit: Date.now() })
-    beantworte(chatId, nachrichtId, nachricht.frage, mitDemo, nachricht.dokumente ?? [])
+    beantworte(chatId, nachrichtId, nachricht.frage, mitDemo, nachricht.dokumente ?? [], nachricht.sprachwahl)
   }
 
   function stoppen() {
