@@ -241,7 +241,7 @@ class DemoAPI:
                 # „Ich möchte einen Arzttermin“: kind, place and time, then a search on fixed sources.
                 appointment=None
                 if not (urgent or progress or form_answer is not None):
-                    appointment=await self.appointments.turn(principal,prompt.frage,memories,steps_plan)
+                    appointment=await self.appointments.turn(principal,prompt.frage,memories,steps_plan,history)
                 document_notes=[f"{d['art']} ({d['datei']}): "+' '.join(h['hinweis'] for h in d['hinweise'])
                                 for d in (documents or {}).get('dokumente',[]) if d['hinweise']]
                 beschwerden=complaint(prompt.frage)

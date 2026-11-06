@@ -6,8 +6,9 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from backend.appointment import (AppointmentChat, absorb, facilities, free_place, is_appointment_request,
-    is_booking_request, memory_place, route_text, rules, search_question, with_found)
+from backend.appointment import (AppointmentChat, absorb, chosen_facility, facilities, free_place, is_appointment_request,
+    is_booking_request, is_case_request, memory_place, named_facilities, plan_case, route_text, rules, search_question,
+    with_found)
 from backend.assistant import unknown
 from backend.models import AnswerClaim, AnswerResponse, AnswerSource, EvidenceHit
 from backend.main import create_app
@@ -358,3 +359,136 @@ def test_r2_no_regional_data_is_said_plainly(monkeypatch, tmp_path):
         assert result['status'] == 'direkt' and result['quellen'] == []
         assert 'Für Innsbruck habe ich in meinen Quellen keine Einrichtung' in result['antwort']
         assert 'Tel.' not in result['antwort']
+
+
+# QA r2 usecase2 U5 (03-spital): ambulante Reha → zuständige Stelle → Antrag → Unterlagen → Einrichtungen, then
+# „Ich kann nur nachmittags. Kannst du einen Termin vorbereiten oder buchen?“ asked for Hausarzt/Facharzt/Vorsorge.
+REHA = 'medizinische_rehabilitation'
+REHA_PLAN = {'version': 5, 'active': REHA, 'steps': [
+    {'id': f'leistung:{REHA}', 'kind': 'leistung', 'title': 'Medizinische Rehabilitation', 'status': 'in_progress',
+     'summary': '', 'ref': {'benefit_id': REHA}, 'source': 'catalog'},
+    {'id': f'unterlagen:{REHA}', 'kind': 'unterlagen', 'title': 'Unterlagen sammeln', 'status': 'open', 'summary': '',
+     'ref': {'benefit_id': REHA}, 'source': 'catalog'},
+    {'id': 'antrag:sv_reha_kur_antrag', 'kind': 'antrag', 'title': 'Antrag ausfüllen', 'status': 'open', 'summary': '',
+     'ref': {'benefit_id': REHA, 'form_id': 'sv_reha_kur_antrag'}, 'source': 'catalog'}]}
+NEUBAU = 'Mein Gesundheitszentrum für Physikalische Medizin Neubau 1070 Wien, Andreasgasse 3 Tel. +43 5 0766-1115070'
+PETERHOF = ('Mein Peterhof, Baden\n• Stationäre Rehabilitation Bewegungs- und\nStützapparat sowie Rheumatologie\n'
+            '• Ambulante Rehabilitation: Bewegungs- und\nStützapparat sowie Rheumatologie')
+REHA_HISTORY = [
+    {'frage': 'Ich bin 64, ÖGK-versichert in Wien. Im Entlassungsbrief steht: ambulante Rehabilitation empfohlen.',
+     'antwort': {'status': 'belegt', 'aussagen': []}},
+    {'frage': 'Welche geeignete Reha-Einrichtung in Wien kann ich kontaktieren?',
+     'antwort': {'status': 'belegt', 'aussagen': [{'text': 'a', 'quellen_id': 'Q8', 'beleg': NEUBAU},
+                                                  {'text': 'b', 'quellen_id': 'Q9', 'beleg': PETERHOF}]}}]
+U5 = 'Ich kann nur nachmittags. Kannst du einen Termin vorbereiten oder buchen?'
+
+
+@pytest.mark.parametrize('message', [U5, 'Ich brauche einen Termin dafür', 'Kannst du den Termin vereinbaren?'])
+def test_u5_a_bare_termin_during_a_case_is_that_cases_appointment(message):
+    assert is_booking_request(message) or is_case_request(message)
+
+
+@pytest.mark.parametrize('message', ['Was muss ich vor dem Termin vorbereiten?', 'Wann ist der Termin?',
+                                     'Ich möchte keinen Termin', 'Ich brauche einen Termin beim Hautarzt'])
+def test_u5_questions_about_a_termin_start_no_case_appointment(message):
+    assert not is_case_request(message)
+
+
+def test_u5_case_and_named_facilities_are_read_from_plan_and_last_answer():
+    assert plan_case(REHA_PLAN) == {'id': REHA, 'name': 'Medizinische Rehabilitation'}
+    assert plan_case({'version': 1, 'steps': []}) is None
+    assert named_facilities(REHA_HISTORY) == [
+        {'name': 'Gesundheitszentrum für Physikalische Medizin Neubau, Wien', 'ort': 'Wien'},
+        {'name': 'Peterhof, Baden', 'ort': 'Baden'}]
+    assert named_facilities(REHA_HISTORY[:1]) == [] and named_facilities([]) == []
+
+
+def _reha_chat(hits=()):
+    store = _Store()
+    chat = AppointmentChat(_Assistant(), lambda: store, lambda: None)
+
+    async def evidence(flow):
+        chat.searched = flow
+        return list(hits)
+    chat.evidence = evidence
+    return store, chat
+
+
+def test_u5_reha_appointment_keeps_case_and_time_and_offers_the_named_facilities():
+    asyncio.run(_reha_appointment())
+
+
+async def _reha_appointment():
+    store, chat = _reha_chat([_hit(ADDRESSES, 2)])
+    first = await chat.turn('p', U5, [], REHA_PLAN, REHA_HISTORY)
+    question = first.answer.rueckfrage
+    # The honest no-booking note stays; the case and the time preference are taken over, not asked again.
+    assert question.frage == ('Einen Termin buchen kann ich nicht, aber ich bereite ihn mit Ihnen vor – für Medizinische '
+                              'Rehabilitation, nachmittags. Bei welcher Einrichtung möchten Sie den Termin vorbereiten?')
+    assert question.optionen == ['Gesundheitszentrum für Physikalische Medizin Neubau, Wien', 'Peterhof, Baden',
+                                 'Andere Einrichtung']
+    assert not {'Hausärztin/Hausarzt', 'Fachärztin/Facharzt'} & set(question.optionen)
+    assert store.flow['zeit'] == 'nachmittags' and store.flow['fall'] == REHA
+
+    # The plan: no generic „Art des Arzttermins“ step; the appointment steps belong to the Reha case.
+    asking = appointment_progress(REHA_PLAN, first.stage, first.flow)
+    added = [s for s in asking['steps'] if s['id'].startswith('termin-')]
+    assert [(s['id'], s['title'], s['ref']) for s in added] == [
+        ('termin-ort-zeit', 'Ort und Uhrzeit klären', {'benefit_id': REHA}),
+        ('termin-vereinbaren', 'Termin vereinbaren', {'benefit_id': REHA})]
+    assert added[0]['summary'] == 'Nachmittags.' and asking['active'] == REHA
+
+    done = await chat.turn('p', 'Peterhof, Baden', [], asking, REHA_HISTORY)
+    assert done.stage == 'fertig' and store.flow is None
+    search = done.answer
+    assert search.question == ('Wie bekomme ich bei Peterhof, Baden einen Termin für Medizinische Rehabilitation, und '
+                               'was muss vorher erledigt sein?')
+    assert search.route.startswith('Ihr Auftrag: Termin – Medizinische Rehabilitation, Peterhof, Baden, nachmittags.')
+    assert 'buchen kann ich nicht' in search.route and 'am Nachmittag' in search.route
+    assert 'Ordination' not in search.route and 'Überweisung' not in search.route
+    assert search.claims == []  # the Peterhof address is not in these hits: nothing is invented
+    final = appointment_progress(asking, done.stage, done.flow)
+    book = next(s for s in final['steps'] if s['id'] == 'termin-vereinbaren')
+    assert book['title'] == 'Termin vereinbaren (Peterhof, Baden, nachmittags)'
+    assert book['ref'] == {'benefit_id': REHA} and book['status'] == 'open'
+    assert not any(s['id'] == 'termin-art' for s in final['steps'])
+
+
+def test_u5_case_calls_and_verbatim_facility_line():
+    flow = {'art': 'fall', 'fall': REHA, 'fall_name': 'Medizinische Rehabilitation',
+            'einrichtung': 'Gesundheitszentrum für Physikalische Medizin Neubau, Wien',
+            'ort': {'name': 'Wien', 'region': 'Wien'}, 'zeit': 'nachmittags'}
+    calls = AppointmentChat.case_calls(flow)
+    assert calls[0] == ('get_benefit', {'benefit_id': REHA})
+    assert calls[1][1]['query'] == 'WIEN Mein Gesundheitszentrum für Physikalische Medizin Neubau, Wien Tel.'
+    assert [c.beleg for c in chosen_facility(flow, [_hit(RULE_PAGE, 1), _hit(ADDRESSES, 2)])] == [NEUBAU]
+
+
+def test_u5_without_named_facilities_the_place_of_the_chat_is_offered():
+    asyncio.run(_reha_place())
+
+
+async def _reha_place():
+    store, chat = _reha_chat()
+    first = await chat.turn('p', 'Ich brauche einen Termin dafür', [], REHA_PLAN, REHA_HISTORY[:1])
+    assert first.answer.rueckfrage.frage == ('Gern bereite ich den Termin mit Ihnen vor – für Medizinische '
+                                             'Rehabilitation. Soll der Termin in Ihrer Nähe sein – also in Wien?')
+    second = await chat.turn('p', 'Ja, in Wien', [], REHA_PLAN, REHA_HISTORY[:1])
+    assert store.flow['ort']['name'] == 'Wien' and second.answer.rueckfrage.frage.startswith('Welche Zeiten')
+
+
+def test_u5_a_named_doctor_still_starts_the_doctor_search():
+    asyncio.run(_reha_doctor())
+
+
+async def _reha_doctor():
+    store, chat = _reha_chat()
+    first = await chat.turn('p', 'Ich brauche einen Termin beim Hautarzt', [], REHA_PLAN, REHA_HISTORY)
+    assert store.flow['art'] == 'facharzt' and 'fall' not in store.flow
+    assert first.answer.rueckfrage.frage.startswith('Soll der Termin möglichst in Ihrer Nähe sein?')
+    # Without a case the bare wish is no appointment request at all.
+    _, plain = _reha_chat()
+    assert (await plain.turn('p', 'Ich brauche einen Termin dafür', [], None, REHA_HISTORY)).answer is None
+    assert 'Ordination' not in appointment_progress(REHA_PLAN, 'fertig', {
+        'art': 'fall', 'fall': REHA, 'fall_name': 'Medizinische Rehabilitation', 'ort_egal': True, 'zeit': 'egal'}
+        )['steps'][-1]['summary']
