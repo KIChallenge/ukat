@@ -130,7 +130,8 @@ def test_clarification_with_quick_replies_is_saved_and_limited_to_two_in_a_row(m
             asked=next(e['data'] for e in events if e['event']=='rueckfrage')
             assert asked=={'frage':'Von welcher Stelle bekommt Ihre Mutter ihre Pension?',
                 'warum':'Davon hängt die zuständige Stelle ab.',
-                'optionen':['Pensionsversicherung (PVA)','Selbständige (SVS)','Das weiß ich nicht']}
+                'optionen':['Pensionsversicherung (PVA)','Selbständige (SVS)','Öffentlicher Dienst (BVAEB)',
+                    'Anderer Träger','Das weiß ich nicht']}
             result=next(e['data'] for e in events if e['event']=='result')
             assert result['status']=='rueckfrage' and result['quellen']==[] and result['vorschlaege']==[]
             assert result['usage']['model_calls']==1
