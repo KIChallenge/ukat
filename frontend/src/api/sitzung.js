@@ -84,12 +84,19 @@ async function beendeSitzung() {
 
 // Sorgt dafür, dass die Sitzung dem Chat `besitzer` gehört (siehe oben).
 // Private Arbeitsbereiche prüfen beim Öffnen auch ein noch im Speicher liegendes Token.
+// Ein Serverfehler hier betrifft die Sitzung, nicht den KI-Dienst: eigener Code, damit die Oberfläche bei einer 503
+// nicht „KI-Dienst nicht verfügbar“ meldet. Status (und z. B. 429 mit Retry-After) bleiben erhalten.
 export async function sitzungFuer(besitzer, { pruefen = false } = {}) {
-  const aktiv = pruefen ? await ladeSitzung() : csrf !== null || (await ladeSitzung())
-  if (aktiv && leseSpeicher(BESITZER) === besitzer) return
-  if (aktiv) await beendeSitzung()
-  await starteSitzung()
-  schreibeSpeicher(BESITZER, besitzer)
+  try {
+    const aktiv = pruefen ? await ladeSitzung() : csrf !== null || (await ladeSitzung())
+    if (aktiv && leseSpeicher(BESITZER) === besitzer) return
+    if (aktiv) await beendeSitzung()
+    await starteSitzung()
+    schreibeSpeicher(BESITZER, besitzer)
+  } catch (fehler) {
+    if (fehler?.status >= 500) fehler.code = 'session_unavailable'
+    throw fehler
+  }
 }
 
 export const besitztSitzung = (besitzer) => leseSpeicher(BESITZER) === besitzer
