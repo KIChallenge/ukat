@@ -19,6 +19,8 @@ import re
 
 from fastapi import HTTPException
 
+from backend.appointment import kind_text, short_task
+
 KINDS = ('klaeren', 'leistung', 'unterlagen', 'antrag', 'erledigen')
 STATUSES = ('open', 'in_progress', 'done', 'skipped')
 MAX_STEPS = 8
@@ -357,6 +359,54 @@ def form_progress(plan: dict, stage: str, *, form_id: str = '', title: str = '',
                 steps.insert(slot, new)
             else:
                 steps.append(new)
+            by_id[id_] = new
+    return {'version': plan['version'] + 1, 'steps': steps} if steps != plan['steps'] else plan
+
+
+APPOINTMENT_PREFIX = 'termin-'
+
+
+def appointment_progress(plan: dict, stage: str, flow: dict | None = None) -> dict:
+    """Steps of the appointment flow (backend/appointment.py), without a model call.
+
+    stage: fragen (kind, place or time still open), fertig (task complete: the person books
+    the appointment), abgebrochen. The open Erledigen step „Arzttermin vereinbaren“ offers the
+    calendar reminder in the frontend; the Lotse never books.
+    """
+    steps = [dict(s) for s in plan['steps']]
+    if stage == 'abgebrochen':
+        changed = [{**s, 'status': 'skipped', 'summary': 'Terminsuche abgebrochen.'}
+                   if s['id'].startswith(APPOINTMENT_PREFIX) and s['status'] in ('open', 'in_progress') else s
+                   for s in steps]
+        return {'version': plan['version'] + 1, 'steps': changed} if changed != steps else plan
+    flow = flow or {}
+    asking = flow.get('frage') if stage == 'fragen' else None
+    kind_known = bool(flow.get('art')) and not (flow.get('art') == 'facharzt' and not flow.get('fach'))
+    where = flow['ort']['name'] if flow.get('ort') else ('egal wo' if flow.get('ort_egal') else '')
+    when = flow.get('zeit') if flow.get('zeit') in ('vormittags', 'nachmittags') else ('egal wann' if flow.get('zeit') else '')
+    place_time = ', '.join(p for p in (where, when) if p)
+    task = short_task(flow)
+    wanted = [
+        ('termin-art', 'klaeren', 'Art des Arzttermins klären', 'done' if kind_known else 'in_progress',
+         f'Gewählt: {kind_text(flow)}.' if kind_known else ''),
+        ('termin-ort-zeit', 'klaeren', 'Ort und Uhrzeit klären',
+         'done' if stage == 'fertig' else ('in_progress' if asking in ('ort', 'zeit') else 'open'),
+         f'{place_time[0].upper()}{place_time[1:]}.' if place_time else ''),
+        ('termin-vereinbaren', 'erledigen', _clean(f'Arzttermin vereinbaren ({task})', TITLE_CHARS)
+         if stage == 'fertig' else 'Arzttermin vereinbaren', 'open',
+         'Den Termin vereinbaren Sie selbst bei der Ordination oder Einrichtung. Mit „Erinnerung im Kalender“ '
+         'legen Sie sich eine Erinnerung an.' if stage == 'fertig' else ''),
+    ]
+    by_id = {s['id']: s for s in steps}
+    for id_, kind, title, status, summary in wanted:
+        current = by_id.get(id_)
+        if current is not None:
+            # A step the person already reported as done stays done.
+            if not (id_ == 'termin-vereinbaren' and current['status'] == 'done'):
+                current.update(title=title, status=status, summary=_safe(_clean(summary, SUMMARY_CHARS)))
+        elif len(steps) < MAX_STEPS:
+            new = step(id_, kind, title, status=status, summary=summary, source='agent')
+            steps.append(new)
             by_id[id_] = new
     return {'version': plan['version'] + 1, 'steps': steps} if steps != plan['steps'] else plan
 
