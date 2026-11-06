@@ -17,7 +17,8 @@ export default defineConfig(({ mode }) => {
       proxy: {
         // Der Browser ruft nur /api/... auf dem eigenen Port auf (gleiche Herkunft, kein CORS-Ärger);
         // Vite reicht die Anfrage an das Backend weiter. Auf dem Server (gleiche Domain) funktioniert derselbe Pfad.
-        '/api': { target, changeOrigin: true },
+        // ws: Mitschauen (Begleiter-Modus) nutzt einen WebSocket unter /api/v1/mitschauen/…
+        '/api': { target, changeOrigin: true, ws: true },
         '/health': { target, changeOrigin: true },
       },
     },

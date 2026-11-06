@@ -28,6 +28,7 @@ from backend.model_gate import model_turn
 from backend.models import AnswerResponse, QuestionRequest, SearchRequest, SearchResponse
 from backend.runtime import LibraryRuntime, RuntimeUnavailable, DemoExecutor
 from backend.demo_api import DemoAPI, COOKIE
+from backend.mitschauen import einhaengen as mitschauen_einhaengen
 from backend.telemetry import Telemetry
 from backend.usage import UsageMeter
 from backend.tool_service import ToolService, failure
@@ -148,6 +149,7 @@ def create_app(executor=None,*,azure_transport:httpx.AsyncBaseTransport|None=Non
         description='Contract-driven MCP and REST adapters for sv-knowledge; anonymous metadata and source-grounded Azure answers.')
     app.state.tool_service=service
     app.state.demo=demo
+    mitschauen_einhaengen(app)
     app.add_middleware(CORSMiddleware,allow_origins=settings.cors_origins,
         allow_methods=['GET','POST','DELETE','OPTIONS'],allow_headers=['Content-Type','Authorization','X-CSRF-Token','X-SV-Nutzer'],expose_headers=['Retry-After'])
 

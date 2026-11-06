@@ -12,12 +12,19 @@ import { beobachteZeiger, erzeugeLaser, pruefeZeiger } from './zeiger.js'
 const AKTIV_KLASSE = 'begleiter-aktiv'
 
 // Nur für den Prüfstand (/?bausteine=begleiter): Steckt die Seite in einem iframe, erfährt das Elternfenster den Code.
-function meldeCode(code) {
+function meldeCode(code, schluessel = null) {
   try {
-    if (window.parent !== window) window.parent.postMessage({ begleiter: 'code', code }, window.location.origin)
+    if (window.parent !== window) window.parent.postMessage({ begleiter: 'code', code, schluessel }, window.location.origin)
   } catch {
     /* kein Elternfenster erreichbar: nichts zu tun */
   }
+}
+
+// Ein Handy kann „localhost“ nicht öffnen: Der QR-Code zeigt immer auf die Adresse, die dieser Browser gerade nutzt.
+const NUR_LOKAL = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname)
+
+function mitschauAdresse(code, zusatz, schluessel) {
+  return `${window.location.origin}/?mitschauen=${code}${zusatz}${schluessel ? `#k=${schluessel}` : ''}`
 }
 
 function minutenText(ms) {
@@ -29,6 +36,7 @@ export default function BegleiterKnopf({ klein = false }) {
   // 'aus' | 'einwilligung' | 'wartet' | 'aktiv' | 'abgelaufen' | 'fehler'
   const [phase, setPhase] = useState('aus')
   const [code, setCode] = useState(null)
+  const [schluessel, setSchluessel] = useState(null)
   const [bild, setBild] = useState(null)
   const [restMs, setRestMs] = useState(CODE_GUELTIG_MS)
   const [meldung, setMeldung] = useState(null)
@@ -38,7 +46,7 @@ export default function BegleiterKnopf({ klein = false }) {
 
   const weg = wegAusAdresse()
   const zusatz = weg === 'geraet' ? '&weg=geraet' : ''
-  const link = code ? `${window.location.origin}/?mitschauen=${code}${zusatz}` : ''
+  const link = code ? mitschauAdresse(code, zusatz, schluessel) : ''
   const [verbindungsart, setVerbindungsart] = useState('auto')
   const [rueckfall, setRueckfall] = useState(null)
   const [hinweisText, setHinweisText] = useState(null)
@@ -71,6 +79,7 @@ export default function BegleiterKnopf({ klein = false }) {
   function beenden(naechstePhase = 'aus', text = null) {
     aufraeumen()
     setCode(null)
+    setSchluessel(null)
     setBild(null)
     setMeldung(text)
     setPhase(naechstePhase)
@@ -85,7 +94,7 @@ export default function BegleiterKnopf({ klein = false }) {
     const neu = neuerCode()
     const gueltigBis = Date.now() + CODE_GUELTIG_MS
     try {
-      const { kanal, hinweis } = await oeffneHost({ code: neu, gueltigBis, art: weg })
+      const { kanal, hinweis, schluessel: geheim } = await oeffneHost({ code: neu, gueltigBis, art: weg })
       setVerbindungsart(kanal.art)
       setRueckfall(hinweis)
       const s = { kanal, hinweis, gueltigBis, stoppSpiegel: null, uhr: 0 }
@@ -126,7 +135,7 @@ export default function BegleiterKnopf({ klein = false }) {
       })
 
       const { default: QR } = await import('qrcode')
-      const url = `${window.location.origin}/?mitschauen=${neu}${zusatz}`
+      const url = mitschauAdresse(neu, zusatz, geheim)
       const daten = await QR.toDataURL(url, {
         errorCorrectionLevel: 'M',
         margin: 1,
@@ -135,10 +144,11 @@ export default function BegleiterKnopf({ klein = false }) {
       })
 
       setCode(neu)
+      setSchluessel(geheim)
       setBild(daten)
       setRestMs(gueltigBis - Date.now())
       setPhase('wartet')
-      meldeCode(neu)
+      meldeCode(neu, geheim)
 
       s.uhr = setInterval(() => {
         const rest = s.gueltigBis - Date.now()
@@ -241,9 +251,8 @@ export default function BegleiterKnopf({ klein = false }) {
                       <li>Alles bleibt auf diesem Gerät. Es geht nichts über das Internet.</li>
                     ) : (
                       <li>
-                        Damit sich die Geräte finden, nutzen wir öffentliche Dienste im Internet (PeerJS und Google).
-                        Diese sehen Verbindungsdaten wie die Internetadresse beider Geräte, aber nicht Ihren Bildschirm.
-                        Der Bildschirm geht verschlüsselt direkt von Gerät zu Gerät.
+                        Der Bildschirm geht verschlüsselt über unseren Server. Den Schlüssel haben nur Sie und die
+                        Person, die den Code scannt. Unser Server kann Ihren Bildschirm nicht lesen.
                       </li>
                     )}
                   </ul>
@@ -266,6 +275,12 @@ export default function BegleiterKnopf({ klein = false }) {
                   ) : (
                     <>
                       <p>Bitte halten Sie die Kamera des Handys der Person, die mitschauen soll, auf diesen Code.</p>
+                      {NUR_LOKAL && (
+                        <p className="begleiter-meldung" role="status">
+                          Diese Seite läuft unter „{window.location.hostname}“. Ein Handy kann diese Adresse nicht öffnen.
+                          Zum Testen mit dem Handy bitte die Seite im Internet (https) nutzen.
+                        </p>
+                      )}
                       {bild ? (
                         <img className="begleiter-qr" src={bild} width="280" height="280" alt="QR-Code zum Mitschauen" />
                       ) : (

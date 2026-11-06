@@ -6,19 +6,23 @@ import { normalisiereCode, wegAusAdresse } from './kanal.js'
 // mitschauenden Person. Sobald links ein Code erscheint, öffnet sich rechts automatisch die Zuschauer-Seite.
 export default function Pruefstand() {
   const [code, setCode] = useState(null)
+  const [schluessel, setSchluessel] = useState(null)
 
   useEffect(() => {
     const beiNachricht = (event) => {
       if (event.origin !== window.location.origin) return
       const daten = event.data
-      if (daten && daten.begleiter === 'code') setCode(normalisiereCode(daten.code))
+      if (daten && daten.begleiter === 'code') {
+        setCode(normalisiereCode(daten.code))
+        setSchluessel(typeof daten.schluessel === 'string' ? daten.schluessel : null)
+      }
     }
     window.addEventListener('message', beiNachricht)
     return () => window.removeEventListener('message', beiNachricht)
   }, [])
 
   const zusatz = wegAusAdresse() === 'geraet' ? '&weg=geraet' : ''
-  const zuschauerAdresse = code ? `/?mitschauen=${code}${zusatz}` : null
+  const zuschauerAdresse = code ? `/?mitschauen=${code}${zusatz}${schluessel ? `#k=${schluessel}` : ''}` : null
 
   return (
     <div className="pruefstand">

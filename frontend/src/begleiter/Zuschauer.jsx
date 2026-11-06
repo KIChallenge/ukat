@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import './begleiter.css'
+import { schluesselAusAdresse } from './geheim.js'
 import { normalisiereCode, oeffneZuschauer, wegAusAdresse } from './kanal.js'
 import { beobachteZeiger, erzeugeLaser, pruefeMaus, pruefeZeiger } from './zeiger.js'
 
@@ -23,6 +24,7 @@ export const TEXTE = {
     'Wir finden die andere Person nicht. Bitte prüfen Sie, ob bei ihr noch der Code zu sehen ist, und halten Sie die Kamera noch einmal darauf.',
   ungueltig: 'Diese Adresse ist nicht gültig. Bitte halten Sie die Kamera noch einmal auf den Code.',
   unsicher: 'Aus Sicherheitsgründen wurde die Ansicht gestoppt. Bitte laden Sie die Seite neu.',
+  keinHttps: 'Diese Adresse ist nicht sicher (ohne https). Bitte öffnen Sie den Link noch einmal über den QR-Code.',
 }
 
 // Nur „allow-same-origin“ ist erlaubt (rrweb braucht es zum Aufbau). Skripte, Formulare, Fenster: alles gesperrt.
@@ -101,9 +103,15 @@ export default function Zuschauer({ code: codeVorgabe }) {
         })
         replayer.startLive()
 
-        const verbunden = await oeffneZuschauer({ code, art: wegAusAdresse() })
+        const verbunden = await oeffneZuschauer({ code, art: wegAusAdresse(), schluessel: schluesselAusAdresse() })
         if (weg) {
-          verbunden.kanal.schliessen()
+          verbunden.kanal?.schliessen()
+          return
+        }
+        if (!verbunden.kanal) {
+          replayer.destroy?.()
+          replayer = null
+          setStatus(verbunden.fehler)
           return
         }
         kanal = verbunden.kanal
