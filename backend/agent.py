@@ -101,8 +101,11 @@ def followups_for(name,arguments,payload,hits):
       the Vorsorgeuntersuchung card),
     - the continuation of a reader excerpt cut off mid-sentence or mid-list
       (next_offset),
-    - the full page behind a search excerpt that stops inside a list.
-    Only the two side-effect-free readers are ever followed.
+    - the full page behind a search excerpt that stops inside a list,
+    - the full card behind the first catalogue benefit a search found: a search
+      excerpt of a card rarely carries its "Zum Antrag" lines, so without the card
+      an answer names a benefit but not how to get it.
+    Only side-effect-free readers are ever followed.
     """
     found=[]
     if name=='get_benefit' and hits:
@@ -117,9 +120,14 @@ def followups_for(name,arguments,payload,hits):
                 and ends_mid_sentence(payload.get('content') or '')):
             found.append({'tool':name,'args':{**arguments,'offset':offset},'parent':hits[0]})
     elif name=='search_knowledge':
+        card=False
         for passage,hit in zip(payload.get('results') or [],hits):
             read=passage.get('read')
-            if (passage.get('content_complete') is False and announces_list(passage.get('content') or '')
+            if (not card and passage.get('source_type')=='benefit' and isinstance(read,dict)
+                    and read.get('tool')=='get_benefit' and isinstance(read.get('args'),dict)):
+                card=True
+                found.append({'tool':'get_benefit','args':read['args'],'parent':hit})
+            elif (passage.get('content_complete') is False and announces_list(passage.get('content') or '')
                     and isinstance(read,dict) and read.get('tool') in ('read_source_page','read_law_section')
                     and isinstance(read.get('args'),dict)):
                 found.append({'tool':read['tool'],'args':read['args'],'parent':hit})
@@ -417,9 +425,16 @@ class PublicAgent:
             'Medikaments, nutze lookup_medication mit dem Präparat- oder Wirkstoffnamen als query; '
             'das ist eine administrative Auskunft, keine Therapieberatung. '
             'Bei offenen Lebenssituationen suche nach passenden Hilfsangeboten, Entlastung '
-            'und administrativen nächsten Schritten. Prüfe dafür die gefundenen Leistungen '
-            'und ihre Stellen oder Antragswege. Rechtliche Schwellen oder einzelne '
+            'und administrativen nächsten Schritten. Lies für die passende Leistung ihre Karte mit '
+            'get_benefit: Sie enthält Zuständigkeit, Antragsweg und Unterlagen, also den nächsten Schritt. '
+            'Rechtliche Schwellen oder einzelne '
             'Pflegegeldstufen allein beantworten die Frage nach Unterstützung nicht. '
+            'Hilfe im Alltag oder zu Hause (Körperpflege, Haushalt, Betreuung, allein nicht mehr zurechtkommen) '
+            'ist keine medizinische Pflege: Suche dafür zuerst Pflegegeld (get_benefit pflegegeld) und regionale '
+            'Betreuung zu Hause (eine Suche genügt; findet sie für das Bundesland nichts, suche nicht weiter). Medizinische Hauskrankenpflege nur, wenn medizinische Pflege gemeint ist '
+            '(Wundversorgung, Injektionen, ärztliche Anordnung nach dem Spital). '
+            'Regionale Angebote gelten nur in ihrem Bundesland: Nennt die Frage ein Bundesland, verwende '
+            'region als Filter; ein Wiener Angebot (FSW) passt nicht für ein anderes Bundesland. '
             'Fragt die Person nach Dokumenten, Formularen oder Unterlagen zu einem Thema, '
             'suche gezielt öffentliche Formulare und Quellen zu diesem Thema. Nutze dafür '
             'list_forms, search_knowledge mit source_types form/guide und die passenden '
@@ -428,7 +443,7 @@ class PublicAgent:
             'Leistungsübersicht beantwortet diese Nachfrage nicht. Erfinde keine '
             'Versicherungsträger- oder Regionalfilter: Verwende solche Filter nur, wenn '
             'die Person sie genannt hat oder der Gesprächsbezug sie eindeutig belegt. '
-            'Nutze kleine Ergebnisse (search limit 3, list_sources limit 5), und nur so viele Werkzeugaufrufe wie nötig. '
+            'Nutze kleine Ergebnisse (search limit 3, list_sources limit 5; list_benefits hat kein limit), und nur so viele Werkzeugaufrufe wie nötig. '
             'Beende, sobald ausreichende Belege vorliegen. '
             'Keine privaten Daten, Profile, Dokumente oder Formularwerte. Keine Diagnosen, '
             'Therapie-/Dosisempfehlungen oder Anspruchszusagen. '

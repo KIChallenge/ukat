@@ -41,6 +41,31 @@ def normalize(text: str) -> str:
     return ' '.join(text.split()).casefold()
 
 
+def stitched_parts(quote: str, excerpt: str) -> list[str] | None:
+    """A quote joined from several separate lines or sentences of one excerpt, split back into them.
+
+    Models sometimes join two card lines that are not adjacent („Monatliche Geldleistung …. Zum Antrag:
+    …“). Each part is then an exact quote of its own; None unless every part is (at least 12 characters).
+    """
+    text = normalize(excerpt)
+
+    def sentences(line):
+        # Short pieces („z.“ of „z. B.“) stay with the following text.
+        merged = []
+        for piece in re.split(r'(?<=[.!?])\s+(?=\S)', line):
+            merged.append(merged.pop() + ' ' + piece if merged and len(merged[-1]) < 12 else piece)
+        return merged
+
+    parts = []
+    for line in (l.strip() for l in quote.split('\n')):
+        # The card heading (Leistung „…“) is no statement of its own.
+        if line and not re.fullmatch(r'Leistung „[^“]+“', line):
+            parts += [line] if normalize(line) in text else sentences(line)
+    if len(parts) < 2 or any(len(p) < 12 or normalize(p) not in text for p in parts):
+        return None
+    return parts
+
+
 BULLET = re.compile(r'\s*(?:[•·▪*–-]|\d{1,2}[.)])\s')
 
 
@@ -298,7 +323,14 @@ class AzureAssistant:
                     'Wähle Belege, die das konkrete Anliegen beantworten. Bei der Suche nach '
                     'Unterstützung priorisiere belegte Hilfsangebote, Anlaufstellen oder nächste '
                     'Schritte. Isolierte Beträge, Fristen oder Pflegegeldstufen ersetzen diese '
-                    'Orientierung nicht. Übernimm bei Voraussetzungen den zugehörigen Kontext '
+                    'Orientierung nicht. Sucht die Person Hilfe oder eine Leistung und enthält eine Quelle zur '
+                    'passenden Leistung eine Zeile „Zum Antrag:“ oder „Zuständig:“, belegt eine eigene Aussage diesen '
+                    'ersten Schritt (wo oder wie man die Leistung beantragt, wer sie anordnet); ihr Beleg ist genau '
+                    'diese eine Zeile, nie mit der Beschreibung oder anderen Zeilen zusammengesetzt. Lass dafür eher '
+                    'eine Begriffserklärung weg.Eine Leistung, die laut Quelle gerade nicht umfasst, was die Person '
+                    'sucht (etwa keine Körperpflege und keinen Haushalt bei Hilfe im Alltag), ist nicht die '
+                    'Hauptantwort. Gilt ein Angebot laut Quelle nur in einem Bundesland, nimm es nicht auf, wenn '
+                    'die Frage ein anderes Bundesland nennt. Übernimm bei Voraussetzungen den zugehörigen Kontext '
                     'einschließlich der konkreten Leistung, Region oder Stufe. Wähle vollständige '
                     'Sätze mit dem zugehörigen Träger oder Angebot als Subjekt, statt den '
                     'Geltungsbereich durch ein abgeschnittenes Zitat zu verlieren. Jeder Beleg muss für sich '
@@ -354,6 +386,11 @@ class AzureAssistant:
                     if len(quote) >= 2 and pairs.get(quote[0]) == quote[-1]:
                         quote = quote[1:-1].strip()
                 claim = claim.model_copy(update={'beleg': quote})
+                if hit is not None and normalize(quote) not in normalize(hit.excerpt) and (
+                        parts := stitched_parts(quote, hit.excerpt)):
+                    # Several exact quotes of the same source instead of one joined quote.
+                    checked_claims += [claim.model_copy(update={'beleg': part}) for part in parts]
+                    continue
                 if (hit is None or len(claim.beleg.strip()) < 12
                         or normalize(claim.beleg) not in normalize(hit.excerpt)):
                     break
@@ -381,6 +418,8 @@ class AzureAssistant:
         # wir in diesem Meilenstein nur die geprüften Originalbelege als Aussagen.
         # A quote that stops at an announced list is completed with its items, a rule with the
         # exception sentences directly after it („… mindestens jedoch 46,20 Euro. Für Personen, … keinen …“).
+        # Split joined quotes may add claims; the explanation accepts at most the largest answer depth.
+        checked_claims = checked_claims[:max(MAX_CLAIMS.values())]
         checked_claims = [c.model_copy(update={'beleg': with_following_exception(
             with_announced_list(c.beleg, sources[c.quellen_id].excerpt), sources[c.quellen_id].excerpt)})
                           for c in checked_claims]
