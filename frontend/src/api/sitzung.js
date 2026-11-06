@@ -94,15 +94,22 @@ function leseBesitzer() {
 
 // Sorgt dafür, dass die Sitzung dem Konto gehört und das Gespräch von `chat` aktiv ist (siehe oben).
 // Private Arbeitsbereiche prüfen beim Öffnen auch ein noch im Speicher liegendes Token.
+// Ein Serverfehler hier betrifft die Sitzung, nicht den KI-Dienst: eigener Code, damit die Oberfläche bei einer 503
+// nicht „KI-Dienst nicht verfügbar“ meldet. Status (und z. B. 429 mit Retry-After) bleiben erhalten.
 export async function sitzungFuer(konto, chat, { pruefen = false } = {}) {
-  const aktiv = pruefen ? await ladeSitzung() : csrf !== null || (await ladeSitzung())
-  const vorher = leseBesitzer()
-  if (aktiv && vorher.konto === konto && vorher.chat === chat) return
-  const eigene = aktiv && vorher.konto === konto
-  if (aktiv && !eigene) await beendeSitzung()
-  if (!eigene) await starteSitzung()
-  await anfrage('/api/v1/demo/chat', { method: 'PUT', body: { chat }, mitCsrf: true })
-  schreibeSpeicher(BESITZER, `${konto}|${chat}`)
+  try {
+    const aktiv = pruefen ? await ladeSitzung() : csrf !== null || (await ladeSitzung())
+    const vorher = leseBesitzer()
+    if (aktiv && vorher.konto === konto && vorher.chat === chat) return
+    const eigene = aktiv && vorher.konto === konto
+    if (aktiv && !eigene) await beendeSitzung()
+    if (!eigene) await starteSitzung()
+    await anfrage('/api/v1/demo/chat', { method: 'PUT', body: { chat }, mitCsrf: true })
+    schreibeSpeicher(BESITZER, `${konto}|${chat}`)
+  } catch (fehler) {
+    if (fehler?.status >= 500) fehler.code = 'session_unavailable'
+    throw fehler
+  }
 }
 
 // Beim Löschen eines Chats: nur sein Gespräch im Backend löschen, Dokumente und Entwürfe bleiben.
