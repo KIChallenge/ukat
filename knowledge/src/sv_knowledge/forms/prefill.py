@@ -118,7 +118,7 @@ def run(form: dict, key_values: list[dict], field_values: list[dict], has_repres
         if f["policy"] in ("institution_only", "signature_only") or fid in res.pdf_values:
             continue
         subject = f["subject"] if f["subject"] in persons else None
-        value, origin = None, None
+        value, origin, provenance = None, None, None
         if fid in explicit:
             value, origin = explicit[fid]
         elif subject and f.get("key") and not f["health_related"]:
@@ -129,6 +129,9 @@ def run(form: dict, key_values: list[dict], field_values: list[dict], has_repres
             composed = compose(f["compose"], persons.get(subject or "applicant", {}))
             if composed and (f["compose"] == "{today}" or persons.get(subject or "applicant")):
                 value, origin = composed, "derived"
+                # A composition of document values keeps that provenance (the user confirms it like the parts).
+                used = {origins.get((subject or "applicant", k)) for k in _PLACEHOLDER.findall(f["compose"])}
+                provenance = "document" if "document" in used else "derived"
 
         if value is None:
             owner = continuation_owner.get(fid)
@@ -172,7 +175,7 @@ def run(form: dict, key_values: list[dict], field_values: list[dict], has_repres
                     pdf_value = shown = first
                     if rest:
                         res.pdf_values[nxt["field_id"]] = rest
-                        res.filled.append({"field_id": nxt["field_id"], "label": nxt["label"], "value": rest, "origin": origin})
+                        res.filled.append({"field_id": nxt["field_id"], "label": nxt["label"], "value": rest, "origin": provenance or origin})
                 else:
                     raise InvalidValue(f"too long: at most {f['max_length']} characters")
         except InvalidValue as e:
@@ -182,6 +185,7 @@ def run(form: dict, key_values: list[dict], field_values: list[dict], has_repres
             continue
 
         res.pdf_values[fid] = pdf_value
+        origin = provenance or origin
         entry = {"field_id": fid, "label": f["label"], "value": shown, "origin": origin}
         if f["policy"] == "confirm" and origin in ("derived", "profile", "document"):
             res.needs_confirmation.append(entry)
