@@ -8,6 +8,7 @@ import QuellenKarte from './QuellenKarte.jsx'
 export default function Quellen({ quellen, aussagen, offen, onUmschalten, ankerPraefix, hervorgehoben }) {
   const titel = [...new Set(quellen.map((quelle) => quelle.titel).filter(Boolean))]
   const listenId = `${ankerPraefix}-liste`
+  const quellenIds = quellen.map((quelle) => quelle.id)
 
   return (
     <section className="quellen" aria-label="Quellen">
@@ -34,7 +35,7 @@ export default function Quellen({ quellen, aussagen, offen, onUmschalten, ankerP
               <QuellenKarte
                 key={quelle.id}
                 id={`${ankerPraefix}-${quelle.id}`}
-                nummer={quellenNummer(quelle.id)}
+                nummer={quellenNummer(quelle.id, quellenIds)}
                 fundstelle={quelle}
                 teile={markiereBelege(quelle.auszug, belege)}
                 hervorgehoben={hervorgehoben === quelle.id}

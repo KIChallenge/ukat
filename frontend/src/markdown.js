@@ -42,5 +42,11 @@ export function verweisIds(inhalt) {
 
 export const verweisAusLink = (href) => href?.match(/^#quelle-(Q\d+)$/)?.[1] ?? null
 
-// „Q12“ -> „12“: In der Oberfläche heißen die Quellen nur nach ihrer Nummer.
-export const quellenNummer = (id) => id.replace(/^Q/, '')
+// In der Oberfläche heißen die Quellen nur nach ihrer Nummer, fortlaufend 1..n in der Reihenfolge der angezeigten
+// Quellenliste. Das Backend vergibt IDs wie Q1, Q3, Q7 (Lücken entstehen beim Aussortieren); intern bleiben die IDs
+// (Anker, Belege), nur die sichtbare Nummer wird umgerechnet. Liste und Verweise im Text nutzen dieselbe Funktion.
+// Liefert null, wenn die ID nicht in der Liste steht.
+export function quellenNummer(id, quellenIds) {
+  const stelle = quellenIds.indexOf(id)
+  return stelle < 0 ? null : String(stelle + 1)
+}

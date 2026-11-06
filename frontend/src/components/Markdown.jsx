@@ -10,15 +10,16 @@ export default function Markdown({ text, quellenIds = [], onVerweis, streamt = f
     a({ href, children }) {
       const id = verweisAusLink(href)
       if (id) {
-        if (!quellenIds.includes(id)) return <span>[{id}]</span>
+        const nummer = quellenNummer(id, quellenIds)
+        if (!nummer) return <span>[{id}]</span>
         return (
           <button
             type="button"
             className="verweis"
-            aria-label={`Quelle ${quellenNummer(id)} anzeigen`}
+            aria-label={`Quelle ${nummer} anzeigen`}
             onClick={() => onVerweis?.(id)}
           >
-            {quellenNummer(id)}
+            {nummer}
           </button>
         )
       }

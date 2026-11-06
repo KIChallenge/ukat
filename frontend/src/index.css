@@ -651,6 +651,14 @@ mark {
   color: var(--farbe-navy);
 }
 
+.willkommen__lage {
+  max-width: 34rem;
+  margin: 0.2rem auto 0.6rem;
+  font-size: 0.95rem;
+  line-height: 1.45;
+  color: var(--farbe-text-leise);
+}
+
 .willkommen__frage {
   margin: 0 0 1.75rem;
   font-size: 1.1rem;

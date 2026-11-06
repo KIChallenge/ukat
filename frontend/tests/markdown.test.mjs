@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { verweisIds, vorbereiten } from '../src/markdown.js'
+import { quellenNummer, verweisIds, vorbereiten } from '../src/markdown.js'
 
 const link = (id) => `[${id}](#quelle-${id})`
 
@@ -32,4 +32,13 @@ test('implausible or foreign brackets stay plain text', () => {
 
 test('references inside verbatim quotes are escaped, not linked', () => {
   assert.equal(vorbereiten('„Text [Q1, Q2] hier“'), '„Text \\[Q1, Q2\\] hier“')
+})
+
+test('displayed source numbers are consecutive in list order, text references use the same mapping', () => {
+  const ids = ['Q1', 'Q3']
+  assert.equal(quellenNummer('Q1', ids), '1')
+  assert.equal(quellenNummer('Q3', ids), '2')
+  const luecken = ['Q4', 'Q7', 'Q8']
+  assert.deepEqual(luecken.map((id) => quellenNummer(id, luecken)), ['1', '2', '3'])
+  assert.equal(quellenNummer('Q2', luecken), null)
 })
