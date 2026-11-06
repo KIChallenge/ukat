@@ -12,7 +12,7 @@ from langsmith import tracing_context
 from backend.models import EvidenceHit, ToolStep
 from backend.tool_service import ToolOutcome
 from backend.usage import UsageMeter
-from backend.catalog_evidence import benefit_evidence, catalog_evidence
+from backend.catalog_evidence import benefit_evidence, catalog_evidence, search_hit
 
 
 class RetrievalFailure(Exception):
@@ -56,8 +56,7 @@ class _UntracedStructuredTool(StructuredTool):
 
 def evidence_from(name,arguments,payload):
     if name=='search_knowledge':
-        return [EvidenceHit(title=p['title'],excerpt=p['content'],citation=p['citation'],read=p['read'])
-                for p in payload['results']]
+        return [search_hit(p) for p in payload['results']]
     if name in ('read_source_page','read_law_section'):
         title=payload.get('title') or payload.get('law_title') or payload['citation']
         citation=payload.get('citation') or f"{title}, PDF-Seite {payload['page']}"

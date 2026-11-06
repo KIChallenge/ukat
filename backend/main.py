@@ -22,8 +22,9 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from backend.assistant import AzureAssistant, medical_request, unknown
 from backend.agent import PublicAgent, RetrievalFailure
+from backend.catalog_evidence import search_hit
 from backend.contracts import ContractRegistry
-from backend.models import AnswerResponse, EvidenceHit, QuestionRequest, SearchRequest, SearchResponse
+from backend.models import AnswerResponse, QuestionRequest, SearchRequest, SearchResponse
 from backend.runtime import LibraryRuntime, RuntimeUnavailable, DemoExecutor
 from backend.demo_api import DemoAPI, COOKIE
 from backend.telemetry import Telemetry
@@ -292,8 +293,7 @@ def create_app(executor=None,*,azure_transport:httpx.AsyncBaseTransport|None=Non
                             result=await question_service.execute('search_knowledge',{'query':request.frage,'limit':5})
                             if result.status!=200:
                                 return JSONResponse(result.payload,status_code=result.status)
-                            hits=[EvidenceHit(title=p['title'],excerpt=p['content'],citation=p['citation'],read=p['read'])
-                                  for p in result.payload['results']]
+                            hits=[search_hit(p) for p in result.payload['results']]
                         answer=await assistant.answer(request.frage,hits,usage_meter=meter,
                                                       sprache=request.sprache,leichte_sprache=request.leichte_sprache)
                 except RetrievalFailure as exc:
