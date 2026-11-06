@@ -19,6 +19,7 @@ from backend.planner import Plan, plan_turn
 from backend.plan import (add_clarification, answer_clarifications, apply_progress, describes_process, empty_plan,
     form_progress, load_templates, parse_stored, referenced, revise_plan, status_reply, with_artifacts)
 from backend.safety import MEDICAL_REPLY, MEDICAL_ROUTE, ROUTE, complaint, immediate_reply
+from backend.scope import NOT_FOUND_REPLY, SUGGESTIONS, scope_reply
 from backend.runtime import DemoExecutor, LibraryRuntime
 from backend.tool_service import ToolService
 from backend.model_gate import within_turn
@@ -223,12 +224,17 @@ class DemoAPI:
                                 for d in (documents or {}).get('dokumente',[]) if d['hinweise']]
                 beschwerden=complaint(prompt.frage)
                 medizin=medical_request(prompt.frage)
+                # Out-of-scope topics and pasted instructions get a fixed scope text instead of a search.
+                outside=None if urgent or progress or form_answer is not None else scope_reply(prompt.frage)
                 if urgent:
                     answer=self.direct(urgent)
                 elif progress:
                     answer=self.direct(progress)
                 elif form_answer is not None:
                     answer=form_answer
+                elif outside:
+                    answer=self.direct(outside)
+                    answer.vorschlaege=list(SUGGESTIONS)
                 else:
                     # One planner call: ask one clarification with quick replies, or a standalone question.
                     yield event('status',{'phase':'verstehen','text':'Ich ordne Ihr Anliegen ein.'})
@@ -299,6 +305,10 @@ class DemoAPI:
                     answer=self.direct(ROUTE)
                 elif beschwerden and answer.status=='belegt':
                     answer.wegweiser=ROUTE
+                elif answer.status=='nicht_belegt' and answer.antwort==unknown().antwort:
+                    # Not a dead end: what the Lotse covers and how to go on. Other reasons
+                    # (e.g. the time budget ran out) keep their own explanation.
+                    answer.antwort=NOT_FOUND_REPLY
                 # A quoted § 5 BPGG amount is a statutory base amount: fixed note, independent of the model.
                 betragshinweis=base_amount_note(answer.quellen,answer.aussagen) if answer.status=='belegt' else None
                 if answer.status not in ('rueckfrage','formular'):
@@ -334,6 +344,8 @@ class DemoAPI:
                     mark('erklaerung')
                 if plan is not None and answer.status!='rueckfrage':
                     answer.vorschlaege=plan.follow_ups
+                if answer.status=='nicht_belegt' and not answer.vorschlaege:
+                    answer.vorschlaege=list(SUGGESTIONS)
                 revision=None
                 # Leave FINISH_SECONDS of the turn budget for saving and sending the answer.
                 left=deadline-loop.time()-self.FINISH_SECONDS
