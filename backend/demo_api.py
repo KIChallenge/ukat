@@ -14,10 +14,10 @@ from pydantic import ValidationError
 from backend.agent import PublicAgent, RetrievalFailure, evidence_from
 from backend.assistant import medical_request
 from backend.models import AnswerResponse, Clarification, QuestionRequest, Explanation
-from backend.planner import plan_turn
+from backend.planner import Plan, plan_turn
 from backend.plan import (add_clarification, answer_clarifications, empty_plan, form_progress, load_templates,
     parse_stored, referenced, revise_plan, status_reply, with_artifacts)
-from backend.safety import MEDICAL_REPLY, ROUTE, complaint, immediate_reply
+from backend.safety import MEDICAL_REPLY, MEDICAL_ROUTE, ROUTE, complaint, immediate_reply
 from backend.runtime import DemoExecutor, LibraryRuntime
 from backend.tool_service import ToolService
 from backend.usage import UsageMeter
@@ -195,22 +195,24 @@ class DemoAPI:
                 document_notes=[f"{d['art']} ({d['datei']}): "+' '.join(h['hinweis'] for h in d['hinweise'])
                                 for d in (documents or {}).get('dokumente',[]) if d['hinweise']]
                 beschwerden=complaint(prompt.frage)
+                medizin=medical_request(prompt.frage)
                 if urgent:
                     answer=self.direct(urgent)
                 elif progress:
                     answer=self.direct(progress)
                 elif form_answer is not None:
                     answer=form_answer
-                elif medical_request(prompt.frage):
-                    answer=self.direct(MEDICAL_REPLY)
                 else:
                     # One planner call: ask one clarification with quick replies, or a standalone question.
                     yield event('status',{'phase':'verstehen','text':'Ich ordne Ihr Anliegen ein.'})
-                    plan=await plan_turn(self.assistant,prompt.frage,history,meter,memories,documents)
+                    # A medical decision is never rewritten or clarified: search its own wording for quotes.
+                    plan=(Plan(question=prompt.frage) if medizin else
+                          await plan_turn(self.assistant,prompt.frage,history,meter,memories,documents))
                     if beschwerden:
                         # Complaints are always searched: the route to the right place, never a model refusal.
                         plan.reply,plan.clarification=None,None
                     question=plan.question
+                    medizin=medizin or medical_request(question)
                     if self.memory is not None and user and (plan.remember or plan.forget):
                         changes=self.memory.store.apply(user,plan.remember,plan.forget)
                         if changes['gemerkt'] or changes['vergessen']:
@@ -225,10 +227,9 @@ class DemoAPI:
                             modell=self.assistant.settings.openai_model,
                             rueckfrage=Clarification(frage=plan.clarification,warum=plan.why,optionen=plan.options))
                         yield event('rueckfrage',answer.rueckfrage.model_dump())
-                    elif medical_request(question):
-                        answer=self.direct(MEDICAL_REPLY)
                     else:
-                        planbar=True
+                        # Medical questions add no plan steps.
+                        planbar=not medizin
                         yield event('status',{'phase':'suche','text':'Ich suche passende Originalquellen.'})
                         service=self.scoped_service()
                         if self.settings.agent_enabled:
@@ -241,17 +242,22 @@ class DemoAPI:
                             hits=evidence_from('search_knowledge',{},outcome.payload)
                         yield event('status',{'phase':'belege','text':'Ich prüfe die Zitate.'})
                         # Quote validation first. Streaming explanation is a separate model call.
-                        answer=await self.assistant.answer(question,hits,usage_meter=meter)
+                        answer=await self.assistant.answer(question,hits,usage_meter=meter,medical_quotes=medizin)
                 if gathered is not None:
                     answer.modus,answer.ablauf,answer.abbruch=gathered.mode,gathered.steps,gathered.reason
-                if beschwerden and answer.status=='nicht_belegt':
+                if medizin and answer.status=='nicht_belegt':
+                    answer=self.direct(MEDICAL_REPLY)
+                elif medizin and answer.status=='belegt':
+                    # Only the verified quotes, no paraphrase (stream_explanation skips medical questions).
+                    answer.wegweiser=MEDICAL_ROUTE
+                elif beschwerden and answer.status=='nicht_belegt':
                     answer=self.direct(ROUTE)
                 elif beschwerden and answer.status=='belegt':
                     answer.wegweiser=ROUTE
                 if answer.status not in ('rueckfrage','formular'):
                     yield event('sources',{'antwort':answer.antwort,'quellen':[q.model_dump() for q in answer.quellen],
                         'aussagen':[a.model_dump() for a in answer.aussagen]})
-                if answer.status=='belegt':
+                if answer.status=='belegt' and not medizin:
                     explanation=Explanation(text='',sprache=prompt.sprache,leichte_sprache=prompt.leichte_sprache)
                     yield event('status',{'phase':'erklaerung','text':'KI-Erklärung – bitte mit den Originalquellen vergleichen.',
                         'hinweis':explanation.hinweis})

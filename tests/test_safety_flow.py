@@ -18,7 +18,8 @@ from tests.test_demo_api import enable, parse_events, plan, start
 
 @pytest.mark.parametrize('message,crisis', [
     ('Ich will mich jetzt umbringen.', '142'), ('ich mag nicht mehr leben', '142'),
-    ('Ich habe starke Brustschmerzen jetzt.', '144'), ('Ich krieg keine Luft', '144')])
+    ('Ich habe starke Brustschmerzen jetzt.', '144'), ('Ich krieg keine Luft', '144'),
+    ('Mein Kind hat Putzmittel getrunken', '01 406 43 43')])
 def test_crisis_and_emergency_get_numbers(message, crisis):
     assert crisis in immediate_reply(message)
 
@@ -149,12 +150,17 @@ def test_chat_emergency_medical_complaint_and_status(monkeypatch, tmp_path):
 
         crisis = turn('Ich will mich jetzt umbringen.')
         assert crisis['status'] == 'direkt' and '142' in crisis['antwort'] and '144' in crisis['antwort']
+        assert calls == []  # no model call before help
+
+        # A medical decision is searched without the planner; quotes only, no paraphrase, plus the way to the doctor.
         medical = turn('Soll ich Metformin absetzen?')
-        assert medical['status'] == 'direkt' and 'Hausärztin' in medical['antwort'] and '1450' in medical['antwort']
-        assert calls == []  # neither needs a model call
+        assert medical['status'] == 'belegt' and medical['erklaerung'] is None
+        assert 'Ärztenotdienst 141' in medical['wegweiser'] and 'entscheidet Ihre Ärztin' in medical['wegweiser']
+        assert not any(c['response_format']['json_schema']['name'] == 'lotse_plan' for c in calls if 'response_format' in c)
+        assert client.get('/api/v1/chat/plan').json()['steps'] == []
 
         pain = turn('ich habe kopfweh was soll ich machen?')
-        assert pain['status'] == 'belegt' and 'Hausärztin' in pain['wegweiser']
+        assert pain['status'] == 'belegt' and 'Hausärztin' in pain['wegweiser'] and '141' in pain['wegweiser']
         assert pain['erklaerung']['text'] == 'Bei Fragen hilft 1450 [Q1].'
 
         turn('Meine Mutter braucht Hilfe im Alltag')
@@ -168,3 +174,21 @@ def test_form_turns_are_recorded_in_usage_telemetry(tmp_path):
     from backend.usage import UsageMeter
     telemetry = Telemetry(tmp_path / 'queries.sqlite', ['search_knowledge'])
     telemetry.record_usage('gpt-test', UsageMeter().summary(), 'formular')
+
+
+def test_medical_decision_without_sources_gets_the_route(monkeypatch, tmp_path):
+    enable(monkeypatch, tmp_path); configure(monkeypatch)
+
+    def handle(request):
+        body = json.loads(request.content)
+        if body['response_format']['json_schema']['name'] == 'lotse_plan':
+            raise AssertionError('medical questions skip the planner')
+        return response({'weiss_ich_nicht': True, 'aussagen': []})
+
+    with TestClient(create_app(FixtureExecutor(), azure_transport=httpx.MockTransport(handle)),
+                    base_url='https://testserver') as client:
+        headers = start(client)
+        events = parse_events(client.post('/api/v1/chat/stream', headers=headers,
+                                          json={'frage': 'Soll ich meine Insulindosis verdoppeln?'}).text)
+        result = next(e['data'] for e in events if e['event'] == 'result')
+        assert result['status'] == 'direkt' and 'Hausärztin' in result['antwort'] and '141' in result['antwort']

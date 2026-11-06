@@ -156,10 +156,11 @@ class AzureAssistant:
             raise HTTPException(502, 'Die KI-Antwort konnte nicht verarbeitet werden.') from None
 
     async def answer(self, question: str, hits: list[EvidenceHit], *, usage_meter:UsageMeter|None=None,
-                     sprache='de', leichte_sprache=False) -> AnswerResponse:
+                     sprache='de', leichte_sprache=False, medical_quotes=False) -> AnswerResponse:
+        """medical_quotes: the demo chat may show verified quotes for a medical question (no paraphrase)."""
         if not hits:
             return unknown()
-        if medical_request(question):
+        if medical_request(question) and not medical_quotes:
             return unknown('Medizinische Diagnosen und Therapieentscheidungen gehören zu den zuständigen Gesundheitsberufen.')
         sources = {f'Q{i}': hit for i, hit in enumerate(hits, 1)}
         evidence = [{'id': sid, 'title': h.title, 'excerpt': h.excerpt, 'citation': h.citation}
