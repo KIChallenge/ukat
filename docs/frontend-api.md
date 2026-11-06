@@ -136,8 +136,18 @@ Question validation uses HTTP 422 (`detail`). Azure errors use `detail`:
 429 with `Retry-After: 60` (shared budget), 503 (not configured/access denied),
 502 (upstream/invalid model output), 504 (timeout). Retrieval errors before
 Azure use the tool `error` object above. Support both error shapes. The model
-budget is 10 calls/minute per process, at most two concurrent calls; default
+budget is `AZURE_MAX_REQUESTS_PER_MINUTE` (default 10) calls/minute and
+`AZURE_MAX_CONCURRENT_REQUESTS` (default 4) concurrent calls per process; default
 Azure timeout 30 seconds. Avoid duplicate submission and preserve input.
+
+Under load, waiting calls are served oldest chat turn first. A new turn is only
+admitted while the minute budget still covers about 8 calls for every running turn
+plus its own; otherwise it gets 429 (`Das gemeinsame KI-Aufruflimit ist erreicht …`,
+`Retry-After` until a minute slot frees) at once. A call that cannot get a slot until
+3 seconds before the turn budget (`SV_AGENT_TIMEOUT_SECONDS`) ends also gets 429
+(`Gerade laufen viele KI-Anfragen gleichzeitig …`, `Retry-After: 5`) instead of a
+504 when the budget is over. In the chat stream both arrive as an `error` event with
+`code: 429`. Waiting for a slot counts against the turn budget, not the Azure timeout.
 
 `usage`: `{model_calls, measured_calls, prompt_tokens, completion_tokens,
 total_tokens, cached_prompt_tokens, cost_usd}`. Counters come from Azure, never
