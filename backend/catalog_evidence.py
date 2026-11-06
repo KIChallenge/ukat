@@ -1,9 +1,60 @@
-"""Public form catalogue descriptions, never legal text or filled-in values."""
+"""Public form catalogue descriptions, never legal text or filled-in values.
+
+Catalogue excerpts are quoted to users word for word, so they are written as
+readable text here (authority names instead of ids, plain-language labels).
+The same excerpt is what quotes are validated against, so display and
+validation can never diverge.
+"""
+import re
 from copy import deepcopy
 
 from backend.models import EvidenceHit
 
 MAX_EXCERPT_CHARS = 6000
+
+AUTHORITIES = {'pva': 'Pensionsversicherungsanstalt (PVA)', 'svs': 'Sozialversicherungsanstalt der Selbständigen (SVS)',
+               'bvaeb': 'Versicherungsanstalt öffentlich Bediensteter, Eisenbahnen und Bergbau (BVAEB)',
+               'oegk': 'Österreichische Gesundheitskasse (ÖGK)', 'auva': 'Allgemeine Unfallversicherungsanstalt (AUVA)',
+               'fsw': 'Fonds Soziales Wien (FSW)', 'krankenanstalt': 'Krankenanstalt', 'aerztin_arzt': 'Ärztin bzw. Arzt',
+               'wien': 'Stadt Wien'}
+REGIONS = {'at': 'ganz Österreich', 'wien': 'Wien', 'niederoesterreich': 'Niederösterreich',
+           'oberoesterreich': 'Oberösterreich', 'burgenland': 'Burgenland', 'steiermark': 'Steiermark',
+           'kaernten': 'Kärnten', 'salzburg': 'Salzburg', 'tirol': 'Tirol', 'vorarlberg': 'Vorarlberg'}
+
+# Line labels of the indexed catalogue units (sv_knowledge.catalog) -> readable labels.
+# None drops the line: search phrases help retrieval but are not catalogue facts.
+_UNIT_LABELS = {'Schritt': 'Zum Antrag', 'Unterlage': 'Benötigte Unterlage', 'Beilage': 'Bitte beilegen',
+                'Abschnitt': 'Teil des Formulars', 'Typisches Anliegen': None}
+_UNIT_LABEL = re.compile(r'^(' + '|'.join(map(re.escape, _UNIT_LABELS)) + r'): ?(.*)$')
+
+
+def authority_name(value: str) -> str:
+    return AUTHORITIES.get(value.strip().casefold(), value.strip())
+
+
+def region_name(value: str) -> str:
+    return REGIONS.get(value.strip().casefold(), value.strip())
+
+
+def readable_catalog_text(text: str) -> str:
+    """Readable labels for a search excerpt of a benefit or form catalogue unit."""
+    lines = []
+    for line in text.split('\n'):
+        m = _UNIT_LABEL.match(line)
+        if m is None:
+            lines.append(line)
+        elif _UNIT_LABELS[m.group(1)] is not None:
+            lines.append(_UNIT_LABELS[m.group(1)] + ': ' + m.group(2))
+    return '\n'.join(lines).strip()
+
+
+def search_hit(passage: dict) -> EvidenceHit:
+    """Evidence from one search_knowledge passage; catalogue units get readable labels."""
+    content = passage['content']
+    if passage.get('source_type') in ('benefit', 'form'):
+        # A window of search phrases only keeps its text rather than becoming empty.
+        content = readable_catalog_text(content) or content
+    return EvidenceHit(title=passage['title'], excerpt=content, citation=passage['citation'], read=passage['read'])
 
 
 def catalog_evidence(name, arguments, payload) -> list[EvidenceHit]:
@@ -25,21 +76,22 @@ def catalog_evidence(name, arguments, payload) -> list[EvidenceHit]:
             continue
         # Keep the title and its authority/region together. Do not cut off a
         # qualifier to satisfy the budget, even when metadata is unusually long.
-        context = ['Formular: ' + title]
-        for field, label in (('authority', 'Stelle'), ('region', 'Region')):
+        context = ['Formular „' + title.strip() + '“']
+        for field, label, readable in (('authority', 'Zuständige Stelle', authority_name),
+                                       ('region', 'Gilt für', region_name)):
             value = card.get(field)
             if isinstance(value, str) and value.strip():
-                context.append(label + ': ' + value)
+                context.append(label + ': ' + readable(value))
         excerpt = '\n'.join(context)
         if len(excerpt) > MAX_EXCERPT_CHARS:
             continue
 
         if name == 'get_form':
-            optional = [('Zweck', card['purpose'])]
-            optional.extend(('Beilage', attachment) for attachment in card.get('attachments', []))
+            optional = [('Wofür', card['purpose'])]
+            optional.extend(('Bitte beilegen', attachment) for attachment in card.get('attachments', []))
             submission = card.get('submission', {})
             optional.extend((label, submission.get(field)) for field, label in (
-                ('notes', 'Einreichhinweis'), ('address', 'Einreichadresse')))
+                ('notes', 'Hinweis zum Einreichen'), ('address', 'Einreichen bei')))
             for label, value in optional:
                 # A multiline value is one indivisible unit: its conditions
                 # may be at the end or on a following line.
@@ -55,12 +107,6 @@ def catalog_evidence(name, arguments, payload) -> list[EvidenceHit]:
         hits.append(EvidenceHit(title=title, excerpt=excerpt,
             citation='Formularkatalog: ' + title, read={'tool': 'get_form', 'args': read_arguments}))
     return hits
-
-
-AUTHORITIES = {'pva': 'Pensionsversicherungsanstalt (PVA)', 'svs': 'Sozialversicherungsanstalt der Selbständigen (SVS)',
-               'bvaeb': 'Versicherungsanstalt öffentlich Bediensteter, Eisenbahnen und Bergbau (BVAEB)',
-               'oegk': 'Österreichische Gesundheitskasse (ÖGK)', 'auva': 'Allgemeine Unfallversicherungsanstalt (AUVA)',
-               'fsw': 'Fonds Soziales Wien (FSW)', 'krankenanstalt': 'Krankenanstalt', 'aerztin_arzt': 'Ärztin bzw. Arzt'}
 
 
 def benefit_evidence(arguments, payload) -> list[EvidenceHit]:
@@ -81,19 +127,19 @@ def benefit_evidence(arguments, payload) -> list[EvidenceHit]:
         values = [i.get(key) if key and isinstance(i, dict) else i for i in items] if isinstance(items, list) else []
         return [v.strip() for v in values if isinstance(v, str) and v.strip()]
 
-    lines = ['Leistung: ' + name]
+    lines = ['Leistung „' + name.strip() + '“']
     summary = payload.get('summary')
     if isinstance(summary, str) and summary.strip():
-        lines.append('Kurzbeschreibung: ' + summary.strip())
+        lines.append(summary.strip())
     lines += ['Voraussetzung: ' + t for t in texts('key_conditions', 'text')]
     for entry in payload.get('responsible') or []:
         if isinstance(entry, dict) and isinstance(entry.get('authority'), str):
-            stelle = AUTHORITIES.get(entry['authority'], entry['authority'])
+            stelle = authority_name(entry['authority'])
             when = entry.get('applies_when')
             lines.append('Zuständig: ' + stelle + (' – ' + when.strip() if isinstance(when, str) and when.strip() else ''))
-    lines += ['So beantragen: ' + t for t in texts('how_to_apply')]
-    lines += ['Benötigte Unterlagen: ' + t for t in texts('required_documents')]
-    lines += ['Noch offen laut Katalog: ' + t for t in texts('unknowns')]
+    lines += ['Zum Antrag: ' + t for t in texts('how_to_apply')]
+    lines += ['Benötigte Unterlage: ' + t for t in texts('required_documents')]
+    lines += ['Noch nicht geklärt: ' + t for t in texts('unknowns')]
     if len(lines) == 1:
         return []
     # Whole lines only: never cut a condition in the middle.
