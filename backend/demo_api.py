@@ -17,6 +17,7 @@ from backend.models import AnswerResponse, Clarification, QuestionRequest, Expla
 from backend.planner import Plan, plan_turn
 from backend.plan import (add_clarification, answer_clarifications, empty_plan, form_progress, load_templates,
     parse_stored, referenced, revise_plan, status_reply, with_artifacts)
+from backend.traeger import carrier_note, explanation_rule, person_carrier
 from backend.safety import MEDICAL_REPLY, MEDICAL_ROUTE, ROUTE, complaint, immediate_reply
 from backend.runtime import DemoExecutor, LibraryRuntime
 from backend.tool_service import ToolService
@@ -178,6 +179,7 @@ class DemoAPI:
                 urgent=immediate_reply(prompt.frage)
                 memory_update=None
                 question=prompt.frage
+                carrier=None
                 memories=self.memory.store.list(user) if self.memory is not None and user else []
                 documents=None
                 if self.documents is not None and user and not urgent:
@@ -231,12 +233,16 @@ class DemoAPI:
                         # Medical questions add no plan steps.
                         planbar=not medizin
                         yield event('status',{'phase':'suche','text':'Ich suche passende Originalquellen.'})
+                        # Only what the person said (never sources or answers) names their carrier.
+                        carrier=person_carrier(prompt.frage,[t['frage'] for t in history],
+                                               [m['text'] for m in memories])
                         service=self.scoped_service()
                         if self.settings.agent_enabled:
-                            gathered=await PublicAgent(self.assistant,service).gather(question,meter)
+                            gathered=await PublicAgent(self.assistant,service).gather(question,meter,
+                                carrier.id if carrier else None)
                             hits=gathered.hits
                         else:
-                            outcome=await service.execute('search_knowledge',{'query':question,'limit':5})
+                            outcome=await service.execute('search_knowledge',{'query':question,'limit':5,**({'insurer':carrier.id} if carrier else {})})
                             if outcome.status!=200:
                                 raise RetrievalFailure(outcome)
                             hits=evidence_from('search_knowledge',{},outcome.payload)
@@ -254,6 +260,10 @@ class DemoAPI:
                     answer=self.direct(ROUTE)
                 elif beschwerden and answer.status=='belegt':
                     answer.wegweiser=ROUTE
+                # A rule of another carrier (e.g. ÖGK-Satzung for an SVS insured person) is never theirs.
+                note=None if medizin else carrier_note(answer,carrier)
+                if note:
+                    answer.wegweiser=' '.join(filter(None,[answer.wegweiser,note]))
                 if answer.status not in ('rueckfrage','formular'):
                     yield event('sources',{'antwort':answer.antwort,'quellen':[q.model_dump() for q in answer.quellen],
                         'aussagen':[a.model_dump() for a in answer.aussagen]})
@@ -264,7 +274,8 @@ class DemoAPI:
                     # The planner's standalone question carries answers to earlier clarifications.
                     async with aclosing(stream_explanation(self.assistant,question,answer,meter=meter,
                             sprache=prompt.sprache,leichte_sprache=prompt.leichte_sprache,
-                            ueber_person=[m['text'] for m in memories],aus_dokumenten=document_notes)) as deltas:
+                            ueber_person=[m['text'] for m in memories],aus_dokumenten=document_notes,
+                            traeger=explanation_rule(carrier) if carrier or note else '')) as deltas:
                         async for delta in deltas:
                             if not self.store.is_active(principal) or await request.is_disconnected():
                                 raise HTTPException(401,'Demo-Sitzung wurde beendet.')

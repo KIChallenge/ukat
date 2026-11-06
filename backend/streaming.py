@@ -127,8 +127,11 @@ def without_questions(text: str) -> str:
 
 
 async def stream_explanation(assistant, question, answer, *, meter, sprache='de', leichte_sprache=False,
-                             ueber_person=(), aus_dokumenten=()):
-    """Paraphrase only validated claims, never general excerpts or model prose."""
+                             ueber_person=(), aus_dokumenten=(), traeger=''):
+    """Paraphrase only validated claims, never general excerpts or model prose.
+
+    traeger: fixed instruction about the person's insurance carrier (backend.traeger.explanation_rule).
+    """
     from backend.assistant import normalize, medical_request
     if answer.status != 'belegt' or not 1 <= len(answer.aussagen) <= 3 or medical_request(question):
         return
@@ -170,6 +173,7 @@ async def stream_explanation(assistant, question, answer, *, meter, sprache='de'
             'Erhalte alle Bedingungen und '
             'Einschränkungen; mache aus einer besonderen Pflegegeldstufe keine allgemeine '
             'Voraussetzung und leite aus der Frage keine Stufe oder Zuständigkeit ab. '
+            + (traeger if isinstance(traeger, str) else '') +
             f'Antworte auf {languages[sprache]}, als Klartext mit höchstens 4000 Zeichen. '
             'Nenne die vorhandenen Quellenkennungen [Q1] usw. passend zu den Zitaten. '
             'Keine zusätzlichen Fakten, Anspruchszusagen, Diagnosen, Therapieempfehlungen, '
