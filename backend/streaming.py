@@ -128,15 +128,17 @@ def without_questions(text: str) -> str:
 
 async def stream_explanation(assistant, question, answer, *, meter, sprache='de', leichte_sprache=False,
                              ueber_person=(), aus_dokumenten=(), detailtiefe='normal', betroffene_person='',
-                             betragshinweis=None, traeger='', nachricht=None):
+                             betragshinweis=None, traeger='', nachricht=None, tabellenhinweis=None):
     """Paraphrase only validated claims, never general excerpts or model prose.
 
     question is the German search question; nachricht the person's own message (any language).
     traeger: fixed instruction about the person's insurance carrier (backend.traeger.explanation_rule).
+    tabellenhinweis: fixed note when a quote comes from a flattened table of places (backend.tables.table_note).
     """
     from backend.assistant import normalize, medical_request
     from backend.language import LANGUAGES
     from backend.style import MAX_CLAIMS, PLAIN_LANGUAGE, addressee, clean_person, explanation_depth
+    from backend.tables import NOTE_LABEL, place_columns
     detailtiefe = detailtiefe if detailtiefe in MAX_CLAIMS else 'normal'
     if answer.status != 'belegt' or not 1 <= len(answer.aussagen) <= max(MAX_CLAIMS.values()) or medical_request(question):
         return
@@ -147,7 +149,8 @@ async def stream_explanation(assistant, question, answer, *, meter, sprache='de'
         if (source is None or not 12 <= len(claim.beleg.strip()) <= 1500
                 or normalize(claim.beleg) not in normalize(source.excerpt)):
             return
-        evidence.append({'id': claim.quellen_id, 'zitat': claim.beleg, 'quelle': source.citation})
+        evidence.append({'id': claim.quellen_id, 'zitat': claim.beleg, 'quelle': source.citation,
+                         **({'zuordnung': NOTE_LABEL} if place_columns(source.excerpt) else {})})
     languages = LANGUAGES
     if (sprache not in languages or type(leichte_sprache) is not bool or not isinstance(question, str)
             or len(question) > 2000 or not (nachricht is None or isinstance(nachricht, str) and len(nachricht) <= 2000)):
@@ -191,6 +194,11 @@ async def stream_explanation(assistant, question, answer, *, meter, sprache='de'
                'Grundbetrag, nie als heute ausbezahlten Betrag, und sage, dass der aktuelle Betrag bei der '
                'zuständigen Stelle zu erfragen ist. Nenne keine anderen oder aktuellen Beträge. '
                if betragshinweis else '')
+            + (f'Zitate mit zuordnung „{NOTE_LABEL}“ stammen aus einer Übersichtstabelle mehrerer Standorte, deren '
+               'Zuordnung verloren ist: Ordne daraus kein Angebot einem einzelnen Standort, dem Wohnort der Person '
+               'oder „dort“ zu und sage nicht, was für die Person passt. Sage nur, dass die Gesundheitszentren in den '
+               'Standorten aus tabellenhinweis insgesamt u. a. diese Angebote haben und dass telefonisch zu klären '
+               'ist, welches Zentrum was anbietet. ' if tabellenhinweis else '')
             + ('ueber_person enthält, was du dir über die Person gemerkt hast. Nutze es, um die Antwort '
                'persönlich zuzuschneiden (zum Beispiel ihr Bundesland oder ihre Angehörigen ansprechen und nicht '
                'erneut danach fragen), aber leite daraus keine zusätzlichen Fakten oder Ansprüche ab. '
@@ -211,7 +219,8 @@ async def stream_explanation(assistant, question, answer, *, meter, sprache='de'
             'belegte_aussagen': evidence,
             **({'ueber_person': list(ueber_person)} if ueber_person else {}),
             **({'aus_dokumenten': list(aus_dokumenten)} if aus_dokumenten else {}),
-            **({'betragshinweis': betragshinweis} if betragshinweis else {})}, ensure_ascii=False)}],
+            **({'betragshinweis': betragshinweis} if betragshinweis else {}),
+            **({'tabellenhinweis': tabellenhinweis} if tabellenhinweis else {})}, ensure_ascii=False)}],
         'max_completion_tokens': 2048, 'reasoning_effort': 'low', 'store': False}
     async with aclosing(assistant.stream_complete(body, meter)) as stream:
         async for text in stream:
