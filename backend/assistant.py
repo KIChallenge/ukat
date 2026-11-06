@@ -37,6 +37,45 @@ def normalize(text: str) -> str:
     return ' '.join(text.split()).casefold()
 
 
+BULLET = re.compile(r'\s*(?:[•·▪*–-]|\d{1,2}[.)])\s')
+
+
+def with_announced_list(quote: str, excerpt: str, limit: int = 1200) -> str:
+    """Extend a quote that only announces a list ("… folgende Personen:") by its items.
+
+    The items follow verbatim in the same excerpt; the introduction alone
+    answers nothing ("Für welche Versicherten …?"). A wrapped item line is kept
+    if it starts in lower case or with "(", or if another item follows it; the
+    list ends at the first other line or at `limit` characters. Returns the
+    quote unchanged if no list follows or the result is not a verbatim excerpt.
+    """
+    if not quote.rstrip().endswith(':'):
+        return quote
+    match = re.search(r'\s+'.join(re.escape(part) for part in quote.split()), excerpt)
+    if match is None:
+        return quote
+    lines = [line.strip() for line in excerpt[match.end():].split('\n')]
+    if len(lines) < 2 or lines[0]:
+        return quote  # The quote does not end a line, so no list follows.
+    lines = [line for line in lines[1:] if line]
+    items = []
+    for i, line in enumerate(lines):
+        bullet = BULLET.match(line) is not None
+        wrapped = bool(items) and (line[0].islower() or line[0] == '('
+                                   or (i + 1 < len(lines) and BULLET.match(lines[i + 1]) is not None))
+        if not (bullet or wrapped):
+            break
+        items.append(line)
+    if not items:
+        return quote
+    extended = quote.rstrip()
+    for item in items:
+        if len(extended) + 1 + len(item) > limit:
+            break
+        extended += ' ' + item
+    return extended if normalize(extended) in normalize(excerpt) else quote
+
+
 def medical_request(question: str) -> bool:
     """Diagnosis, findings, risk, medication, dosage or therapy decisions (see backend.safety)."""
     from backend.safety import medical_decision
@@ -179,6 +218,7 @@ class AzureAssistant:
             'Einschränkungen ausdrücklich und behaupte bei unbekanntem Wohnort keine '
             'individuelle Zuständigkeit. Stelle keine Fragen und biete keine weiteren Auskünfte an. '
             'Originalbelege weder übersetzen noch ändern. Bei fehlenden Belegen erklaerung leer lassen. '
+            'Behaupte nie, eine Quelle nenne etwas nicht, wenn es im excerpt steht. '
             + ('Nutze einfache Wörter und kurze Sätze; erkläre Fachwörter. ' if leichte_sprache else '')
         ) if personalised else ''
         body = {
@@ -199,7 +239,12 @@ class AzureAssistant:
                     'Sätze mit dem zugehörigen Träger oder Angebot als Subjekt, statt den '
                     'Geltungsbereich durch ein abgeschnittenes Zitat zu verlieren. Jeder Beleg muss für sich '
                     'verständlich sein: lieber eine ganze Zeile, einen ganzen Satz oder Aufzählungspunkt als ein '
-                    'Satzbruchstück; kein Beleg, der mit Komma, „oder“ oder „und“ endet. Verallgemeinere keine '
+                    'Satzbruchstück; kein Beleg, der mit Komma, „oder“ oder „und“ endet. '
+                    'Kündigt ein Satz eine '
+                    'Aufzählung an (endet mit Doppelpunkt), übernimm die folgenden Aufzählungspunkte in '
+                    'denselben Beleg; die Ankündigung allein beantwortet die Frage nicht. '
+                    'EKO-Angaben zu Bereich, Bewilligung oder Einschränkung eines Medikaments sind '
+                    'administrative Erstattungsauskünfte und dürfen belegt werden. Verallgemeinere keine '
                     'Spezialvoraussetzung. Fehlen diese Informationen, erfinde sie nicht. '
                     'Behaupte nur, was der Beleg tatsächlich stützt. Keine Diagnosen, Befundinterpretation, '
                     'medizinischen Risiken, Therapien oder Medikamente empfehlen. Keine Anspruchszusagen. '
@@ -265,6 +310,9 @@ class AzureAssistant:
         # Eine echte Quellen-ID neben einem echten Zitat beweist noch nicht,
         # dass eine freie Modell-Paraphrase inhaltlich stimmt. Daher veröffentlichen
         # wir in diesem Meilenstein nur die geprüften Originalbelege als Aussagen.
+        # A quote that stops at an announced list is completed with its items.
+        checked_claims = [c.model_copy(update={'beleg': with_announced_list(c.beleg, sources[c.quellen_id].excerpt)})
+                          for c in checked_claims]
         verified = [c.model_copy(update={'text': c.beleg}) for c in checked_claims]
         used = dict.fromkeys(c.quellen_id for c in checked_claims)
         explanation = Explanation(text=model.erklaerung.strip(),sprache=sprache,leichte_sprache=leichte_sprache) if (
