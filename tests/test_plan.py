@@ -345,3 +345,119 @@ def test_progress_survives_clarification_turns_and_failed_revisions(monkeypatch,
         assert steps['unterlagen:medizinische_rehabilitation']['status'] == 'done'
         # the progress report did not answer the carrier question
         assert steps['rueckfrage-1']['status'] == 'in_progress'
+
+def test_only_procedural_questions_may_start_a_plan_without_catalogue():
+    from backend.plan import describes_process
+    for question in ('Wie beantrage ich Krankengeld?', 'Welche Unterlagen brauche ich?', 'Wo muss ich mich melden?',
+                     'Was muss ich tun, wenn ich krank bin?', 'Wie bekomme ich Wochengeld?', 'Krankmeldung abgeben'):
+        assert describes_process(question), question
+    for question in ('Was ist Pflegegeld?', 'Wie hoch ist das Krankengeld?', 'Rehabilitation', 'Wer zahlt die Pension?'):
+        assert not describes_process(question), question
+
+
+class PlanModel:
+    """Stands in for the assistant in revise_plan: one fixed reply to the plan call."""
+    def __init__(self, reply):
+        self.reply, self.calls = reply, []
+        self.settings = type('S', (), {'openai_model': 'test'})()
+
+    async def complete(self, body, meter):
+        self.calls.append(body)
+        if isinstance(self.reply, Exception):
+            raise self.reply
+        return {'finish_reason': 'stop', 'message': {'content': json.dumps(self.reply)}}
+
+
+def bootstrap(reply, *, answer='Melden Sie sich krank. Ihr Arbeitgeber schickt die Arbeits- und Entgeltbestätigung.',
+              evidence='', enabled=True):
+    import asyncio
+    from backend.plan import empty_plan, revise_plan
+    model = PlanModel(reply)
+    revision = asyncio.run(revise_plan(model, empty_plan(), [], messages=['Wie beantrage ich Krankengeld?'],
+                                       answer=answer, meter=None, bootstrap=enabled, evidence=evidence))
+    return revision, model
+
+
+KRANKENGELD = proposal(
+    {'kind': 'erledigen', 'titel': 'Krankmeldung abgeben', 'status': 'open', 'benefit_id': 'krankengeld'},
+    {'kind': 'unterlagen', 'titel': 'Arbeits- und Entgeltbestätigung', 'status': 'open', 'form_id': 'erfunden'},
+    {'kind': 'antrag', 'titel': 'Krankengeld beantragen', 'status': 'open'},
+    {'kind': 'klaeren', 'titel': 'Bankverbindung angeben', 'status': 'open', 'zusammenfassung': 'Diagnose: Grippe'})
+
+
+def test_sourced_procedure_bootstraps_a_plan_without_catalogue_ids():
+    revision, model = bootstrap(KRANKENGELD)
+    steps = revision.plan['steps']
+    assert revision.changed and revision.plan['version'] == 1 and len(model.calls) == 1
+    assert [s['kind'] for s in steps] == ['erledigen', 'unterlagen', 'antrag', 'klaeren']
+    assert all(s['source'] == 'agent' and s['ref'] == {} and s['id'].startswith('agent-') for s in steps)
+    assert steps[3]['summary'] == ''
+    sent = json.loads(model.calls[0]['messages'][1]['content'])
+    assert sent['aktueller_plan'] == [] and sent['vorlagen'] == []
+    # Eight steps at most, as for every revision.
+    many, _ = bootstrap(proposal(*[{'titel': f'Schritt {i}'} for i in range(12)]))
+    assert len(many.plan['steps']) == MAX_STEPS
+
+
+def test_bootstrap_adds_no_application_when_the_source_says_payment_is_automatic():
+    revision, _ = bootstrap(KRANKENGELD, evidence='Das Krankengeld wird automatisch ausgezahlt.')
+    assert 'antrag' not in [s['kind'] for s in revision.plan['steps']] and len(revision.plan['steps']) == 3
+    revision, _ = bootstrap(KRANKENGELD, answer='Sie müssen keinen gesonderten Antrag stellen.')
+    assert 'antrag' not in [s['kind'] for s in revision.plan['steps']]
+
+
+def test_bootstrap_without_process_or_with_model_failure_keeps_the_plan_empty():
+    from backend.plan import empty_plan
+    for reply in (proposal(), ValueError('kaputt'), {'falsch': []}):
+        revision, _ = bootstrap(reply)
+        assert revision.plan == empty_plan() and not revision.changed
+    # Without bootstrap there is no model call at all.
+    revision, model = bootstrap(KRANKENGELD, enabled=False)
+    assert revision.plan == empty_plan() and model.calls == []
+
+
+def test_stream_bootstraps_a_plan_for_a_procedural_question_without_catalogue_entry(monkeypatch, tmp_path):
+    enable(monkeypatch, tmp_path); configure(monkeypatch)
+    calls = []
+    app = create_app(FixtureExecutor(content=QUOTE), azure_transport=httpx.MockTransport(handler(
+        lambda body: calls.append(body) or response(KRANKENGELD))))
+    with TestClient(app, base_url='https://testserver') as client:
+        headers = start(client)
+        # A definition question adds no plan and makes no plan call.
+        events = parse_events(client.post('/api/v1/chat/stream', headers=headers, json={'frage': 'Was ist Pflegegeld?'}).text)
+        assert 'plan' not in [e['event'] for e in events] and calls == []
+        events = parse_events(client.post('/api/v1/chat/stream', headers=headers,
+                                          json={'frage': 'Wie beantrage ich Krankengeld?'}).text)
+        assert next(e['data'] for e in events if e['event'] == 'result')['status'] == 'belegt'
+        plan = next(e['data'] for e in events if e['event'] == 'plan')
+        assert len(calls) == 1 and [s['title'] for s in plan['steps']][:2] == [
+            'Krankmeldung abgeben', 'Arbeits- und Entgeltbestätigung']
+        assert all(s['source'] == 'agent' and s['ref'] == {} for s in plan['steps'])
+        assert client.get('/api/v1/chat/plan').json() == plan
+
+
+def test_reply_to_a_clarification_gets_procedure_steps_next_to_the_klaeren_step(monkeypatch, tmp_path):
+    enable(monkeypatch, tmp_path); configure(monkeypatch)
+    turns, calls = [], []
+    base = handler(lambda body: calls.append(body) or response(KRANKENGELD))
+    def handle(request):
+        body = json.loads(request.content)
+        if body.get('response_format', {}).get('json_schema', {}).get('name') == 'lotse_plan':
+            turns.append(body)
+            if len(turns) == 1:
+                return response({'aktion': 'rueckfrage', 'suchfrage': '', 'rueckfrage': 'Sind Sie angestellt?',
+                                 'warum': 'Das entscheidet die Stelle.', 'optionen': ['Angestellt', 'Selbständig'],
+                                 'folgefragen': []})
+            return response({'aktion': 'suche', 'suchfrage': 'Wie beantrage ich Krankengeld als Angestellte?',
+                             'rueckfrage': '', 'warum': '', 'optionen': [], 'folgefragen': []})
+        return base(request)
+    app = create_app(FixtureExecutor(content=QUOTE), azure_transport=httpx.MockTransport(handle))
+    with TestClient(app, base_url='https://testserver') as client:
+        headers = start(client)
+        first = parse_events(client.post('/api/v1/chat/stream', headers=headers, json={'frage': 'Ich bekomme kein Gehalt.'}).text)
+        assert next(e['data'] for e in first if e['event'] == 'result')['status'] == 'rueckfrage'
+        events = parse_events(client.post('/api/v1/chat/stream', headers=headers, json={'frage': 'Angestellt'}).text)
+        assert len(calls) == 1
+        plan = next(e['data'] for e in events if e['event'] == 'plan')
+        assert 'Krankmeldung abgeben' in [s['title'] for s in plan['steps']]
+        assert json.loads(calls[0]['messages'][1]['content'])['aktueller_plan'][0]['titel'] == 'Sind Sie angestellt?'

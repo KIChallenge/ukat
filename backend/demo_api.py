@@ -15,8 +15,8 @@ from backend.agent import PublicAgent, RetrievalFailure, evidence_from
 from backend.assistant import medical_request
 from backend.models import AnswerResponse, Clarification, QuestionRequest, Explanation
 from backend.planner import Plan, plan_turn
-from backend.plan import (add_clarification, answer_clarifications, apply_progress, empty_plan, form_progress, load_templates,
-    parse_stored, referenced, revise_plan, status_reply, with_artifacts)
+from backend.plan import (add_clarification, answer_clarifications, apply_progress, describes_process, empty_plan,
+    form_progress, load_templates, parse_stored, referenced, revise_plan, status_reply, with_artifacts)
 from backend.safety import MEDICAL_REPLY, MEDICAL_ROUTE, ROUTE, complaint, immediate_reply
 from backend.runtime import DemoExecutor, LibraryRuntime
 from backend.tool_service import ToolService
@@ -115,7 +115,11 @@ class DemoAPI:
             {s['id'] for s in plan['steps']})
         messages=[t['frage'] for t in self.store.history(principal)]+[frage]
         text=(answer.erklaerung.text if answer.erklaerung else '') or answer.antwort
-        return await revise_plan(self.assistant,plan,templates,messages=messages,answer=text,meter=meter)
+        # No catalogue entry: a sourced answer to a procedural question may still start the plan.
+        # (After a clarification the plan already holds its Klären step, so this gate does not apply.)
+        bootstrap=answer.status=='belegt' and describes_process(frage)
+        return await revise_plan(self.assistant,plan,templates,messages=messages,answer=text,meter=meter,
+            bootstrap=bootstrap,evidence=answer.antwort)
 
     def scoped_service(self):
         return ToolService(self.service.registry,DemoExecutor(self.executor,active=self.store.is_active),
