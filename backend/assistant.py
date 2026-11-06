@@ -24,7 +24,7 @@ class AzureSettings(BaseSettings):
     openai_base_url: str = ''
     openai_model: str = 'gpt-5-4-mini'
     timeout_seconds: float = Field(30, ge=1, le=120)
-    max_requests_per_minute: int = Field(10, ge=1, le=60)
+    max_requests_per_minute: int = Field(10, ge=1, le=200)
     # Model calls running at the same time in this process (all chat turns, documents, forms).
     max_concurrent_requests: int = Field(4, ge=1, le=16)
 
@@ -142,12 +142,25 @@ class AzureAssistant:
     def configuration(self) -> tuple[str, str]:
         s = self.settings
         url = urlparse(s.openai_base_url)
-        if (not s.api_key.get_secret_value() or url.scheme != 'https'
-                or not (url.hostname or '').endswith(('.openai.azure.com', '.services.ai.azure.com'))
+        azure = (url.hostname or '').endswith(('.openai.azure.com', '.services.ai.azure.com'))
+        # Testweise auch direkt OpenAI (https://api.openai.com/v1), Bearer-Authentifizierung.
+        openai = url.hostname == 'api.openai.com' and url.path.rstrip('/') == '/v1'
+        if (not s.api_key.get_secret_value() or url.scheme != 'https' or not (azure or openai)
                 or url.username or url.password or url.query or url.fragment
-                or not url.path.rstrip('/').endswith('/openai/v1')):
+                or (azure and not url.path.rstrip('/').endswith('/openai/v1'))):
             raise HTTPException(503, 'Azure ist serverseitig noch nicht gültig konfiguriert.')
         return s.openai_base_url.rstrip('/')+'/chat/completions', s.api_key.get_secret_value()
+
+    def auth_headers(self, key: str) -> dict:
+        if urlparse(self.settings.openai_base_url).hostname == 'api.openai.com':
+            return {'Authorization': f'Bearer {key}'}
+        return {'api-key': key}
+
+    def tool_reasoning_effort(self) -> str:
+        # OpenAI chat/completions akzeptiert Funktionswerkzeuge nur mit reasoning_effort 'none'.
+        if urlparse(self.settings.openai_base_url).hostname == 'api.openai.com':
+            return 'none'
+        return 'low'
 
     def chat_model(self, usage_meter=None):
         from backend.langchain_model import AzureChatModel
@@ -177,7 +190,7 @@ class AzureAssistant:
                 async with httpx.AsyncClient(transport=self.transport, timeout=self.settings.timeout_seconds,
                                              follow_redirects=False) as client:
                     usage_index=usage_meter.start_call() if usage_meter is not None else None
-                    response = await client.post(endpoint, headers={'api-key':key}, json=body)
+                    response = await client.post(endpoint, headers=self.auth_headers(key), json=body)
                     response.raise_for_status()
                     payload = response.json()
                     if not isinstance(payload,dict):
@@ -215,7 +228,7 @@ class AzureAssistant:
                 async with httpx.AsyncClient(transport=self.transport, timeout=self.settings.timeout_seconds,
                                              follow_redirects=False) as client:
                     usage_index = usage_meter.start_call() if usage_meter is not None else None
-                    async with client.stream('POST', endpoint, headers={'api-key': key}, json=request_body) as response:
+                    async with client.stream('POST', endpoint, headers=self.auth_headers(key), json=request_body) as response:
                         response.raise_for_status()
                         if response.headers.get('content-type', '').split(';')[0].strip().lower() != 'text/event-stream':
                             raise ValueError()
