@@ -326,3 +326,34 @@ def test_disconnect_before_response_headers_releases_session(monkeypatch,tmp_pat
         assert principal in demo.busy
         demo.busy.discard(principal)
         assert demo.store.history(principal)==[]
+
+
+def test_switching_chats_keeps_session_and_restores_each_chat(monkeypatch,tmp_path):
+    enable(monkeypatch,tmp_path)
+    with TestClient(create_app(FixtureExecutor()),base_url='https://testserver') as client:
+        headers=start(client)
+        cookie=client.cookies.get('sv_demo')
+        assert client.put('/api/v1/demo/chat',json={'chat':'chat-a'}).status_code==403
+        assert client.put('/api/v1/demo/chat',headers=headers,json={'chat':'a/b'}).status_code==400
+        assert client.put('/api/v1/demo/chat',headers=headers,json={'chat':'chat-a','x':1}).status_code==400
+        r=client.put('/api/v1/demo/chat',headers=headers,json={'chat':'chat-a'})
+        assert r.status_code==200 and r.json()=={'chat':'chat-a'}
+        from backend.demo_store import DemoStore
+        store=DemoStore(tmp_path/'demo.sqlite')
+        try:
+            principal=store.resolve(cookie)
+            store.append(principal,'Reha?',{'status':'belegt','antwort':'A'})
+        finally:
+            store.close()
+        assert len(client.get('/api/v1/chat/history').json()['turns'])==1
+        # A new chat: same cookie, empty history; the old chat comes back on return.
+        assert client.put('/api/v1/demo/chat',headers=headers,json={'chat':'chat-b'}).status_code==200
+        assert client.cookies.get('sv_demo')==cookie
+        assert client.get('/api/v1/chat/history').json()['turns']==[]
+        assert client.put('/api/v1/demo/chat',headers=headers,json={'chat':'chat-a'}).status_code==200
+        assert [t['frage'] for t in client.get('/api/v1/chat/history').json()['turns']]==['Reha?']
+        r=client.delete('/api/v1/demo/chat/chat-a',headers=headers)
+        assert r.status_code==200 and r.json()=={'deleted':True}
+        assert client.get('/api/v1/chat/history').json()['turns']==[]
+        assert client.get('/api/v1/demo/session').status_code==200
+        assert client.delete('/api/v1/demo/chat/chat-a').status_code==403

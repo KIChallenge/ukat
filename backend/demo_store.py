@@ -7,6 +7,7 @@ import hashlib
 import hmac
 import json
 from pathlib import Path
+import re
 import secrets
 import sqlite3
 import threading
@@ -18,6 +19,9 @@ MAX_SESSIONS = 500
 MAX_TURNS = 30
 MAX_ANSWER_BYTES = 32 * 1024
 MAX_PLAN_BYTES = 16 * 1024
+# Parked conversations of other chats in the same browser session (history, plan, form flow).
+MAX_PARKED_CHATS = 10
+CHAT_ID = re.compile(r'[A-Za-z0-9_-]{1,64}')
 
 
 def _now() -> float:
@@ -62,6 +66,15 @@ class DemoStore:
                 CREATE TABLE IF NOT EXISTS demo_form_flows (
                     principal TEXT PRIMARY KEY REFERENCES demo_sessions(principal) ON DELETE CASCADE,
                     flow TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS demo_active_chats (
+                    principal TEXT PRIMARY KEY REFERENCES demo_sessions(principal) ON DELETE CASCADE,
+                    chat TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS demo_parked_chats (
+                    principal TEXT NOT NULL REFERENCES demo_sessions(principal) ON DELETE CASCADE,
+                    chat TEXT NOT NULL, state TEXT NOT NULL, parked_at REAL NOT NULL,
+                    PRIMARY KEY (principal, chat)
                 );
             ''')
 
@@ -200,6 +213,71 @@ class DemoStore:
             elif self.conn.execute('SELECT 1 FROM demo_sessions WHERE principal=?', (principal,)).fetchone():
                 self.conn.execute('INSERT INTO demo_form_flows VALUES (?,?) ON CONFLICT(principal) DO UPDATE SET flow=excluded.flow',
                                   (principal, json.dumps(flow, ensure_ascii=False)))
+
+    # One browser session, several chats: the live tables hold the conversation of the
+    # active chat; switching parks it and restores the other one. Documents and drafts
+    # belong to the session and are untouched.
+    def _live_state(self, principal: str) -> dict | None:
+        turns = [[r['frage'], r['antwort']] for r in self.conn.execute(
+            'SELECT frage, antwort FROM demo_turns WHERE principal=? ORDER BY id', (principal,))]
+        plan = self.conn.execute('SELECT plan FROM demo_plans WHERE principal=?', (principal,)).fetchone()
+        flow = self.conn.execute('SELECT flow FROM demo_form_flows WHERE principal=?', (principal,)).fetchone()
+        if not turns and plan is None and flow is None:
+            return None
+        return {'turns': turns, 'plan': plan['plan'] if plan else None, 'flow': flow['flow'] if flow else None}
+
+    def _clear_live(self, principal: str) -> None:
+        for table in ('demo_turns', 'demo_plans', 'demo_form_flows'):
+            self.conn.execute(f'DELETE FROM {table} WHERE principal=?', (principal,))
+
+    def switch_chat(self, principal: str, chat: str) -> bool:
+        if _digest(principal) is None or not isinstance(chat, str) or not CHAT_ID.fullmatch(chat):
+            return False
+        with self.lock, self.conn:
+            self._purge()
+            if self.conn.execute('SELECT 1 FROM demo_sessions WHERE principal=?', (principal,)).fetchone() is None:
+                return False
+            row = self.conn.execute('SELECT chat FROM demo_active_chats WHERE principal=?', (principal,)).fetchone()
+            active = row['chat'] if row else None
+            if active == chat:
+                return True
+            state = self._live_state(principal)
+            # Without a known owner (older sessions) the live conversation cannot be attributed: drop it.
+            if active is not None and state is not None:
+                self.conn.execute('INSERT INTO demo_parked_chats VALUES (?,?,?,?) ON CONFLICT(principal, chat) '
+                                  'DO UPDATE SET state=excluded.state, parked_at=excluded.parked_at',
+                                  (principal, active, json.dumps(state, ensure_ascii=False), _now()))
+            self._clear_live(principal)
+            parked = self.conn.execute('SELECT state FROM demo_parked_chats WHERE principal=? AND chat=?',
+                                       (principal, chat)).fetchone()
+            if parked is not None:
+                restored = json.loads(parked['state'])
+                self.conn.executemany('INSERT INTO demo_turns (principal, frage, antwort) VALUES (?,?,?)',
+                                      [(principal, frage, antwort) for frage, antwort in restored['turns']])
+                if restored['plan'] is not None:
+                    self.conn.execute('INSERT INTO demo_plans VALUES (?,?)', (principal, restored['plan']))
+                if restored['flow'] is not None:
+                    self.conn.execute('INSERT INTO demo_form_flows VALUES (?,?)', (principal, restored['flow']))
+                self.conn.execute('DELETE FROM demo_parked_chats WHERE principal=? AND chat=?', (principal, chat))
+            self.conn.execute('INSERT INTO demo_active_chats VALUES (?,?) ON CONFLICT(principal) '
+                              'DO UPDATE SET chat=excluded.chat', (principal, chat))
+            self.conn.execute('''DELETE FROM demo_parked_chats WHERE principal=? AND chat NOT IN (
+                SELECT chat FROM demo_parked_chats WHERE principal=? ORDER BY parked_at DESC LIMIT ?
+            )''', (principal, principal, MAX_PARKED_CHATS))
+            return True
+
+    def forget_chat(self, principal: str, chat: str) -> bool:
+        """Delete one chat's conversation (history, plan, form flow); documents and drafts stay."""
+        if _digest(principal) is None or not isinstance(chat, str) or not CHAT_ID.fullmatch(chat):
+            return False
+        with self.lock, self.conn:
+            self._purge()
+            self.conn.execute('DELETE FROM demo_parked_chats WHERE principal=? AND chat=?', (principal, chat))
+            if self.conn.execute('SELECT 1 FROM demo_active_chats WHERE principal=? AND chat=?',
+                                 (principal, chat)).fetchone():
+                self._clear_live(principal)
+                self.conn.execute('DELETE FROM demo_active_chats WHERE principal=?', (principal,))
+            return True
 
     def revoke(self, token: str) -> str | None:
         token_hash = _digest(token)

@@ -1,4 +1,4 @@
-import { Brain, Check, Copy, CornerDownRight, FileDown, FilePenLine, FileText, Info, LoaderCircle, RotateCcw, Signpost } from 'lucide-react'
+import { Brain, Check, Copy, CornerDownRight, FileDown, FilePenLine, FileText, Info, LoaderCircle, RotateCcw, Signpost, Sparkles } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { beschreibeFehler } from '../api.js'
 import { ladeEntwurf } from '../api/sitzung.js'
@@ -213,7 +213,28 @@ function BelegteAntwort({ nachricht, gesperrt, onSchnellantwort, onWiederholen }
 function AntwortText({ daten, quellenIds, onVerweis }) {
   const text = daten.erklaerung?.text || (daten.status === 'belegt' ? '' : daten.antwort)
   if (!text) return null
-  return <Markdown text={text} quellenIds={quellenIds} onVerweis={onVerweis} />
+  return (
+    <>
+      {daten.erklaerung?.text && <KiErklaerungLabel hinweis={daten.erklaerung.hinweis} />}
+      <Markdown text={text} quellenIds={quellenIds} onVerweis={onVerweis} />
+    </>
+  )
+}
+
+// Trennt die KI-Umschreibung sichtbar von den Originalzitaten in den Quellen (docs/frontend-api.md, „Stream“).
+// Den ausführlichen Hinweis des Backends zeigt der Tooltip und liest der Screenreader vor.
+export const KI_HINWEIS = 'Freie Umschreibung, kein Originalzitat. Kann Fehler enthalten; maßgeblich sind die Originalquellen.'
+
+export function KiErklaerungLabel({ hinweis }) {
+  const text = hinweis || KI_HINWEIS
+  return (
+    <p className="ki-erklaerung" title={text}>
+      <Sparkles aria-hidden="true" />
+      <span className="ki-erklaerung__label">KI-Erklärung</span>
+      <span aria-hidden="true">·</span> bitte mit den Quellen vergleichen
+      <span className="sr-only">. {text}</span>
+    </p>
+  )
 }
 
 function KopierKnopf({ text }) {

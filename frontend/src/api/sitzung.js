@@ -2,9 +2,10 @@
 // „No-login demo chat“). Das Backend setzt ein HttpOnly-Cookie; dazu kommt ein CSRF-Token, das NUR hier im Speicher
 // liegt (nie in localStorage, URL oder Logs). Nach dem Neuladen holt GET /api/v1/demo/session ein neues Token.
 //
-// Das Backend kennt genau EIN Gespräch pro Browser. Die Oberfläche hat mehrere Chats; deshalb merken wir uns, welchem
-// Chat die laufende Sitzung gehört. Fragt man in einem anderen Chat, wird die Sitzung geleert und neu gestartet:
-// So bekommt kein Chat den Gesprächsbezug eines anderen. Ein alter Chat startet dabei ohne Gedächtnis neu.
+// Eine Sitzung gehört einem Konto; darin hat jeder Chat sein eigenes Gespräch (Verlauf, Schrittplan, Formularstand).
+// Wechselt man den Chat, parkt das Backend das bisherige Gespräch und holt das des anderen Chats zurück
+// (PUT /api/v1/demo/chat). Hochgeladene Dokumente und PDF-Entwürfe bleiben dabei erhalten. Nur Abmelden und
+// „Alle Chats löschen“ beenden die Sitzung samt Dokumenten; ein anderes Konto bekommt immer eine neue Sitzung.
 import { leseSpeicher, schreibeSpeicher } from '../storage.js'
 import { leseEreignisse } from './sse.js'
 import { fehlerAusAntwort, normalisiereHealth } from './normalisieren.js'
@@ -82,19 +83,36 @@ async function beendeSitzung() {
   }
 }
 
-// Sorgt dafür, dass die Sitzung dem Chat `besitzer` gehört (siehe oben).
-// Private Arbeitsbereiche prüfen beim Öffnen auch ein noch im Speicher liegendes Token.
-export async function sitzungFuer(besitzer, { pruefen = false } = {}) {
-  const aktiv = pruefen ? await ladeSitzung() : csrf !== null || (await ladeSitzung())
-  if (aktiv && leseSpeicher(BESITZER) === besitzer) return
-  if (aktiv) await beendeSitzung()
-  await starteSitzung()
-  schreibeSpeicher(BESITZER, besitzer)
+// Gespeichert ist „konto|chat“. Chat-ids enthalten kein „|“, Konto-ids eventuell schon.
+function leseBesitzer() {
+  const wert = leseSpeicher(BESITZER)
+  if (typeof wert !== 'string' || !wert.includes('|')) return { konto: null, chat: null }
+  const trenner = wert.lastIndexOf('|')
+  return { konto: wert.slice(0, trenner), chat: wert.slice(trenner + 1) }
 }
 
-export const besitztSitzung = (besitzer) => leseSpeicher(BESITZER) === besitzer
+// Sorgt dafür, dass die Sitzung dem Konto gehört und das Gespräch von `chat` aktiv ist (siehe oben).
+// Private Arbeitsbereiche prüfen beim Öffnen auch ein noch im Speicher liegendes Token.
+export async function sitzungFuer(konto, chat, { pruefen = false } = {}) {
+  const aktiv = pruefen ? await ladeSitzung() : csrf !== null || (await ladeSitzung())
+  const vorher = leseBesitzer()
+  if (aktiv && vorher.konto === konto && vorher.chat === chat) return
+  const eigene = aktiv && vorher.konto === konto
+  if (aktiv && !eigene) await beendeSitzung()
+  if (!eigene) await starteSitzung()
+  await anfrage('/api/v1/demo/chat', { method: 'PUT', body: { chat }, mitCsrf: true })
+  schreibeSpeicher(BESITZER, `${konto}|${chat}`)
+}
 
-// Beim Abmelden, Löschen des zugehörigen Chats oder aller Chats: Gedächtnis im Backend löschen.
+// Beim Löschen eines Chats: nur sein Gespräch im Backend löschen, Dokumente und Entwürfe bleiben.
+export async function chatVergessen(konto, chat) {
+  if (verfuegbar === false || leseBesitzer().konto !== konto) return
+  if (csrf === null && !(await ladeSitzung())) return
+  if (leseBesitzer().chat === chat) schreibeSpeicher(BESITZER, `${konto}|`)
+  await anfrage(`/api/v1/demo/chat/${encodeURIComponent(chat)}`, { method: 'DELETE', mitCsrf: true })
+}
+
+// Beim Abmelden oder „Alle Chats löschen“: Sitzung samt Gedächtnis, Dokumenten und Entwürfen im Backend löschen.
 export async function sitzungVerwerfen() {
   schreibeSpeicher(BESITZER, null)
   if (verfuegbar === false) return
