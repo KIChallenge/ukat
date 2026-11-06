@@ -501,7 +501,11 @@ summary. Code: `backend/plan.py`.
   own sources point at (`read.tool` `get_benefit` / `get_form`), loads their
   catalogue entries (public tools, no model) and builds templates:
   `leistung`, `klaeren` (several responsible authorities), `unterlagen`
-  (required documents), `antrag` (first form), `erledigen`.
+  (required documents), `antrag` (first form), `erledigen` „Antrag einreichen“
+  and a second `erledigen` „Entscheidung abwarten und Erinnerung setzen“
+  (id `erinnerung:<benefit_id>`). „Ich habe den Antrag abgeschickt“ finishes
+  `antrag` and the submission and sets the waiting step to `in_progress`; it
+  sets no reminder.
 - Then one bounded model call (`json_schema` `lotse_schritte`) returns the
   whole new plan. It runs only when a plan or a template exists. The server
   checks shape only: known `kind`/`status`, ids from the plan or the templates
@@ -512,13 +516,26 @@ summary. Code: `backend/plan.py`.
   recommends it); benefits the answer only compares or rules out add no steps.
   If the call fails, the old plan plus the templates of the first new benefit
   is used. A plan problem never fails the turn.
-- **Cases.** Steps with the same `ref.benefit_id` form a case; the stored plan
-  keeps up to 4 cases and the active one (`aktiver_fall` from the model, e.g.
-  after „Zurück zum Pflegegeld“). Steps of a paused case are never dropped
-  silently. The sent plan shows the active case and steps without a benefit in
-  full and each paused case as one `leistung` line with id `fall:<benefit_id>`
-  and a progress summary („Pausiert: 2 von 5 Schritten erledigt. Als Nächstes:
-  …“), at most 8 lines.
+- **Cases.** Every step belongs to a case with a stable key, independent of
+  the catalogue: the `benefit_id`; else `form:<form_id>` (or the benefit the
+  form belongs to); `termin` for the appointment flow; the in-chat form flow;
+  or `thema:<slug>` for steps without a catalogue entry (e.g. a Krankengeld plan
+  started from the answer). Clarifications are general steps (`case: ""`).
+  The stored plan keeps up to 4 cases and the active one (`aktiver_fall` from
+  the model, e.g. after „Zurück zum Pflegegeld“; an appointment or form flow
+  makes its own case active). Steps of a paused case are never dropped
+  silently, and a topic switch never marks a case „nicht nötig“: only a
+  message that cancels something („brauche ich nicht mehr“) allows it. The
+  appointment steps (incl. the open „Arzttermin vereinbaren“) are always
+  stored. The sent plan shows the active case and the general steps in full
+  and each paused case as one `leistung` line with id `fall:<case>` and a
+  progress summary („Pausiert: 2 von 6 Schritten erledigt. Als Nächstes: …“),
+  at most 8 lines; when space is short, paused cases share one line
+  `fall:weitere` („Weitere Fälle: Pflegegeld, Arzttermin“) instead of
+  disappearing. Every sent step carries its `case` key (additive field; the
+  frontend may ignore it).
+- „Wo stehe ich?“ / „Was ist noch offen?“ is answered from the plan; „Als
+  Nächstes“ names the first open step one can act on, not a benefit heading.
 - When the plan changed, the stream sends `plan` after `sources`/explanation
   and **before** `result`. Treat it like `result`: apply it only after `done`
   with `ok: true`.
@@ -528,8 +545,8 @@ summary. Code: `backend/plan.py`.
 ```json
 { "version": 3, "steps": [
   { "id": "antrag:pva_pflegegeld", "kind": "antrag", "title": "Antrag: Pflegegeld",
-    "status": "in_progress", "summary": "…", "ref": { "form_id": "pva_pflegegeld" },
-    "source": "catalog", "artifacts": [{ "type": "draft_pdf", "ref": "d_…", "label": "PDF-Entwurf" }] } ] }
+    "status": "in_progress", "summary": "…", "ref": { "benefit_id": "pflegegeld", "form_id": "pva_pflegegeld" },
+    "case": "pflegegeld", "source": "catalog", "artifacts": [{ "type": "draft_pdf", "ref": "d_…", "label": "PDF-Entwurf" }] } ] }
 ```
 
 `kind`: `klaeren | leistung | unterlagen | antrag | erledigen`.

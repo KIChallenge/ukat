@@ -28,8 +28,11 @@ def proposal(*steps, passend=('medizinische_rehabilitation',), aktiv=''):
 def test_catalogue_templates_follow_the_benefit_entry():
     steps = templates()
     assert [s['id'] for s in steps] == ['leistung:medizinische_rehabilitation', 'klaeren:medizinische_rehabilitation',
-        'unterlagen:medizinische_rehabilitation', 'antrag:sv_reha_kur_antrag', 'erledigen:medizinische_rehabilitation']
+        'unterlagen:medizinische_rehabilitation', 'antrag:sv_reha_kur_antrag', 'erledigen:medizinische_rehabilitation',
+        'erinnerung:medizinische_rehabilitation']
     assert steps[3]['title'] == 'Antrag: Antrag auf Rehabilitation'
+    # Submitting and waiting for the decision are separate steps (N7).
+    assert [s['title'] for s in steps[4:]] == ['Antrag einreichen', 'Entscheidung abwarten und Erinnerung setzen']
     assert all(s['status'] == 'open' and s['source'] == 'catalog' for s in steps)
     assert templates_for_benefit({'name': 'ohne id'}, {}) == []
 
@@ -69,7 +72,7 @@ def test_validation_limits_and_fallback_merge():
     except ValueError:
         pass
     merged = merge({'version': 2, 'steps': templates()[:1]}, templates())
-    assert merged['version'] == 3 and len(merged['steps']) == 5
+    assert merged['version'] == 3 and len(merged['steps']) == 6
 
 
 def test_artifacts_come_from_the_session_store_only():
@@ -145,7 +148,7 @@ def test_plan_model_failure_falls_back_to_catalogue_and_never_fails_the_turn(mon
         headers = start(client)
         events = parse_events(client.post('/api/v1/chat/stream', headers=headers, json={'frage': 'Reha beantragen'}).text)
         plan = next(e['data'] for e in events if e['event'] == 'plan')
-        assert len(plan['steps']) == 5 and all(s['source'] == 'catalog' for s in plan['steps'])
+        assert len(plan['steps']) == 6 and all(s['source'] == 'catalog' for s in plan['steps'])
         assert next(e['data'] for e in events if e['event'] == 'result')['status'] == 'belegt'
 
 
@@ -276,12 +279,15 @@ def test_apply_progress_updates_only_the_matching_steps_of_one_case():
     collected = apply_progress(plan, 'Unterlagen hab ich jetzt alle.')
     status = {s['id']: s['status'] for s in collected['steps']}
     assert status['unterlagen:medizinische_rehabilitation'] == 'done' and collected['version'] == 4
-    assert [v for k, v in status.items() if k != 'unterlagen:medizinische_rehabilitation'] == ['open'] * 4
+    assert [v for k, v in status.items() if k != 'unterlagen:medizinische_rehabilitation'] == ['open'] * 5
     submitted = apply_progress(collected, 'Ich habe den Antrag abgeschickt.')
     by_id = {s['id']: s for s in submitted['steps']}
     assert by_id['antrag:sv_reha_kur_antrag']['status'] == 'done'
     assert by_id['erledigen:medizinische_rehabilitation']['status'] == 'done'
-    assert by_id['erledigen:medizinische_rehabilitation']['summary'].endswith('Die Entscheidung steht noch aus.')
+    assert by_id['erledigen:medizinische_rehabilitation']['summary'] == 'Sie haben den Antrag nach Ihren Angaben eingereicht.'
+    # Submitting sets no reminder: waiting for the decision has only started (N7).
+    assert by_id['erinnerung:medizinische_rehabilitation']['status'] == 'in_progress'
+    assert by_id['erinnerung:medizinische_rehabilitation']['summary'].startswith('Die Entscheidung steht noch aus.')
     assert by_id['klaeren:medizinische_rehabilitation']['status'] == 'open'
     # idempotent; done steps are never reopened or rewritten
     assert apply_progress(submitted, 'Ich habe den Antrag abgeschickt.') is submitted
@@ -513,7 +519,7 @@ def test_topic_switch_keeps_the_earlier_case_collapsed_and_returns_to_it():
     paused = shown[-1]
     assert paused['kind'] == 'leistung' and paused['status'] == 'in_progress'
     assert paused['title'] == 'Medizinische Rehabilitation'
-    assert paused['summary'] == 'Pausiert: 1 von 5 Schritten erledigt. Als Nächstes: Zuständige Stelle klären.'
+    assert paused['summary'] == 'Pausiert: 1 von 6 Schritten erledigt. Als Nächstes: Zuständige Stelle klären.'
     # Back to Reha: the model updates the Reha documents and leaves Krankengeld out.
     reha_now = [s for s in switched['steps'] if s['ref'].get('benefit_id') == 'medizinische_rehabilitation']
     back = validate(proposal(*brief(reha_now, **{'unterlagen:medizinische_rehabilitation': 'done'}),
@@ -548,7 +554,7 @@ def test_view_stays_within_budget_and_fallback_seeds_one_benefit():
     shown = view(plan)['steps']
     assert len(shown) == MAX_STEPS
     # Active case steps first, finished general steps give way, the paused case keeps its line.
-    assert [s['id'] for s in shown][-4:] == [s['id'] for s in kg] + ['fall:medizinische_rehabilitation']
+    assert [s['id'] for s in shown][-len(kg) - 1:] == [s['id'] for s in kg] + ['fall:medizinische_rehabilitation']
     assert with_artifacts(plan, None)['steps'] == [{**s, 'artifacts': []} for s in shown]
     # Without the model only the first new benefit is seeded, and it becomes the active case.
     merged = merge({'version': 0, 'steps': []}, templates() + kg)
@@ -561,7 +567,9 @@ def test_status_reply_and_form_steps_follow_the_active_case():
     kg = templates_for_benefit(KRANKENGELD, {})
     plan = {'version': 1, 'steps': templates() + kg, 'active': 'krankengeld'}
     text = status_reply(plan, 'Was ist noch offen?')
-    assert '**Medizinische Rehabilitation** – offen: Pausiert: 0 von 5 Schritten erledigt.' in text
+    assert '**Medizinische Rehabilitation** – offen: Pausiert: 0 von 6 Schritten erledigt.' in text
+    # The next action is a step one can act on, not the benefit heading (N7).
+    assert text.endswith('Als Nächstes: **Unterlagen sammeln**.')
     # Preparing the Reha form brings the Reha case back.
     form = form_progress(plan, 'angaben', form_id='sv_reha_kur_antrag', title='Antrag auf Rehabilitation')
     assert form['active'] == 'medizinische_rehabilitation'
@@ -579,3 +587,168 @@ def test_stream_adds_no_plan_for_a_benefit_the_answer_rules_out(monkeypatch, tmp
         events = parse_events(client.post('/api/v1/chat/stream', headers=headers, json={'frage': 'Brauche ich Reha?'}).text)
         assert 'plan' not in [e['event'] for e in events] and events[-1]['data'] == {'ok': True}
         assert client.get('/api/v1/chat/plan').json() == {'version': 0, 'steps': []}
+
+
+# ---------- Round 2 (report-plan2 N1, N5, N7): cases independent of the catalogue ----------
+
+PFLEGEGELD = {'benefit_id': 'pflegegeld', 'name': 'Pflegegeld', 'required_documents': ['Befunde'],
+              'responsible': ['PVA', 'SVS'], 'forms': ['pva_pflegegeld']}
+PFLEGEGELD_FORMS = {'pva_pflegegeld': {'title': 'Antrag auf Pflegegeld'}}
+
+
+def pflegegeld_after_submission():
+    """report 02 T1–T7: Pflegegeld collected and submitted, a clarification answered."""
+    from backend.plan import apply_progress
+    plan = {'version': 1, 'steps': templates_for_benefit(PFLEGEGELD, PFLEGEGELD_FORMS), 'active': 'pflegegeld'}
+    plan['steps'][0] = {**plan['steps'][0], 'status': 'in_progress', 'summary': 'Sie möchten Pflegegeld beantragen.'}
+    plan['steps'][1] = {**plan['steps'][1], 'status': 'done', 'summary': 'Die PVA ist zuständig.'}
+    plan = apply_progress(plan, 'Unterlagen hab ich jetzt alle.')
+    plan = apply_progress(plan, 'Ich habe den Antrag abgeschickt.')
+    clarification = step('rueckfrage-1', 'klaeren', 'Welchen Punkt brauchen Sie nicht mehr?', status='done',
+                         summary='Beantwortet.', source='agent')
+    return {**plan, 'steps': [*plan['steps'], clarification]}
+
+
+def test_submission_does_not_set_the_reminder_and_status_names_an_actionable_step():
+    """N7, report 02 T4/T5: 'Ich habe den Antrag abgeschickt.' then 'Was ist noch offen?'."""
+    from backend.plan import status_reply
+    plan = pflegegeld_after_submission()
+    by_id = {s['id']: s for s in plan['steps']}
+    assert by_id['antrag:pva_pflegegeld']['status'] == 'done'
+    assert by_id['erledigen:pflegegeld']['status'] == 'done'
+    assert by_id['erledigen:pflegegeld']['title'] == 'Antrag einreichen'
+    reminder = by_id['erinnerung:pflegegeld']
+    assert reminder['status'] == 'in_progress' and reminder['kind'] == 'erledigen'
+    text = status_reply(plan, 'Was ist noch offen?')
+    assert text.endswith('Als Nächstes: **Entscheidung abwarten und Erinnerung setzen**.')
+    assert 'Als Nächstes: **Pflegegeld**' not in text
+    # Only a benefit heading left: it is named, nothing else is invented.
+    only_head = {'version': 1, 'steps': [{**plan['steps'][0]}]}
+    assert status_reply(only_head, 'Wo stehe ich?').endswith('Als Nächstes: **Pflegegeld**.')
+
+
+def test_appointment_after_a_full_plan_is_stored_as_its_own_visible_case():
+    """N1, report 02 T8–T10: 'Ich brauche nur noch einen Arzttermin.' → 'Hausarzt in Graz.' → 'Vormittags.'"""
+    from tests.test_appointment import new_flow
+    from backend.plan import appointment_progress, status_reply
+    plan = pflegegeld_after_submission()
+    assert len(plan['steps']) + 3 > MAX_STEPS  # the old code stopped adding at MAX_STEPS
+    flow = new_flow('Ich brauche nur noch einen Arzttermin.')
+    flow['frage'] = 'art'
+    asking = appointment_progress(plan, 'fragen', flow)
+    assert asking['active'] == 'termin'
+    assert [s['id'] for s in asking['steps']][-3:] == ['termin-art', 'termin-ort-zeit', 'termin-vereinbaren']
+    shown = view(asking)['steps']
+    assert len(shown) <= MAX_STEPS
+    assert {'termin-art', 'termin-ort-zeit', 'termin-vereinbaren', 'fall:pflegegeld'} <= {s['id'] for s in shown}
+    paused = next(s for s in shown if s['id'] == 'fall:pflegegeld')
+    assert paused['status'] == 'in_progress' and paused['summary'].endswith(
+        'Als Nächstes: Entscheidung abwarten und Erinnerung setzen.')
+    done = new_flow('Termin beim Hausarzt in Graz vormittags')
+    final = appointment_progress(asking, 'fertig', done)
+    book = next(s for s in view(final)['steps'] if s['id'] == 'termin-vereinbaren')
+    assert book['status'] == 'open' and book['title'].startswith('Arzttermin vereinbaren (')
+    assert status_reply(final, 'Was ist noch offen?').endswith(f'Als Nächstes: **{book["title"]}**.')
+    # Back to Pflegegeld: the model leaves the appointment out; it stays as a collapsed line.
+    pg = [s for s in final['steps'] if s['ref'].get('benefit_id') == 'pflegegeld']
+    back = validate(proposal(*brief(pg), passend=(), aktiv='pflegegeld'), final, [], 'Zurück zum Pflegegeld.')
+    assert back['active'] == 'pflegegeld'
+    line = next(s for s in view(back)['steps'] if s['id'] == 'fall:termin')
+    assert line['title'] == 'Arzttermin' and line['status'] == 'in_progress'
+    assert line['summary'].endswith(f'Als Nächstes: {book["title"]}.')
+    # Cancelling the appointment search returns to the previous case.
+    cancelled = appointment_progress(asking, 'abgebrochen')
+    assert cancelled['active'] == 'pflegegeld'
+
+
+def test_appointment_is_stored_even_when_every_slot_is_taken():
+    from tests.test_appointment import new_flow
+    from backend.plan import MAX_CASES, MAX_WORKING, _cases, appointment_progress
+    steps = []
+    for i in range(MAX_CASES):
+        steps += templates_for_benefit({'benefit_id': f'b{i}', 'name': f'Leistung {i}', 'required_documents': ['x'],
+                                        'responsible': ['a', 'b'], 'forms': [f'f{i}']}, {})
+    plan = {'version': 1, 'steps': steps, 'active': 'b3'}
+    assert len(steps) == MAX_WORKING
+    result = appointment_progress(plan, 'fragen', {**new_flow('Ich möchte einen Arzttermin'), 'frage': 'art'})
+    ids = [s['id'] for s in result['steps']]
+    assert 'termin-vereinbaren' in ids and len(ids) <= MAX_WORKING and len(_cases(result['steps'])) <= MAX_CASES
+    assert result['active'] == 'termin' and 'leistung:b3' in ids  # the oldest idle case gave way
+    assert len(view(result)['steps']) <= MAX_STEPS
+
+
+def test_catalogue_free_topic_is_its_own_case_and_a_switch_cancels_nothing():
+    """N5, report 15: 'Was ist Pflegegeld?' → 'Wie beantrage ich Reha?' → 'Wie beantrage ich Krankengeld?'"""
+    pg = templates_for_benefit(PFLEGEGELD, PFLEGEGELD_FORMS)
+    plan = {'version': 1, 'steps': pg, 'active': 'pflegegeld'}
+    # Switching to Reha: the model marks Pflegegeld as not needed although nobody cancelled it.
+    reha = proposal(*brief(templates()), *brief(pg, **{s['id']: 'skipped' for s in pg}), aktiv='medizinische_rehabilitation')
+    switched = validate(reha, plan, templates(), 'Wie beantrage ich Reha?')
+    assert switched['active'] == 'medizinische_rehabilitation'
+    assert {s['status'] for s in switched['steps'] if s['ref'].get('benefit_id') == 'pflegegeld'} == {'open'}
+    line = next(s for s in view(switched)['steps'] if s['id'] == 'fall:pflegegeld')
+    assert line['status'] == 'open' and line['summary'] != 'Laut Gespräch nicht nötig.'
+    # Krankengeld has no catalogue entry: its steps form a case of their own and become active.
+    rh = [s for s in switched['steps'] if s['ref'].get('benefit_id') == 'medizinische_rehabilitation']
+    kg = proposal(*brief(rh),
+                  {'kind': 'leistung', 'titel': 'Krankengeld', 'fall': 'krankengeld'},
+                  {'kind': 'klaeren', 'titel': 'Arbeitsunfähigkeit feststellen lassen', 'fall': 'krankengeld'},
+                  {'kind': 'antrag', 'titel': 'Antrag stellen', 'fall': 'krankengeld'},
+                  {'kind': 'erledigen', 'titel': 'Änderungen melden', 'fall': 'krankengeld'},
+                  passend=(), aktiv='krankengeld')
+    third = validate(kg, switched, [], 'Wie beantrage ich Krankengeld?')
+    assert third['active'] == 'thema:krankengeld'
+    new = [s for s in third['steps'] if s['id'].startswith('agent-')]
+    assert len(new) == 4 and {s['case'] for s in new} == {'thema:krankengeld'} and all(s['ref'] == {} for s in new)
+    shown = view(third)['steps']
+    assert [s['id'] for s in shown][:4] == [s['id'] for s in new]
+    assert {s['id'] for s in shown[4:]} == {'fall:pflegegeld', 'fall:medizinische_rehabilitation'}
+    assert {s['case'] for s in shown[:4]} == {'thema:krankengeld'}
+    # Without fall the model's new heading still starts its own topic; the following steps join it.
+    unnamed = proposal(*brief(rh), {'kind': 'leistung', 'titel': 'Krankengeld'}, {'kind': 'unterlagen', 'titel': 'Krankmeldung'})
+    fourth = validate(unnamed, switched, [], 'Wie beantrage ich Krankengeld?')
+    assert fourth['active'] == 'thema:krankengeld'
+    assert [s.get('case') for s in fourth['steps'] if s['id'].startswith('agent-')] == ['thema:krankengeld'] * 2
+    # Back to Reha: the paused Krankengeld case keeps its steps and its line, with a stable key.
+    back = validate(proposal(*brief(rh), passend=(), aktiv='medizinische_rehabilitation'), third, [], 'Zurück zur Reha.')
+    assert {s['id'] for s in new} <= {s['id'] for s in back['steps']}
+    assert 'fall:thema:krankengeld' in [s['id'] for s in view(back)['steps']]
+    # An explicit cancellation may mark a case as not needed.
+    gone = validate(proposal(*brief(rh, **{s['id']: 'skipped' for s in rh}), passend=(), aktiv='thema:krankengeld'),
+                    back, [], 'Die Reha brauche ich nicht mehr.')
+    assert {s['status'] for s in gone['steps'] if s['ref'].get('benefit_id') == 'medizinische_rehabilitation'} == {'skipped'}
+
+
+def test_bootstrapped_plan_is_a_topic_case():
+    revision, _ = bootstrap(KRANKENGELD_REPLY)
+    assert {s.get('case') for s in revision.plan['steps']} == {'thema:krankmeldung_abgeben'}
+    assert revision.plan['active'] == 'thema:krankmeldung_abgeben'
+
+
+def test_paused_cases_share_a_line_instead_of_disappearing():
+    from backend.plan import MAX_CASES
+    active = [step(f'agent-{i}', 'klaeren', f'Schritt {i}', source='agent') for i in range(6)]
+    for s in active:
+        s['case'] = 'thema:a'
+    general = [step('rueckfrage-1', 'klaeren', 'Offene Frage', status='in_progress', source='agent')]
+    paused = []
+    for i in range(MAX_CASES - 1):
+        paused += [step(f'leistung:p{i}', 'leistung', f'Fall {i}', benefit_id=f'p{i}')]
+    plan = {'version': 1, 'steps': paused + general + active, 'active': 'thema:a'}
+    shown = view(plan)['steps']
+    assert len(shown) == MAX_STEPS
+    more = shown[-1]
+    assert more['id'] == 'fall:weitere' and more['kind'] == 'leistung'
+    assert all(f'Fall {i}' in more['title'] for i in range(MAX_CASES - 1))
+    assert 'rueckfrage-1' in [s['id'] for s in shown]
+
+
+def test_cited_form_without_benefit_joins_the_topic_of_the_answer():
+    """Live check: 'Wie beantrage ich Reha?' cited only the form; the model's own steps are topic 'reha'."""
+    form = [step('antrag:sv_reha_kur_antrag', 'antrag', 'Antrag: Antrag auf Rehabilitation', form_id='sv_reha_kur_antrag')]
+    reply = proposal({'kind': 'klaeren', 'titel': 'Zuständige Stelle', 'fall': 'reha'},
+                     {'id': 'antrag:sv_reha_kur_antrag', 'kind': 'antrag', 'titel': 'Antrag ausfüllen', 'fall': ''},
+                     {'kind': 'erledigen', 'titel': 'Antrag einreichen', 'fall': 'reha'}, passend=(), aktiv='reha')
+    plan = validate(reply, {'version': 0, 'steps': []}, form, 'Wie beantrage ich Reha?')
+    assert {s['case'] for s in view(plan)['steps']} == {'thema:reha'}
+    assert plan['active'] == 'thema:reha' and not any(s['id'].startswith('fall:') for s in view(plan)['steps'])
