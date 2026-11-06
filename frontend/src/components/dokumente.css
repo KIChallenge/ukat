@@ -84,3 +84,8 @@
 .formular-karte__info { font-size: 0.82rem; color: var(--farbe-text-leise); }
 .formular-karte .knopf { flex-shrink: 0; }
 .formular-karte__fehler { margin: 0.4rem 0 0; font-size: 0.85rem; color: var(--farbe-fehler); }
+
+/* Gesendete Dokumente */
+.dokument-zeile__kopf { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
+.gesendet-status--fehler { background: var(--farbe-fehler); color: #fff; }
+.dokument-zeile a.knopf { text-decoration: none; }
