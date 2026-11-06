@@ -7,9 +7,9 @@ import httpx
 from fastapi.testclient import TestClient
 
 from backend.main import create_app
-from backend.plan import (CONTEXT, add_clarification, answer_clarifications, apply_exclusions, context, declined,
-    empty_plan, excludes, parse_stored, pending_for_planner, resolve_clarification, revise_plan, view,
-    with_context, without_excluded)
+from backend.plan import (CONTEXT, add_clarification, answer_clarifications, apply_exclusions, bundle_question,
+    context, declined, empty_plan, excludes, parse_stored, pending_for_planner, resolve_clarification, revise_plan,
+    same_clarification, unsure_reply, view, with_context, without_excluded)
 from backend.planner import parse_plan
 from tests.test_assistant import configure, response
 from tests.test_demo_api import enable, parse_events, start
@@ -197,6 +197,89 @@ def test_stream_does_not_ask_a_declined_topic_again(monkeypatch, tmp_path):
         steps = client.get('/api/v1/chat/plan').json()['steps']
         assert [s['id'] for s in steps if s['kind'] == 'klaeren' and s['id'].startswith('rueckfrage')] == [
             'rueckfrage-hilfebedarf']
+
+
+# --- Clarification loop (v2 N1): never the same question twice, none after „weiß ich nicht“ ---------
+
+HEALTH = 'Geht es Ihnen um Vorsorge, Bewegung oder Ernährung?'
+HEALTH_OPTIONS = ('Vorsorge', 'Bewegung', 'Ernährung')
+
+
+def test_unsure_replies_and_repeated_clarifications_are_recognised():
+    for reply in ('Das weiß ich nicht', 'keine Ahnung', 'Egal', 'Bin mir unsicher', "I don't know", 'Не знаю'):
+        assert unsure_reply(reply), reply
+    for reply in ('Vorsorge', 'Ist es egal, ob ich zuerst den Antrag stelle oder zum Arzt gehe?', 'Wien'):
+        assert not unsure_reply(reply), reply
+    assert same_clarification('Geht es Ihnen eher um Vorsorge, Bewegung oder Ernährung?', [], HEALTH)
+    assert same_clarification('Was ist Ihnen wichtiger?', [*HEALTH_OPTIONS, 'Das weiß ich nicht'], 'Frage?',
+                              [*HEALTH_OPTIONS, 'Das weiß ich nicht'])
+    assert not same_clarification('In welchem Bundesland wohnen Sie?', ['Wien', 'Tirol'], HEALTH, HEALTH_OPTIONS)
+
+
+def test_bundle_question_searches_the_request_with_all_offered_answers():
+    original = 'Ich möchte etwas für meine Gesundheit tun.'
+    options = [*HEALTH_OPTIONS, 'Etwas anderes', 'Das weiß ich nicht']
+    assert bundle_question('Das weiß ich nicht', 'Das weiß ich nicht', original, options) == (
+        'Ich möchte etwas für meine Gesundheit tun. Welche Angebote gibt es zu Vorsorge, Bewegung und Ernährung?')
+    assert bundle_question('Was kann ich für meine Gesundheit tun?', 'Egal', original, options).startswith(
+        'Was kann ich für meine Gesundheit tun? Welche Angebote')
+    assert bundle_question('Das weiß ich nicht', 'Das weiß ich nicht', original, ['Das weiß ich nicht']) == original
+
+
+def health_stream(monkeypatch, tmp_path, second):
+    """Turn 1 asks HEALTH; the planner answers turn 2 with `second`."""
+    enable(monkeypatch, tmp_path); configure(monkeypatch)
+    def handle(request):
+        body = json.loads(request.content)
+        if body.get('response_format', {}).get('json_schema', {}).get('name') == 'lotse_plan':
+            message = json.loads(body['messages'][1]['content'])['nachricht']
+            if message.startswith('Ich möchte etwas'):
+                return asking(HEALTH, 'sonstiges', HEALTH_OPTIONS, suchfrage=message)
+            return second(message)
+        return handler(lambda body: BROKEN)(request)
+    executor = BenefitExecutor()
+    client = stream(handle, executor)
+    return client, executor
+
+
+def test_stream_dont_know_never_repeats_the_clarification_and_searches_the_bundle(monkeypatch, tmp_path):
+    """v2 N1: „Das weiß ich nicht“ on the health question gave the same question again (loop)."""
+    client, executor = health_stream(monkeypatch, tmp_path, lambda message: asking(
+        'Geht es Ihnen eher um Vorsorge, Bewegung oder Ernährung?', 'sonstiges', HEALTH_OPTIONS, suchfrage=message))
+    with client:
+        headers = start(client)
+        def turn(text):
+            return parse_events(client.post('/api/v1/chat/stream', headers=headers, json={'frage': text}).text)
+        first = turn('Ich möchte etwas für meine Gesundheit tun.')
+        assert 'rueckfrage' in [e['event'] for e in first]
+        calls = len(executor.calls)
+        events = turn('Das weiß ich nicht')
+        result = next(e['data'] for e in events if e['event'] == 'result')
+        assert 'rueckfrage' not in [e['event'] for e in events] and result['status'] == 'belegt'
+        queries = [c[1]['query'] for c in executor.calls[calls:] if c[0] == 'search_knowledge']
+        assert any('Vorsorge, Bewegung und Ernährung' in q and 'Gesundheit' in q for q in queries), queries
+
+
+def test_stream_same_clarification_twice_in_a_row_is_not_asked_again(monkeypatch, tmp_path):
+    """Whatever the reply, the identical question never comes twice in a row."""
+    client, executor = health_stream(monkeypatch, tmp_path, lambda message: asking(
+        HEALTH, 'sonstiges', HEALTH_OPTIONS, suchfrage='Welche Gesundheitsangebote gibt es für mich?'))
+    with client:
+        headers = start(client)
+        for text in ('Ich möchte etwas für meine Gesundheit tun.', 'Hm, schwer zu sagen'):
+            events = parse_events(client.post('/api/v1/chat/stream', headers=headers, json={'frage': text}).text)
+        assert 'rueckfrage' not in [e['event'] for e in events]
+        assert next(e['data'] for e in events if e['event'] == 'result')['status'] == 'belegt'
+
+
+def test_stream_another_clarification_after_an_answer_is_still_asked(monkeypatch, tmp_path):
+    client, _ = health_stream(monkeypatch, tmp_path, lambda message: asking(
+        'In welchem Bundesland wohnen Sie?', 'bundesland', ('Wien', 'Tirol'), suchfrage='Bewegungsangebote'))
+    with client:
+        headers = start(client)
+        for text in ('Ich möchte etwas für meine Gesundheit tun.', 'Bewegung'):
+            events = parse_events(client.post('/api/v1/chat/stream', headers=headers, json={'frage': text}).text)
+        assert 'rueckfrage' in [e['event'] for e in events]
 
 
 # --- N3: a definition starts no plan ----------------------------------------------------------------
