@@ -107,9 +107,9 @@ export function erzeugeLaser(canvas) {
           leuchten(
             (a.x + (b.x - a.x) * t) * breite,
             (a.y + (b.y - a.y) * t) * hoehe,
-            2 + 3 * deckkraft,
-            `rgba(255, 90, 100, ${(deckkraft * 0.38).toFixed(3)})`,
-            `rgba(${ROT}, ${(deckkraft * 0.2).toFixed(3)})`,
+            2.5 + 3 * deckkraft,
+            `rgba(255, 90, 100, ${(deckkraft * 0.6).toFixed(3)})`,
+            `rgba(${ROT}, ${(deckkraft * 0.32).toFixed(3)})`,
           )
         }
       }
