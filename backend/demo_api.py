@@ -16,6 +16,7 @@ from backend.amounts import base_amount_note, with_base_amount_note
 from backend.assistant import medical_request, unknown
 from backend.models import AnswerResponse, Clarification, QuestionRequest, Explanation
 from backend.planner import Plan, plan_turn
+from backend import vorsorge
 from backend.appointment import AppointmentChat, Search
 from backend.style import session_style
 from backend.plan import (add_clarification, answer_clarifications, apply_progress, appointment_progress,
@@ -133,13 +134,19 @@ class DemoAPI:
         templates=await load_templates(self.scoped_service(),
             referenced(sources,'get_benefit','benefit_id'),referenced(sources,'get_form','form_id'),
             {s['id'] for s in plan['steps']})
-        messages=[t['frage'] for t in self.store.history(principal)]+[frage]
+        history=self.store.history(principal)
+        # Answers to the voluntary family question never reach the plan model.
+        messages=vorsorge.plan_messages(history,frage)
         text=(answer.erklaerung.text if answer.erklaerung else '') or answer.antwort
         # No catalogue entry: a sourced answer to a procedural question may still start the plan.
         # (After a clarification the plan already holds its Klären step, so this gate does not apply.)
         bootstrap=answer.status=='belegt' and describes_process(frage)
-        return await revise_plan(self.assistant,plan,templates,messages=messages,answer=text,meter=meter,
+        revision=await revise_plan(self.assistant,plan,templates,messages=messages,answer=text,meter=meter,
             bootstrap=bootstrap,evidence=answer.antwort,language=language)
+        if vorsorge.asked_before(history):
+            revision.plan=vorsorge.scrub_plan(plan,revision.plan)
+            revision.changed=revision.plan!=plan
+        return revision
 
     def scoped_service(self):
         return ToolService(self.service.registry,DemoExecutor(self.executor,active=self.store.is_active),
@@ -208,8 +215,10 @@ class DemoAPI:
                 previous=last.get('sprache') if history else None
                 explicit=prompt.sprache if 'sprache' in prompt.model_fields_set else None
                 language,confident=initial(explicit,prompt.frage,previous)
-                steps_plan=answer_clarifications(stored_plan,prompt.frage,(last.get('rueckfrage') or {}).get('optionen') or (),
-                                                 language=language)
+                # The answer to the voluntary family question is never written into the plan.
+                family_answer=vorsorge.is_family_question((last.get('rueckfrage') or {}).get('frage') or '')
+                steps_plan=stored_plan if family_answer else answer_clarifications(stored_plan,prompt.frage,
+                    (last.get('rueckfrage') or {}).get('optionen') or (),language=language)
                 form_stage=None
                 found=alarm(prompt.frage)
                 urgent=found[0] if found else None
@@ -290,6 +299,10 @@ class DemoAPI:
                         except TimeoutError:
                             # Same as an unavailable planner: search the question as asked.
                             logging.getLogger(__name__).warning('Navigation planner exceeded its time share.')
+                    general=vorsorge.general_question(prompt.frage) if family_answer else None
+                    if general:
+                        # Declined or none known: the general prevention offers, never the question again.
+                        plan.question,plan.clarification,plan.reply=general,None,None
                     # Detail depth and plain language: this message, then lasting wishes of the session.
                     plan.detail,plan.simple=session_style(history,prompt.frage,memories,plan.detail,plan.simple)
                     language=plan.language
@@ -385,7 +398,8 @@ class DemoAPI:
                                     detailtiefe=plan.detail if plan else 'normal',
                                     betroffene_person=plan.person if plan else '',
                                     betragshinweis=betragshinweis,
-                                    traeger=explanation_rule(carrier) if carrier or note else '')) as deltas:
+                                    traeger=explanation_rule(carrier) if carrier or note else '',
+                                    vorsorge=vorsorge.EXPLANATION_RULE if vorsorge.asked_before(history) else '')) as deltas:
                                 async for delta in deltas:
                                     if not self.store.is_active(principal) or await request.is_disconnected():
                                         raise HTTPException(401,'Demo-Sitzung wurde beendet.')
@@ -435,7 +449,8 @@ class DemoAPI:
                     steps_plan=form_progress(steps_plan,form_stage[0],**form_stage[1])
                 elif appointment is not None and appointment.stage is not None:
                     steps_plan=appointment_progress(steps_plan,appointment.stage,appointment.flow)
-                elif answer.status=='rueckfrage' and answer.rueckfrage is not None:
+                elif (answer.status=='rueckfrage' and answer.rueckfrage is not None
+                      and not vorsorge.is_family_question(answer.rueckfrage.frage)):
                     steps_plan=add_clarification(steps_plan,answer.rueckfrage.frage)
                 if not urgent:
                     # Again after the revision: new template steps, a model downgrade or a failed revision.
