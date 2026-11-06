@@ -510,6 +510,41 @@ keyword-only, including cookie-authenticated REST search and `/frage`; Voyage
 continues to embed only the normal public, non-session search flow. `/frage`
 remains a stateless JSON endpoint; use `/chat/stream` for conversation memory.
 
+### Account documents in the chat (`feat/chat-documents`)
+
+Documents attached with the paperclip in the chat input belong to the signed-in
+account (`X-SV-Nutzer`, URL-encoded, like the memory API), not to one chat. They
+are kept without expiry (prototype), embedded with Voyage into a separate Qdrant
+collection (`sv_user_documents`, every point carries its owner) and only ever
+searched for that account. No other account can list, search or reference them.
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| `GET` | `/api/v1/documents/mine` | `{documents:[{document_id, filename, document_type, type_label, issued_at?, issuer?, page_count, extraction_status, uploaded_at, facts}]}` newest first |
+| `POST` | `/api/v1/documents/mine` | multipart, exactly one `file` (PDF/JPEG/PNG, ≤ 15 MiB); `Origin` must be an allowed dashboard origin; processes synchronously and returns the entry plus `indexed` |
+
+`POST /api/v1/chat/stream` accepts `dokumente: ["doc_…"]` (≤ 5) for the
+attached documents. With an account header the backend then emits a `status`
+event with phase `dokumente`, gives the planner the attached documents (and up
+to two related ones found by search) with their administrative facts — never
+identity values or raw page text — plus a short overview of all uploads, and
+lets the explanation mention those hints. A chat session that sends the account
+header on private tool calls also sees the account's documents in
+`list_documents`/`extract_document_facts`, so form evidence keeps working.
+
+### Forms in the chat (no form window)
+
+"Kannst du mir ein Formular vorbereiten?" (or naming a form) starts a guided flow
+in `/chat/stream`, kept per demo session: `rueckfrage` "Welches Formular …?"
+(options = available forms) → `rueckfrage` "Mit welchen Angaben …?" (`Aus meinen
+Dokumenten` if the account has documents, `Ich schreibe die Angaben hier`) →
+answers with status `formular`: Markdown text listing filled and missing fields,
+`formular: {form_id, titel, draft_id, file_ref, vollstaendig, ausgefuellt, fehlend}`
+for the PDF download (`GET /api/v1/drafts/{file_ref}/pdf`) and `vorschlaege`
+(options of the next choice field, or `Fertig – Entwurf so lassen`). Values the
+user writes are mapped onto the open fields and sent to `prefill_form` as
+`user_stated`; `abbrechen` ends the flow, a new question leaves it.
+
 ### Frontend workspace handoff — publicly deployed and accepted
 
 The direct chat request “ja kannst du mir den antrag ausfüllen?” now opens the

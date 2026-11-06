@@ -11,16 +11,9 @@ import {
 } from './api/sitzung.js'
 import { ladeChats, neueId, neuesteZuerst, speichereChats, titelAus } from './chats.js'
 import { normalisierePlan } from './plan.js'
-import { isDirectFormRequest } from './forms/intent.js'
 
 // Server-Budget 50 s für die ganze Antwort; wir warten etwas länger (docs/frontend-api.md)
 const STREAM_TIMEOUT_MS = 65000
-
-function formularNavigation() {
-  return { status: 'formular',
-    antwort: 'Ich helfe Ihnen beim Vorbereiten des Antrags. Im Formularbereich können Sie Angaben aus Ihren Unterlagen prüfen und ergänzen. Nach Ihrer Bestätigung erhalten Sie einen PDF-Entwurf.',
-    quellen: [], aussagen: [], erklaerung: null, rueckfrage: null, vorschlaege: [] }
-}
 
 function streamFehler(code, message) {
   const fehler = new Error(message ?? 'Stream-Fehler')
@@ -46,7 +39,7 @@ function fehlerInfo(error) {
 //
 // Während des Streamens liegt der Zwischenstand (Phase, geprüfte Zitate, wachsende Erklärung) nur in `lauf`, nicht in
 // den gespeicherten Chats. Gespeichert wird erst das fertige Ergebnis; ein Abbruch hinterlässt keine halbe Antwort.
-export function useChats(kontoId, { demo, onFormRequest }) {
+export function useChats(kontoId, { demo }) {
   const [chats, setChats] = useState(() => ladeChats(kontoId))
   const [aktivId, setAktivId] = useState(null)
   const [lauf, setLauf] = useState(null) // { nachrichtId, phase, zwischen, erklaerung } während eines Streams
@@ -79,7 +72,7 @@ export function useChats(kontoId, { demo, onFormRequest }) {
     )
   }
 
-  async function beantworteStream(chatId, nachrichtId, frage) {
+  async function beantworteStream(chatId, nachrichtId, frage, dokumente = []) {
     const controller = new AbortController()
     let grund = null
     const abbrechen = (warum) => {
@@ -103,7 +96,7 @@ export function useChats(kontoId, { demo, onFormRequest }) {
       let ergebnis = null
       let plan = null
       let fertig = false
-      for await (const { event, data } of await streameFrage(frage, { signal: controller.signal, nutzer: kontoId })) {
+      for await (const { event, data } of await streameFrage(frage, { signal: controller.signal, nutzer: kontoId, dokumente })) {
         if (event === 'status') {
           setLauf((stand) => stand && { ...stand, phase: data?.phase ?? stand.phase })
         } else if (event === 'sources') {
@@ -139,11 +132,11 @@ export function useChats(kontoId, { demo, onFormRequest }) {
 
   // Antwort holen und in die Lotse-Nachricht schreiben. Der Chat wird über seine id gefunden, nicht über den
   // gerade sichtbaren Chat: Wer während des Wartens wechselt, bekommt die Antwort trotzdem an die richtige Stelle.
-  async function beantworte(chatId, nachrichtId, frage, mitDemo) {
+  async function beantworte(chatId, nachrichtId, frage, mitDemo, dokumente = []) {
     try {
       const { daten, plan } =
         !mitDemo && (await streamingVerfuegbar())
-          ? await beantworteStream(chatId, nachrichtId, frage)
+          ? await beantworteStream(chatId, nachrichtId, frage, dokumente)
           : { daten: await stelleFrage(frage, { demo: mitDemo }), plan: null }
       // Der Plan gehört zum Chat (kommt nur mit, wenn er sich geändert hat)
       setChats((alle) =>
@@ -168,13 +161,15 @@ export function useChats(kontoId, { demo, onFormRequest }) {
     }
   }
 
-  function frage(text) {
+  // anhaenge: angehängte eigene Dokumente ({ id, name, art, hinweise }); nur ihre ids gehen an das Backend.
+  function frage(text, anhaenge = []) {
     if (laeuft) return
     const jetzt = Date.now()
-    const nutzer = { id: neueId(), rolle: 'nutzer', text, zeit: jetzt }
-    const formular = !demo && isDirectFormRequest(text)
-    const lotse = { id: neueId(), rolle: 'lotse', frage: text, zeit: jetzt,
-      ...(formular ? { status: 'ok', daten: formularNavigation() } : { status: 'laedt' }) }
+    const dokumente = anhaenge.map((a) => a.id)
+    const nutzer = { id: neueId(), rolle: 'nutzer', text, zeit: jetzt,
+      ...(anhaenge.length ? { anhaenge: anhaenge.map(({ id, name, art, hinweise }) => ({ id, name, art, hinweise })) } : {}) }
+    const lotse = { id: neueId(), rolle: 'lotse', frage: text, zeit: jetzt, ...(dokumente.length ? { dokumente } : {}),
+      status: 'laedt' }
 
     let chatId = aktiv?.id
     if (chatId) {
@@ -200,8 +195,8 @@ export function useChats(kontoId, { demo, onFormRequest }) {
       setChats((alle) => [chat, ...alle])
       setAktivId(chatId)
     }
-    if (formular) onFormRequest?.(chatId)
-    else beantworte(chatId, lotse.id, text, demo)
+    // Auch Formulare bereitet der Lotse im Chat vor (Rückfragen: welches Formular, welche Angaben)
+    beantworte(chatId, lotse.id, text, demo, dokumente)
     return chatId
   }
 
@@ -210,13 +205,8 @@ export function useChats(kontoId, { demo, onFormRequest }) {
     if (laeuft) return
     const nachricht = chats.find((chat) => chat.id === chatId)?.nachrichten.find((n) => n.id === nachrichtId)
     if (!nachricht) return
-    if (!mitDemo && isDirectFormRequest(nachricht.frage)) {
-      aendereNachricht(chatId, nachrichtId, { status: 'ok', daten: formularNavigation(), demo: false, fehler: undefined, zeit: Date.now() })
-      onFormRequest?.(chatId)
-      return
-    }
     aendereNachricht(chatId, nachrichtId, { status: 'laedt', daten: undefined, fehler: undefined, zeit: Date.now() })
-    beantworte(chatId, nachrichtId, nachricht.frage, mitDemo)
+    beantworte(chatId, nachrichtId, nachricht.frage, mitDemo, nachricht.dokumente ?? [])
   }
 
   function stoppen() {

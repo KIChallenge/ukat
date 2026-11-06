@@ -2,8 +2,8 @@
 //
 // Chat      = { id, titel, erstellt, geaendert, nachrichten: Nachricht[], plan?: Plan }   (Zeiten in ms seit 1970)
 //             plan: Schrittplan aus dem Ereignis `plan` (siehe plan.js)
-// Nachricht = { id, rolle: 'nutzer', text, zeit }
-//           | { id, rolle: 'lotse', frage, zeit, status: 'laedt'|'ok'|'fehler', daten?, demo?, fehler? }
+// Nachricht = { id, rolle: 'nutzer', text, zeit, anhaenge?: [{ id, name, art, hinweise }] }
+//           | { id, rolle: 'lotse', frage, zeit, status: 'laedt'|'ok'|'fehler', daten?, demo?, fehler?, dokumente?: string[] }
 //
 // Wichtig: Das Backend beantwortet jede Frage für sich, es kennt den bisherigen Verlauf nicht.
 import { normalisierePlan } from './plan.js'

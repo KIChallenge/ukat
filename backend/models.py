@@ -95,6 +95,8 @@ class QuestionRequest(BaseModel):
     frage: SearchText = Field(description='Administrative Frage ohne personenbezogene Daten. Für die Challenge nur synthetische Situationen verwenden.')
     sprache: Literal['de','en','uk','tr','bs','hr','sr'] = 'de'
     leichte_sprache: Annotated[bool, Field(strict=True)] = False
+    dokumente: list[Annotated[str, Field(pattern=r'^doc_[0-9a-f]{16}$')]] = Field(default_factory=list, max_length=5,
+        description='IDs eigener hochgeladener Dokumente, die dieser Nachricht beigefügt sind (nur Demo-Chat mit Konto).')
 
 
 class EvidenceHit(BaseModel):
@@ -162,4 +164,6 @@ class AnswerResponse(BaseModel):
     vorschlaege: list[str] = Field(default_factory=list)
     # Demo chat only: memory entries saved or forgotten during this turn ("Gedächtnis aktualisiert").
     gedaechtnis: dict | None = None
+    # Demo chat only: PDF draft prepared in the chat (form_id, titel, draft_id, file_ref, vollstaendig, ausgefuellt, fehlend).
+    formular: dict | None = None
     hinweis: str = 'KI-generierte administrative Orientierung. Belegstellen werden technisch geprüft; fachliche Richtigkeit und Aktualität sind zusätzlich zu prüfen. Keine Diagnose oder Anspruchszusage.'

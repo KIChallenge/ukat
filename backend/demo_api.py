@@ -42,9 +42,12 @@ class DemoStreamResponse(StreamingResponse):
 
 
 class DemoAPI:
-    def __init__(self,settings,executor,service,assistant,telemetry,memory=None):
+    def __init__(self,settings,executor,service,assistant,telemetry,memory=None,documents=None):
         self.settings,self.executor,self.service=settings,executor,service
         self.memory=memory
+        self.documents=documents
+        from backend.form_chat import FormChat
+        self.forms=FormChat(assistant,lambda:self.store,self.scoped_service,documents)
         self.assistant,self.telemetry=assistant,telemetry
         self._store=None
         self.creations=deque()
@@ -117,6 +120,23 @@ class DemoAPI:
         return ToolService(self.service.registry,DemoExecutor(self.executor,active=self.store.is_active),
             self.telemetry,output_bytes=self.service.output_bytes,timeout_seconds=self.service.timeout_seconds)
 
+    async def form_turn(self,principal,user,message,meter):
+        """Form preparation in the chat: start, continue, or None for a normal turn."""
+        from backend.form_chat import is_form_request
+        flow=self.store.form_flow(principal)
+        try:
+            if flow is not None:
+                return await self.forms.continue_flow(principal,user,flow,message,meter)
+            if is_form_request(message):
+                return await self.forms.start(principal,user,message,meter)
+        except HTTPException:
+            raise
+        except Exception:
+            logging.getLogger(__name__).warning('Form preparation failed.')
+            self.store.save_form_flow(principal,None)
+            return self.forms.reply('Das Formular konnte ich gerade nicht vorbereiten. Bitte versuchen Sie es gleich noch einmal.')
+        return None
+
     async def events(self,request,prompt,principal,release=None,user=None):
         from backend.streaming import stream_explanation
         meter=UsageMeter()
@@ -134,12 +154,24 @@ class DemoAPI:
                 memory_update=None
                 question=prompt.frage
                 memories=self.memory.store.list(user) if self.memory is not None and user else []
-                if medical_request(prompt.frage):
+                documents=None
+                if self.documents is not None and user:
+                    # Forms in this chat may use the account's documents as evidence.
+                    await self.documents.link(principal,user)
+                    if prompt.dokumente:
+                        yield event('status',{'phase':'dokumente','text':'Ich lese Ihre Dokumente.'})
+                    documents=await self.documents.context(user,prompt.dokumente,prompt.frage)
+                form_answer=await self.form_turn(principal,user,prompt.frage,meter)
+                document_notes=[f"{d['art']} ({d['datei']}): "+' '.join(h['hinweis'] for h in d['hinweise'])
+                                for d in (documents or {}).get('dokumente',[]) if d['hinweise']]
+                if form_answer is not None:
+                    answer=form_answer
+                elif medical_request(prompt.frage):
                     answer=unknown('Medizinische Diagnosen und Therapieentscheidungen gehören zu den zuständigen Gesundheitsberufen.')
                 else:
                     # One planner call: ask one clarification with quick replies, or a standalone question.
                     yield event('status',{'phase':'verstehen','text':'Ich ordne Ihr Anliegen ein.'})
-                    plan=await plan_turn(self.assistant,prompt.frage,self.store.history(principal),meter,memories)
+                    plan=await plan_turn(self.assistant,prompt.frage,self.store.history(principal),meter,memories,documents)
                     question=plan.question
                     if self.memory is not None and user and (plan.remember or plan.forget):
                         changes=self.memory.store.apply(user,plan.remember,plan.forget)
@@ -174,7 +206,7 @@ class DemoAPI:
                         answer=await self.assistant.answer(question,hits,usage_meter=meter)
                 if gathered is not None:
                     answer.modus,answer.ablauf,answer.abbruch=gathered.mode,gathered.steps,gathered.reason
-                if answer.status!='rueckfrage':
+                if answer.status not in ('rueckfrage','formular'):
                     yield event('sources',{'antwort':answer.antwort,'quellen':[q.model_dump() for q in answer.quellen],
                         'aussagen':[a.model_dump() for a in answer.aussagen]})
                 if answer.status=='belegt':
@@ -184,7 +216,7 @@ class DemoAPI:
                     # The planner's standalone question carries answers to earlier clarifications.
                     async with aclosing(stream_explanation(self.assistant,question,answer,meter=meter,
                             sprache=prompt.sprache,leichte_sprache=prompt.leichte_sprache,
-                            ueber_person=[m['text'] for m in memories])) as deltas:
+                            ueber_person=[m['text'] for m in memories],aus_dokumenten=document_notes)) as deltas:
                         async for delta in deltas:
                             if not self.store.is_active(principal) or await request.is_disconnected():
                                 raise HTTPException(401,'Demo-Sitzung wurde beendet.')

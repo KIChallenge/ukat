@@ -79,6 +79,26 @@ class LibraryRuntime:
             raise RuntimeUnavailable()
         return self.service.upload_document(account_id,filename,mime,data,person_id)
 
+    def _knowledge(self):
+        if self.service is None:
+            self.initialize()
+        if self.service is None:
+            raise RuntimeUnavailable()
+        return self.service
+
+    # The signed-in user's own documents: kept per account, searchable only by that account.
+    def upload_user_document(self,user,filename,mime,data):
+        return self._knowledge().upload_user_document(user,filename,mime,data)
+
+    def user_documents(self,user):
+        return self._knowledge().user_documents(user)
+
+    def user_document_context(self,user,attached,query):
+        return self._knowledge().user_document_context(user,list(attached),query)
+
+    def link_session_user(self,session,user):
+        self._knowledge().link_session_user(session,user)
+
     def delete_session(self,account_id,*,revoke=None):
         if self.service is None:
             self.initialize()

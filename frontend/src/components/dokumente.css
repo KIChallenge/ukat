@@ -1,0 +1,86 @@
+/* Büroklammer im Eingabefeld (nur Symbol, wie in gängigen Chat-Apps) */
+.eingabe__anhaengen {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  color: var(--farbe-text-leise);
+  background: transparent;
+  border: 0;
+  border-radius: 50%;
+}
+.eingabe__anhaengen:hover:not(:disabled) { color: var(--farbe-navy); background: var(--farbe-seite); }
+.eingabe__anhaengen:focus-visible { outline: 2px solid var(--farbe-marke-text); outline-offset: 1px; }
+.eingabe__anhaengen:disabled { opacity: 0.4; cursor: not-allowed; }
+.eingabe__anhaengen .lucide { width: 1.2rem; height: 1.2rem; }
+
+/* Angehängte Dokumente über dem Text */
+.anhaenge { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0; padding: 0.15rem 0.15rem 0; list-style: none; }
+.anhang {
+  display: flex; align-items: center; gap: 0.5rem; max-width: 17rem; padding: 0.35rem 0.35rem 0.35rem 0.45rem;
+  border: 1px solid var(--farbe-rand); border-radius: 12px; background: var(--farbe-seite);
+}
+.anhang__symbol {
+  display: grid; place-items: center; flex-shrink: 0; width: 2rem; height: 2rem; border-radius: 8px;
+  color: #fff; background: var(--farbe-marke-text);
+}
+.anhang__symbol .lucide { width: 1.05rem; height: 1.05rem; }
+.anhang--laedt .anhang__symbol { background: var(--farbe-text-blass); }
+.anhang--fehler .anhang__symbol { background: var(--farbe-fehler); }
+.anhang__text { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.anhang__name { overflow: hidden; font-size: 0.85rem; font-weight: 500; color: var(--farbe-navy); text-overflow: ellipsis; white-space: nowrap; }
+.anhang__info { overflow: hidden; font-size: 0.75rem; color: var(--farbe-text-leise); text-overflow: ellipsis; white-space: nowrap; }
+.anhang--fehler .anhang__info { color: var(--farbe-fehler); }
+.anhang__weg {
+  display: grid; place-items: center; flex-shrink: 0; width: 1.6rem; height: 1.6rem; padding: 0;
+  color: var(--farbe-text-leise); background: transparent; border: 0; border-radius: 50%;
+}
+.anhang__weg:hover { color: var(--farbe-navy); background: var(--farbe-rand); }
+.anhang__weg .lucide { width: 0.95rem; height: 0.95rem; }
+
+/* Anhänge in der eigenen Nachricht */
+.nachricht--nutzer .anhaenge { justify-content: flex-end; padding: 0 0 0.35rem; }
+.nachricht--nutzer .anhang { padding-right: 0.6rem; background: var(--farbe-flaeche); }
+
+.dreht { animation: dokumente-drehen 1s linear infinite; }
+@keyframes dokumente-drehen { to { transform: rotate(360deg); } }
+
+/* Meine Dokumente */
+.dokumente-liste { display: flex; flex-direction: column; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
+.dokument-zeile {
+  display: flex; align-items: center; gap: 0.75rem; padding: 0.7rem 0.8rem;
+  border: 1px solid var(--farbe-rand); border-radius: var(--radius); background: var(--farbe-flaeche);
+}
+.dokument-zeile .anhang__symbol { width: 2.4rem; height: 2.4rem; }
+.dokument-zeile__text { display: flex; flex-direction: column; flex: 1; min-width: 0; gap: 0.1rem; }
+.dokument-zeile__name { overflow: hidden; font-weight: 500; color: var(--farbe-navy); text-overflow: ellipsis; white-space: nowrap; }
+.dokument-zeile__info { font-size: 0.82rem; color: var(--farbe-text-leise); }
+.dokument-zeile .knopf { flex-shrink: 0; }
+.dokumente-leer { margin: 0; padding: 1rem 1.1rem; border-radius: var(--radius); background: var(--farbe-marke-hell); line-height: 1.55; }
+.dokumente-hochladen { align-self: flex-start; }
+
+@media (max-width: 767px) {
+  .anhang { max-width: 100%; }
+  .dokument-zeile { flex-wrap: wrap; }
+}
+
+.nachricht--nutzer { flex-direction: column; align-items: flex-end; }
+
+/* Im Chat vorbereiteter Formularentwurf */
+.formular-karte {
+  display: flex; align-items: center; gap: 0.75rem; max-width: 34rem; margin-top: 0.85rem; padding: 0.7rem 0.8rem;
+  border: 1px solid var(--farbe-rand); border-radius: var(--radius); background: var(--farbe-flaeche);
+}
+.formular-karte__symbol {
+  display: grid; place-items: center; flex-shrink: 0; width: 2.4rem; height: 2.4rem; border-radius: 8px;
+  color: #fff; background: var(--farbe-navy);
+}
+.formular-karte--fertig .formular-karte__symbol { background: var(--farbe-marke-text); }
+.formular-karte__symbol .lucide { width: 1.15rem; height: 1.15rem; }
+.formular-karte__text { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.formular-karte__titel { overflow: hidden; font-weight: 500; color: var(--farbe-navy); text-overflow: ellipsis; white-space: nowrap; }
+.formular-karte__info { font-size: 0.82rem; color: var(--farbe-text-leise); }
+.formular-karte .knopf { flex-shrink: 0; }
+.formular-karte__fehler { margin: 0.4rem 0 0; font-size: 0.85rem; color: var(--farbe-fehler); }
