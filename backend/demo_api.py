@@ -18,9 +18,10 @@ from backend.models import AnswerResponse, Clarification, QuestionRequest, Expla
 from backend.planner import Plan, plan_turn
 from backend.appointment import AppointmentChat, Search
 from backend.style import session_style
-from backend.plan import (add_clarification, answer_clarifications, apply_progress, appointment_progress,
-    describes_process, empty_plan, form_progress, load_templates, parse_stored, referenced, revise_plan,
-    status_reply, with_artifacts)
+from backend.plan import (CONTEXT, add_clarification, add_exclusions, answer_clarifications, apply_exclusions,
+    apply_progress, appointment_progress, context, declined, describes_process, empty_plan, form_progress,
+    load_templates, parse_stored, pending_for_planner, referenced, resolve_clarification, revise_plan,
+    status_reply, with_artifacts, with_context)
 from backend.traeger import carrier_note, explanation_rule, person_carrier
 from backend.language import alarm, detect, initial, localize_answer
 from backend.safety import MEDICAL_REPLY, MEDICAL_ROUTE, ROUTE, complaint
@@ -122,11 +123,14 @@ class DemoAPI:
     def current_plan(self,principal):
         return parse_stored(self.store.plan(principal)) if principal else empty_plan()
 
-    async def revise(self,principal,frage,answer,meter,lookups=(),plan=None,language='de'):
+    async def revise(self,principal,frage,answer,meter,lookups=(),plan=None,language='de',question=None,intent='',
+                     excluded=()):
         """Catalogue templates for cited or looked-up benefits/forms, then one bounded model revision.
 
         Cited sources come first; then entries the agent read with get_benefit/get_form even
         if the answer quoted another source (search hits alone do not count).
+        question/intent: the planner's standalone question and its reading of the request (ablauf or
+        information); with the message they decide whether this is a procedural request.
         """
         plan=plan if plan is not None else self.current_plan(principal)
         sources=[*answer.quellen,*({'read':lookup} for lookup in lookups)]
@@ -135,11 +139,13 @@ class DemoAPI:
             {s['id'] for s in plan['steps']})
         messages=[t['frage'] for t in self.store.history(principal)]+[frage]
         text=(answer.erklaerung.text if answer.erklaerung else '') or answer.antwort
-        # No catalogue entry: a sourced answer to a procedural question may still start the plan.
+        # Only a procedural request starts a plan, even with catalogue templates („Was ist Pflegegeld?“ does not).
+        # Without a catalogue entry a sourced answer to it may still start the plan from the answer.
         # (After a clarification the plan already holds its Klären step, so this gate does not apply.)
+        procedural=describes_process(frage) or describes_process(question or '') or intent=='ablauf'
         bootstrap=answer.status=='belegt' and describes_process(frage)
         return await revise_plan(self.assistant,plan,templates,messages=messages,answer=text,meter=meter,
-            bootstrap=bootstrap,evidence=answer.antwort,language=language)
+            bootstrap=bootstrap,evidence=answer.antwort,language=language,procedural=procedural,excluded=excluded)
 
     def scoped_service(self):
         return ToolService(self.service.registry,DemoExecutor(self.executor,active=self.store.is_active),
@@ -200,7 +206,6 @@ class DemoAPI:
             async with asyncio.timeout_at(deadline):
                 plan=None
                 planbar=False
-                # This message answers any clarification step still open from the last turn.
                 stored_plan=self.current_plan(principal)
                 history=self.store.history(principal)
                 last=(history[-1].get('antwort') or {}) if history else {}
@@ -208,8 +213,12 @@ class DemoAPI:
                 previous=last.get('sprache') if history else None
                 explicit=prompt.sprache if 'sprache' in prompt.model_fields_set else None
                 language,confident=initial(explicit,prompt.frage,previous)
-                steps_plan=answer_clarifications(stored_plan,prompt.frage,(last.get('rueckfrage') or {}).get('optionen') or (),
-                                                 language=language)
+                # Only the open clarification is settled, never older ones: here a short „weiß ich nicht“ or a
+                # quick reply to exactly that question; the planner decides about anything else (below).
+                asked=(last.get('rueckfrage') or {}) if last.get('status')=='rueckfrage' else {}
+                steps_plan=answer_clarifications(stored_plan,prompt.frage,asked.get('optionen') or (),language=language,
+                                                 asked=asked.get('frage') or '',free_text=False)
+                ctx=context(steps_plan)
                 form_stage=None
                 found=alarm(prompt.frage)
                 urgent=found[0] if found else None
@@ -232,6 +241,7 @@ class DemoAPI:
                     documents=await self.documents.context(user,prompt.dokumente,prompt.frage)
                 # Emergencies first; then "Wo stehe ich?" from the plan, unless a form is being prepared.
                 flow_before=None if urgent else self.store.form_flow(principal)
+                appointment_before=None if urgent else self.store.appointment_flow(principal)
                 progress=None if urgent or flow_before is not None else status_reply(steps_plan,prompt.frage)
                 form_answer=None if urgent or progress else await self.form_turn(principal,user,prompt.frage,meter)
                 if form_answer is not None:
@@ -242,6 +252,10 @@ class DemoAPI:
                 appointment=None
                 if not (urgent or progress or form_answer is not None):
                     appointment=await self.appointments.turn(principal,prompt.frage,memories,steps_plan)
+                if ((form_answer is not None and flow_before is None)
+                        or (appointment is not None and appointment.answer is not None and appointment_before is None)):
+                    # A new form or appointment is another concern: the open question is left behind, not answered.
+                    steps_plan=resolve_clarification(steps_plan,'themenwechsel',language=language)
                 document_notes=[f"{d['art']} ({d['datei']}): "+' '.join(h['hinweis'] for h in d['hinweise'])
                                 for d in (documents or {}).get('dokumente',[]) if d['hinweise']]
                 beschwerden=complaint(prompt.frage)
@@ -282,14 +296,27 @@ class DemoAPI:
                     # A medical decision is never rewritten or clarified: search its own wording for quotes.
                     plan=Plan(question=prompt.frage,language=language)
                     if not medizin:
+                        pending,settled=pending_for_planner(steps_plan)
                         try:
                             async with asyncio.timeout_at(deadline-self.PLANNER_LEFT*total):
                                 plan=await plan_turn(self.assistant,prompt.frage,history,meter,memories,documents,
                                     language=language if confident else None,previous=previous,
-                                    leichte_sprache=prompt.leichte_sprache)
+                                    leichte_sprache=prompt.leichte_sprache,pending=pending,settled=settled,
+                                    exclusions=ctx['ausschluesse'])
                         except TimeoutError:
                             # Same as an unavailable planner: search the question as asked.
                             logging.getLogger(__name__).warning('Navigation planner exceeded its time share.')
+                        if plan.pending:
+                            # Answered, unknown, left for another concern, or still open: the planner read the message.
+                            steps_plan=resolve_clarification(steps_plan,plan.pending,prompt.frage,language)
+                        elif pending is not None:
+                            # Planner unavailable: a short statement answers the question of the last turn only.
+                            steps_plan=answer_clarifications(steps_plan,prompt.frage,asked.get('optionen') or (),
+                                language=language,asked=asked.get('frage') or '')
+                        ctx=add_exclusions(context(steps_plan),plan.exclusions)
+                        if plan.clarification and declined(steps_plan,plan.slot):
+                            # The person already said they do not know this: search without it, never ask again.
+                            plan.clarification,plan.why,plan.options=None,'',[]
                     # Detail depth and plain language: this message, then lasting wishes of the session.
                     plan.detail,plan.simple=session_style(history,prompt.frage,memories,plan.detail,plan.simple)
                     language=plan.language
@@ -384,7 +411,7 @@ class DemoAPI:
                                     ueber_person=[m['text'] for m in memories],aus_dokumenten=document_notes,
                                     detailtiefe=plan.detail if plan else 'normal',
                                     betroffene_person=plan.person if plan else '',
-                                    betragshinweis=betragshinweis,
+                                    betragshinweis=betragshinweis,ausgeschlossen=ctx['ausschluesse'],
                                     traeger=explanation_rule(carrier) if carrier or note else '')) as deltas:
                                 async for delta in deltas:
                                     if not self.store.is_active(principal) or await request.is_disconnected():
@@ -418,7 +445,8 @@ class DemoAPI:
                     try:
                         async with asyncio.timeout(min(left,15)):
                             revision=await self.revise(principal,prompt.frage,answer,meter,
-                                gathered.lookups if gathered is not None else (),plan=steps_plan,language=language)
+                                gathered.lookups if gathered is not None else (),plan=steps_plan,language=language,
+                                question=plan.question,intent=plan.intent,excluded=ctx['ausschluesse'])
                     except Exception:
                         # The plan is navigation; its failure never fails the answer.
                         logging.getLogger(__name__).warning('Plan revision failed.')
@@ -436,11 +464,15 @@ class DemoAPI:
                 elif appointment is not None and appointment.stage is not None:
                     steps_plan=appointment_progress(steps_plan,appointment.stage,appointment.flow)
                 elif answer.status=='rueckfrage' and answer.rueckfrage is not None:
-                    steps_plan=add_clarification(steps_plan,answer.rueckfrage.frage)
+                    steps_plan=add_clarification(steps_plan,answer.rueckfrage.frage,plan.slot if plan is not None else '')
                 if not urgent:
                     # Again after the revision: new template steps, a model downgrade or a failed revision.
                     steps_plan=apply_progress(steps_plan,prompt.frage)
-                if steps_plan!=stored_plan and self.store.save_plan(principal,steps_plan):
+                # Explicitly ruled-out benefits never stay open; the context travels with the plan.
+                steps_plan=with_context(apply_exclusions(steps_plan,ctx['ausschluesse']),ctx)
+                visible=lambda p:{k:v for k,v in p.items() if k!=CONTEXT}
+                if steps_plan!=stored_plan and self.store.save_plan(principal,steps_plan) \
+                        and visible(steps_plan)!=visible(stored_plan):
                     yield event('plan',with_artifacts(steps_plan,self.artifacts(principal)))
                 status=answer.status
                 yield event('result',answer.model_dump())

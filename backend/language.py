@@ -274,6 +274,13 @@ _TEXTS = {
                           'ar': 'غير معروف. يواصل Lotse بدون هذه المعلومة.'}),
     'step_answer': _bks({'de': 'Ihre Antwort: „{}“', 'en': 'Your answer: “{}”', 'tr': 'Cevabınız: “{}”',
                          'uk': 'Ваша відповідь: «{}»', 'bs': 'Vaš odgovor: „{}“', 'ar': 'إجابتك: «{}»'}),
+    # A clarification the person left behind for another topic: no answer is recorded.
+    'step_dropped': _bks({'de': 'Nicht weiter verfolgt: Das Gespräch ging zu einem anderen Anliegen über.',
+                          'en': 'Not pursued: the conversation moved on to another concern.',
+                          'tr': 'Takip edilmedi: Görüşme başka bir konuya geçti.',
+                          'uk': 'Не продовжено: розмова перейшла до іншого питання.',
+                          'bs': 'Nije nastavljeno: razgovor je prešao na drugu temu.',
+                          'ar': 'لم تتم متابعته: انتقلت المحادثة إلى موضوع آخر.'}),
 }
 
 # "I don't know" in every supported language: never offered twice, and it skips an open clarification step.

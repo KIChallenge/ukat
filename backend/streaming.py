@@ -128,11 +128,12 @@ def without_questions(text: str) -> str:
 
 async def stream_explanation(assistant, question, answer, *, meter, sprache='de', leichte_sprache=False,
                              ueber_person=(), aus_dokumenten=(), detailtiefe='normal', betroffene_person='',
-                             betragshinweis=None, traeger='', nachricht=None):
+                             betragshinweis=None, traeger='', nachricht=None, ausgeschlossen=()):
     """Paraphrase only validated claims, never general excerpts or model prose.
 
     question is the German search question; nachricht the person's own message (any language).
     traeger: fixed instruction about the person's insurance carrier (backend.traeger.explanation_rule).
+    ausgeschlossen: benefits or help the person explicitly ruled out in this conversation.
     """
     from backend.assistant import normalize, medical_request
     from backend.language import LANGUAGES
@@ -200,6 +201,9 @@ async def stream_explanation(assistant, question, answer, *, meter, sprache='de'
                'wird … empfohlen“), wenn es zur Frage passt; nenne keine Diagnosen, Befundinhalte oder persönlichen '
                'Daten daraus, und belege Wege und Bedingungen nur mit den geprüften Zitaten. '
                if aus_dokumenten else '')
+            + ('ausgeschlossen nennt, was die Person ausdrücklich nicht möchte (etwa „medizinische Pflege“). Empfiehl '
+               'es nicht und stelle es nicht als passende Möglichkeit dar; erwähne es höchstens in einem kurzen Satz '
+               'als Abgrenzung, wenn die Frage danach fragt. ' if ausgeschlossen else '')
             + ('nachricht ist der Originaltext der Person, frage die deutsche Suchfrage dazu. Antworte inhaltlich auf '
                'frage, im Ton passend zu nachricht. ' if nachricht and nachricht != question else '')
             # The language comes last: the system prompt and the quotes are German.
@@ -211,6 +215,7 @@ async def stream_explanation(assistant, question, answer, *, meter, sprache='de'
             'belegte_aussagen': evidence,
             **({'ueber_person': list(ueber_person)} if ueber_person else {}),
             **({'aus_dokumenten': list(aus_dokumenten)} if aus_dokumenten else {}),
+            **({'ausgeschlossen': list(ausgeschlossen)} if ausgeschlossen else {}),
             **({'betragshinweis': betragshinweis} if betragshinweis else {})}, ensure_ascii=False)}],
         'max_completion_tokens': 2048, 'reasoning_effort': 'low', 'store': False}
     async with aclosing(assistant.stream_complete(body, meter)) as stream:

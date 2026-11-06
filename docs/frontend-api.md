@@ -486,6 +486,17 @@ The stream starts with `status` phase `verstehen`.
   filter on top of the instruction). Clear factual questions get no clarification.
 - Planner output is navigation only, never evidence or a confirmed form value.
   If the planner fails, the turn continues as a plain search.
+- Each clarification becomes one `klaeren` plan step per topic (`rueckfrage-<thema>`,
+  e.g. `rueckfrage-bundesland`; `rueckfrage-N` without a topic). Only the newest
+  open one is settled by the next message: a quick reply or a short „Das weiß ich
+  nicht“ at once, anything else by the planner (`beantwortet` → `done` with the
+  answer, `unbekannt` → `skipped`, `themenwechsel` → `skipped` with a neutral
+  summary and no recorded answer, `offen` → unchanged). Starting an appointment
+  search or a form also leaves the open question behind. A topic the person
+  could not answer is never asked again in other words.
+- Benefits the person explicitly rules out („…, aber keine medizinische Pflege“)
+  are kept for the chat: the planner, the explanation and the plan revision get
+  them, they add no plan steps and their open steps become `skipped`.
 - `/api/v1/frage` stays stateless and never returns a clarification; its
   response simply includes `rueckfrage: null` and `vorschlaege: []`.
 
@@ -511,7 +522,11 @@ summary. Code: `backend/plan.py`.
   plan only if the model lists it in `passende_leistungen` (the answer
   recommends it); benefits the answer only compares or rules out add no steps.
   If the call fails, the old plan plus the templates of the first new benefit
-  is used. A plan problem never fails the turn.
+  is used (only for a procedural request). A plan problem never fails the turn.
+- A new plan starts only for a procedural request (apply, report, submit, by
+  message, standalone question or the planner's `anliegen`), never for a
+  definition like „Was ist Pflegegeld?“, even when the answer cites a catalogue
+  benefit.
 - **Cases.** Steps with the same `ref.benefit_id` form a case; the stored plan
   keeps up to 4 cases and the active one (`aktiver_fall` from the model, e.g.
   after „Zurück zum Pflegegeld“). Steps of a paused case are never dropped

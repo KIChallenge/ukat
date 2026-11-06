@@ -23,8 +23,15 @@ the steps without a benefit in full and every other case as one collapsed line,
 at most MAX_STEPS lines. A paused case is never dropped silently: steps of a
 non-active case the model leaves out are put back unchanged.
 
-Any failure keeps the previous plan plus the templates of the first new benefit;
-a plan problem never fails the chat turn.
+Any failure keeps the previous plan plus the templates of the first new benefit (only for a
+procedural request); a plan problem never fails the chat turn.
+
+Intent: a fresh plan starts only for a procedural request (apply, report, submit), never for a
+definition such as „Was ist Pflegegeld?“, even if the answer cites a catalogue benefit.
+
+Conversation context (key CONTEXT, never sent to the frontend): clarification topics the person
+could not answer („weiß ich nicht“) and benefits they explicitly ruled out („keine medizinische
+Pflege“). Excluded benefits get no templates and their open steps are skipped.
 """
 from dataclasses import dataclass
 import json
@@ -381,12 +388,22 @@ def describes_process(question: str) -> bool:
 
 
 async def revise_plan(assistant, plan: dict, templates: list[dict], *, messages: list[str], answer: str,
-                      meter, bootstrap: bool = False, evidence: str = '', language: str = 'de') -> Revision:
-    """bootstrap: a belegt answer to a procedural question may start an empty plan from the answer itself.
+                      meter, bootstrap: bool = False, evidence: str = '', language: str = 'de',
+                      procedural: bool | None = None, excluded=()) -> Revision:
+    """procedural: the person asks for a procedure (apply, report, submit); only then may an empty plan
+    start, from templates or from the answer, and only then does a failed revision add templates.
+    bootstrap: a belegt answer to a procedural question may start an empty plan from the answer itself.
 
     Those steps carry no catalogue ids (validate drops them) and no Antrag step when the answer or its
     verified quotes (evidence) say that nothing has to be applied for.
+    excluded: what the person explicitly ruled out; templates for it never enter the plan.
     """
+    procedural = bootstrap if procedural is None else procedural
+    offered = without_excluded(templates, excluded)
+    banned = {t['id'] for t in templates} - {t['id'] for t in offered}
+    templates = offered
+    if not plan['steps'] and not procedural:
+        return Revision(plan, False)  # a definition or comparison starts no task plan
     fresh = not plan['steps'] and not templates
     if fresh and not bootstrap:
         return Revision(plan, False)
@@ -395,6 +412,10 @@ async def revise_plan(assistant, plan: dict, templates: list[dict], *, messages:
     spoken = (f' Schreibe titel und zusammenfassung neuer oder geänderter Schritte auf {LANGUAGES[language]}; '
               'Namen von Leistungen und Formularen aus dem Katalog dürfen Deutsch bleiben.'
               if language in LANGUAGES and language != 'de' else '')
+    ruled_out = list(excluded)[:MAX_EXCLUSIONS]
+    if ruled_out:
+        spoken += (' von_der_person_ausgeschlossen nennt, was die Person ausdrücklich nicht möchte: '
+                   'keine Schritte dafür, nicht in passende_leistungen und nicht als aktiver_fall.')
     body = {'model': assistant.settings.openai_model,
             'messages': [{'role': 'system', 'content': SYSTEM + spoken},
                          {'role': 'user', 'content': json.dumps({
@@ -402,6 +423,7 @@ async def revise_plan(assistant, plan: dict, templates: list[dict], *, messages:
                              'aktiver_fall': active_case(plan),
                              'vorlagen': [_brief(t) for t in templates if t['id'] not in {s['id'] for s in plan['steps']}],
                              'nachrichten_der_person': messages[-3:],
+                             **({'von_der_person_ausgeschlossen': ruled_out} if ruled_out else {}),
                              'letzte_antwort': answer[:1500]}, ensure_ascii=False)}],
             'max_completion_tokens': 2000, 'reasoning_effort': 'low', 'store': False,
             'response_format': {'type': 'json_schema', 'json_schema': {
@@ -413,10 +435,94 @@ async def revise_plan(assistant, plan: dict, templates: list[dict], *, messages:
         proposal = json.loads(choice['message']['content'])
         if no_application and isinstance(proposal, dict) and isinstance(proposal.get('schritte'), list):
             proposal = {**proposal, 'schritte': [i for i in proposal['schritte'] if not (isinstance(i, dict) and i.get('kind') == 'antrag')]}
+        if banned and isinstance(proposal, dict) and isinstance(proposal.get('schritte'), list):
+            # Steps of an excluded benefit never come back as the model's own steps.
+            proposal = {**proposal, 'schritte': [i for i in proposal['schritte'] if not (isinstance(i, dict) and i.get('id') in banned)]}
         revised = validate(proposal, plan, templates)
     except (HTTPException, KeyError, IndexError, TypeError, ValueError):
-        revised = merge(plan, templates)
+        # Without the model nothing says which benefit fits: only a procedural request seeds templates.
+        revised = merge(plan, templates) if procedural else plan
+    revised = apply_exclusions(revised, excluded)
     return Revision(revised, revised != plan)
+
+
+# Explicit exclusions of the person („aber keine medizinische Pflege“), per conversation.
+MAX_EXCLUSIONS = 5
+EXCLUSION_CHARS = 60
+_FILLER = {'keine', 'kein', 'keinen', 'nicht', 'mehr', 'eine', 'einen', 'oder', 'auch', 'bitte', 'brauche', 'will',
+           'moechte', 'mochte', 'sondern', 'lieber', 'eher', 'eigentlich'}
+
+
+def _words(text: str) -> list[str]:
+    folded = _fold(text).replace('ä', 'ae').replace('ö', 'oe').replace('ü', 'ue').replace('ß', 'ss')
+    return re.findall(r'\w+', folded)
+
+
+def excludes(name: str, phrase: str) -> bool:
+    """Does the person's exclusion („medizinische Pflege“) name this benefit („Medizinische Hauskrankenpflege“)?
+
+    One word must be a word of the name; several words must each occur in it (word stems)."""
+    words = [w for w in _words(phrase) if len(w) >= 4 and w not in _FILLER]
+    names = _words(name)
+    if not words or not names:
+        return False
+    if len(words) == 1:
+        return words[0] in names
+    joined = ' '.join(names)
+    return all(re.sub(r'(en|er|es|e|n|s)$', '', w) in joined for w in words)
+
+
+def _ruled_out(step_: dict, excluded) -> bool:
+    return step_['kind'] == 'leistung' and any(
+        excludes(step_['title'], p) or excludes(_case(step_).replace('_', ' '), p) for p in excluded)
+
+
+def _excluded_cases(steps: list[dict], excluded) -> set[str]:
+    return {_case(s) for s in steps if _case(s) and _ruled_out(s, excluded)}
+
+
+def without_excluded(templates: list[dict], excluded) -> list[dict]:
+    """Templates without the benefits the person ruled out (all steps of that benefit)."""
+    if not excluded:
+        return templates
+    out = _excluded_cases(templates, excluded)
+    return [t for t in templates if _case(t) not in out]
+
+
+def apply_exclusions(plan: dict, excluded) -> dict:
+    """Open steps of a benefit the person ruled out become skipped (no model call)."""
+    if not excluded:
+        return plan
+    out = _excluded_cases(plan['steps'], excluded)
+    steps = [{**s, 'status': 'skipped', 'summary': 'Laut Ihren Angaben nicht gewünscht.'}
+             if (_case(s) in out if _case(s) else _ruled_out(s, excluded)) and s['status'] in ('open', 'in_progress')
+             else s for s in plan['steps']]
+    return {**plan, 'version': plan['version'] + 1, 'steps': steps} if steps != plan['steps'] else plan
+
+
+CONTEXT = 'kontext'
+
+
+def context(plan: dict) -> dict:
+    """The conversation context stored with the plan: declined clarification topics, exclusions."""
+    raw = plan.get(CONTEXT) if isinstance(plan.get(CONTEXT), dict) else {}
+    def strings(key, limit):
+        values = raw.get(key) if isinstance(raw.get(key), list) else []
+        return list(dict.fromkeys(v for v in values if isinstance(v, str) and v))[-limit:]
+    return {'unbekannt': strings('unbekannt', 12), 'ausschluesse': strings('ausschluesse', MAX_EXCLUSIONS)}
+
+
+def with_context(plan: dict, ctx: dict) -> dict:
+    """The plan carrying ctx; an empty context is not stored."""
+    rest = {k: v for k, v in plan.items() if k != CONTEXT}
+    return {**rest, CONTEXT: ctx} if any(ctx.values()) else rest
+
+
+def add_exclusions(ctx: dict, phrases) -> dict:
+    found = [_safe(_clean(p, EXCLUSION_CHARS)) for p in phrases or [] if isinstance(p, str)]
+    known = {_fold(p) for p in ctx['ausschluesse']}
+    new = [p for p in dict.fromkeys(found) if p and _fold(p) not in known]
+    return {**ctx, 'ausschluesse': [*ctx['ausschluesse'], *new][-MAX_EXCLUSIONS:]} if new else ctx
 
 
 CLARIFY_PREFIX = 'rueckfrage-'
@@ -427,19 +533,35 @@ def _fold(text: str) -> str:
     return ' '.join(text.casefold().split()) if isinstance(text, str) else ''
 
 
-def add_clarification(plan: dict, question: str) -> dict:
+# A clarification's topic (slot) from the planner, e.g. bundesland: the step id is rueckfrage-<slot>, so the
+# same topic asked in other words reuses its step. Without a topic the step is numbered (rueckfrage-1).
+SLOT = re.compile(r'^[a-z_]{2,30}$')
+GENERAL_SLOT = 'sonstiges'
+
+
+def slot_of(step_: dict) -> str:
+    """The topic of a clarification step, '' for a numbered one or any other step."""
+    rest = step_['id'][len(CLARIFY_PREFIX):] if step_['id'].startswith(CLARIFY_PREFIX) else ''
+    return rest if SLOT.match(rest) else ''
+
+
+def add_clarification(plan: dict, question: str, slot: str = '') -> dict:
     """A clarification the Lotse asks becomes a Klären step at once, without a model call.
 
-    The same question asked again reopens its existing step instead of adding a duplicate.
+    The same question, or another question on the same topic, reopens its existing step instead of
+    adding a duplicate.
     """
     title = _safe(_clean(question, TITLE_CHARS))
     if not title:
         return plan
-    same = next((s for s in plan['steps'] if s['kind'] == 'klaeren' and _fold(s['title']) == _fold(title)), None)
+    slot = slot if isinstance(slot, str) and SLOT.match(slot) and slot != GENERAL_SLOT else ''
+    same = next((s for s in plan['steps'] if slot and s['id'] == f'{CLARIFY_PREFIX}{slot}'), None) or next(
+        (s for s in plan['steps'] if s['kind'] == 'klaeren' and _fold(s['title']) == _fold(title)), None)
     if same is not None:
-        if same['status'] == 'in_progress':
+        if same['status'] == 'in_progress' and same['title'] == title:
             return plan
-        steps = [{**s, 'status': 'in_progress', 'summary': ''} if s is same else s for s in plan['steps']]
+        steps = [{**s, 'title': title, 'status': 'in_progress', 'summary': ''} if s is same else s
+                 for s in plan['steps']]
         return {**plan, 'version': plan['version'] + 1, 'steps': steps}
     if len(plan['steps']) >= MAX_WORKING:
         return plan
@@ -447,8 +569,56 @@ def add_clarification(plan: dict, question: str) -> dict:
     n = 1
     while f'{CLARIFY_PREFIX}{n}' in used:
         n += 1
-    new = step(f'{CLARIFY_PREFIX}{n}', 'klaeren', title, status='in_progress', source='agent')
+    new = step(f'{CLARIFY_PREFIX}{slot or n}', 'klaeren', title, status='in_progress', source='agent')
     return {**plan, 'version': plan['version'] + 1, 'steps': [*plan['steps'], new]}
+
+
+def pending_clarification(plan: dict) -> dict | None:
+    """The open question: the newest clarification step still in progress."""
+    return next((s for s in reversed(plan['steps']) if s['id'].startswith(CLARIFY_PREFIX)
+                 and s['status'] == 'in_progress'), None)
+
+
+def pending_for_planner(plan: dict) -> tuple[dict | None, list[dict]]:
+    """What the planner needs: the open question and the topics already settled (answered or unknown)."""
+    pending = pending_clarification(plan)
+    open_ = {'frage': pending['title'], 'thema': slot_of(pending) or GENERAL_SLOT} if pending else None
+    settled = {slot_of(s): 'beantwortet' for s in plan['steps'] if slot_of(s) and s['status'] == 'done'}
+    settled.update({slot: 'unbekannt' for slot in context(plan)['unbekannt']})
+    return open_, [{'thema': k, 'status': v} for k, v in settled.items()]
+
+
+def declined(plan: dict, slot: str) -> bool:
+    """Did the person already say they do not know this topic? Then it is not asked again."""
+    return bool(slot) and slot != GENERAL_SLOT and slot in context(plan)['unbekannt']
+
+
+RESOLUTIONS = ('beantwortet', 'unbekannt', 'offen', 'themenwechsel')
+
+
+def resolve_clarification(plan: dict, outcome: str, reply: str = '', language: str = 'de') -> dict:
+    """Settle the open question only (never older or other ones).
+
+    beantwortet: done, with the person's answer; unbekannt: skipped, and its topic is not asked again;
+    themenwechsel: the person moved on, skipped with a neutral summary (no answer is recorded);
+    offen: unchanged (a side question or a progress report that does not answer it).
+    """
+    pending = pending_clarification(plan)
+    if pending is None or outcome not in RESOLUTIONS or outcome == 'offen':
+        return plan
+    if outcome == 'unbekannt':
+        status, summary = 'skipped', _text('step_unknown', language)
+    elif outcome == 'themenwechsel':
+        status, summary = 'skipped', _text('step_dropped', language)
+    else:
+        answer = _safe(_clean(reply, 120))
+        status, summary = 'done', _text('step_answer', language).format(answer) if answer else 'Beantwortet.'
+    steps = [{**s, 'status': status, 'summary': summary} if s is pending else s for s in plan['steps']]
+    result = {**plan, 'version': plan['version'] + 1, 'steps': steps}
+    if outcome == 'unbekannt' and slot_of(pending):
+        ctx = context(plan)
+        result = with_context(result, {**ctx, 'unbekannt': [*ctx['unbekannt'], slot_of(pending)]})
+    return result
 
 
 QUESTION_START = re.compile(r'^(wie|wo|wann|warum|wieso|weshalb|was|welche[rsmn]?|wer|wem|wen|woher|wohin|kann|'
@@ -456,9 +626,9 @@ QUESTION_START = re.compile(r'^(wie|wo|wann|warum|wieso|weshalb|was|welche[rsmn]
 
 
 def answers_clarification(reply: str, options=()) -> bool:
-    """Does this message answer the open question? A chosen option or a short statement does;
-    a new question, a progress report ("Antrag abgeschickt") or a longer, unrelated message
-    does not (the step then stays open)."""
+    """Without the planner: does this message answer the open question? A chosen option or a short
+    statement does; a new question, a progress report ("Antrag abgeschickt") or a longer, unrelated
+    message does not (the step then stays open)."""
     text = _fold(reply).strip(' .!')
     if not text:
         return False
@@ -469,21 +639,28 @@ def answers_clarification(reply: str, options=()) -> bool:
     return not text.endswith('?') and not QUESTION_START.match(text) and len(text.split()) <= 8
 
 
-def answer_clarifications(plan: dict, reply: str, options=(), language: str = 'de') -> dict:
-    """The next message answers the open clarification steps (done, or skipped for "weiß ich nicht")."""
-    open_steps = [s for s in plan['steps'] if s['id'].startswith(CLARIFY_PREFIX) and s['status'] == 'in_progress']
-    if not open_steps:
+def _short_dont_know(reply: str) -> bool:
+    return bool(DONT_KNOW.search(reply)) and len(_fold(reply).split()) <= 6
+
+
+def answer_clarifications(plan: dict, reply: str, options=(), language: str = 'de', *, asked: str | None = None,
+                          free_text: bool = True) -> dict:
+    """The next message settles the open clarification step: skipped for a short "weiß ich nicht",
+    done for a chosen option or (free_text, used when the planner cannot decide) a short statement.
+
+    asked: the question of the last turn; its options only count for the step that asked it."""
+    pending = pending_clarification(plan)
+    if pending is None:
         return plan
-    if DONT_KNOW.search(reply):
-        status, summary = 'skipped', _text('step_unknown', language)
-    elif answers_clarification(reply, options):
-        answer = _safe(_clean(reply, 120))
-        status, summary = 'done', _text('step_answer', language).format(answer) if answer else 'Beantwortet.'
-    else:
-        return plan
-    ids = {s['id'] for s in open_steps}
-    steps = [{**s, 'status': status, 'summary': summary} if s['id'] in ids else s for s in plan['steps']]
-    return {**plan, 'version': plan['version'] + 1, 'steps': steps}
+    if asked is not None and _safe(_clean(asked, TITLE_CHARS)) != pending['title']:
+        options, free_text = (), False
+    if _short_dont_know(reply):
+        return resolve_clarification(plan, 'unbekannt', reply, language)
+    text = _fold(reply).strip(' .!')
+    chosen = bool(text) and any(_fold(o).strip(' .!') == text for o in options)
+    if chosen or free_text and answers_clarification(reply, options):
+        return resolve_clarification(plan, 'beantwortet', reply, language)
+    return plan
 
 
 # Administrative progress the person reports ("Unterlagen habe ich alle", "Antrag abgeschickt",
@@ -739,4 +916,6 @@ def parse_stored(raw) -> dict:
         return empty_plan()
     if not isinstance(data.get('active', ''), str):
         data.pop('active')
+    if not isinstance(data.get(CONTEXT, {}), dict):
+        data.pop(CONTEXT)
     return data
