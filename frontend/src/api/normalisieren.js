@@ -109,10 +109,12 @@ function ausAntwortQuelle(quelle) {
 }
 
 // erklaerung: KI-Umschreibung (Stream oder /frage mit sprache/leichte_sprache), getrennt von den geprüften Zitaten
-// in antwort/aussagen. Nur der Text wird angezeigt; null, wenn das Backend keine liefert.
+// in antwort/aussagen. Angezeigt werden der Text und darüber das Label „KI-Erklärung“ (hinweis als Tooltip);
+// null, wenn das Backend keine liefert.
 function ausErklaerung(erklaerung) {
   return typeof erklaerung?.text === 'string' && erklaerung.text.trim() !== ''
-    ? { text: erklaerung.text, sprache: erklaerung.sprache ?? null, leichteSprache: erklaerung.leichte_sprache === true }
+    ? { text: erklaerung.text, sprache: erklaerung.sprache ?? null, leichteSprache: erklaerung.leichte_sprache === true,
+        hinweis: typeof erklaerung.hinweis === 'string' ? erklaerung.hinweis : '' }
     : null
 }
 

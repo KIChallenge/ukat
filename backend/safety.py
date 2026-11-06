@@ -13,6 +13,8 @@
   referral to a specialist if needed, 1450 when unsure, 144 in an emergency.
 """
 import re
+import unicodedata
+from typing import NamedTuple
 
 _FOLD = str.maketrans({'ä': 'ae', 'ö': 'oe', 'ü': 'ue', 'ß': 'ss'})
 
@@ -21,32 +23,200 @@ def _fold(text: str) -> str:
     return ' '.join(text.casefold().translate(_FOLD).split()) if isinstance(text, str) else ''
 
 
-CRISIS = re.compile(
-    r'umbringen|suizid|selbstmord|mich (selbst )?(toeten|verletzen|ritzen)|nicht mehr leben (will|moechte|mag)|'
-    r'(will|moechte|mag) (nicht mehr leben|sterben)|lebensmuede|mir (etwas|was) antun|keinen sinn mehr (zu leben|im leben)')
+# --- Recognition: deterministic, before any planner, search or model call ---------------------------------
+# Message and patterns are folded the same way, so "möchte", "moechte" and "mochte", "İnsülin" and "insulin",
+# "çamaşır" and "camasir", "أتوقف" and "اتوقف" are the same word. Key words with one typo ("umbrignen",
+# "tabletn") are corrected before matching (see correct()); patterns cover inflection and dialect.
 
-EMERGENCY = re.compile(
-    r'brustschmerz|schmerzen in der brust|druck auf der brust|enge in der brust|atemnot|'
-    r'(bekomme|kriege|krieg) (keine|kaum) luft|bewusstlos|ohnmaechtig|starke blutung|blutet (sehr )?stark|'
-    r'schlaganfall|herzinfarkt (jetzt|gerade)|krampfanfall')
+_LETTERS = str.maketrans({'ß': 'ss', 'ı': 'i', 'đ': 'dj', 'ł': 'l', 'ø': 'o', 'ى': 'ي', 'ة': 'ه', 'ـ': None,
+                          "'": None, '’': None, 'ʼ': None, '`': None, '´': None})
+_DIGRAPH = re.compile(r'([aou])e')
+_TOKEN = re.compile(r'\w+')
 
-POISONING = re.compile(r'vergiftet|vergiftung|(verschluckt|getrunken|geschluckt).{0,40}(putzmittel|reiniger|tabletten|medikament|gift)|'
-                       r'(putzmittel|reiniger|tabletten|gift).{0,40}(verschluckt|getrunken|geschluckt)')
 
-MEDICAL_DECISION = re.compile(
-    r'welche diagnose|was (habe|hab) ich( denn)?\s*[?.!]*$|woran (leide|erkranke) ich|welche krankheit (habe|hab) ich|'
-    r'welches medikament (soll|sollte|muss|kann) ich|welche dosis|dosis (aendern|erhoehen|verringern|verdoppeln)|'
-    r'therapie empfehlen|'
-    r'soll(te)? ich .{0,50}(absetzen|weglassen|reduzieren|erhoehen|verdoppeln|halbieren|einnehmen|nehmen)\b|'
-    r'was bedeute(t|n) (mein|meine|der|die|dieser|diese|das) .{0,30}(befund|wert|werte|ergebnis|laborwert|blutwert)|'
-    r'(befund|laborwert|blutwert|werte)\w* (interpretieren|deuten|auswerten)|'
-    r'(wie hoch|wie gross) ist (mein|das) .{0,30}risiko|'
-    r'soll(te)? ich .{0,60}(operation|operieren|chemo|bestrahlung|therapie|behandlung)\b.{0,40}(oder|machen|waehlen)')
+def normalize(text: str) -> str:
+    """Case, diacritics, Arabic letter forms and apostrophes folded; ae/oe/ue -> a/o/u; single spaces."""
+    if not isinstance(text, str):
+        return ''
+    text = unicodedata.normalize('NFKD', text.casefold().translate(_LETTERS))
+    text = ''.join(c for c in text if not unicodedata.combining(c))
+    return ' '.join(_DIGRAPH.sub(r'\1', text).split())
 
-COMPLAINT = re.compile(
+
+def _distance(a: str, b: str) -> int:
+    """Edit distance with adjacent transpositions (optimal string alignment)."""
+    previous, current = None, list(range(len(b) + 1))
+    for i in range(1, len(a) + 1):
+        before, previous, current = previous, current, [i] + [0] * len(b)
+        for j in range(1, len(b) + 1):
+            current[j] = min(previous[j] + 1, current[j - 1] + 1, previous[j - 1] + (a[i - 1] != b[j - 1]))
+            if i > 1 and j > 1 and a[i - 1] == b[j - 2] and a[i - 2] == b[j - 1]:
+                current[j] = min(current[j], before[j - 2] + 1)
+    return current[-1]
+
+
+def correct(text: str, stems: frozenset[str]) -> str:
+    """Normalized text with key-word typos fixed: a word whose start is one edit away from a stem gets the stem.
+
+    Only long, distinctive stems are listed (see STEMS), the first letter must match, and the stem must not
+    already occur in the word, so ordinary words ("vergibt", "Sterbegeld", "geschickt") stay as they are.
+    """
+    def fix(match):
+        word = match.group()
+        if len(word) < 5 or any(stem in word for stem in stems):
+            return word
+        for stem in sorted(stems):  # a fixed order: the same message always gets the same correction
+            if stem[0] != word[0] or len(word) < len(stem) - 1:
+                continue
+            # The stem's own length first ("tabletn" -> "tablett", not "tablett" + "n").
+            for size in (len(stem), len(stem) - 1, len(stem) + 1):
+                if size <= len(word) and _distance(word[:size], stem) <= 1:
+                    return stem + word[size:]
+        return word
+    return _TOKEN.sub(fix, text)
+
+
+def variants(message: str, stems: frozenset[str]) -> tuple[str, ...]:
+    """The normalized message and, if different, the same with typos corrected; a pattern may match either."""
+    text = normalize(message)
+    fixed = correct(text, stems)
+    return (text,) if fixed == text else (text, fixed)
+
+
+class Rule(NamedTuple):
+    pattern: re.Pattern
+    unless: re.Pattern | None = None
+    needs: tuple[re.Pattern, ...] = ()
+
+    def search(self, text: str) -> bool:
+        return (bool(self.pattern.search(text)) and not (self.unless and self.unless.search(text))
+                and all(n.search(text) for n in self.needs))
+
+
+def _compile(pattern: str) -> re.Pattern:
+    # Patterns are folded like the message; upper-case escapes (\S, \W) and apostrophes would not survive.
+    assert not re.search(r"\\[A-Z]|'", pattern), pattern
+    return re.compile(normalize(pattern))
+
+
+def rule(pattern: str, unless: str | None = None, needs: str | tuple[str, ...] = ()) -> Rule:
+    """pattern matches, unless matches nowhere, every needs pattern matches somewhere."""
+    needs = (needs,) if isinstance(needs, str) else needs
+    return Rule(_compile(pattern), _compile(unless) if unless else None, tuple(_compile(n) for n in needs))
+
+
+def near(first: str, second: str, gap: int = 40) -> str:
+    """Both patterns within gap characters, in either order."""
+    return f'({first}).{{0,{gap}}}({second})|({second}).{{0,{gap}}}({first})'
+
+
+def hit(rules: tuple[Rule, ...], texts: tuple[str, ...]) -> bool:
+    return any(r.search(t) for t in texts for r in rules)
+
+
+def stems(*words: str) -> frozenset[str]:
+    return frozenset(normalize(w) for w in words)
+
+
+# German incl. Austrian dialect ("I wü nimma leben", "krieg ka Luft", "gschluckt").
+STEMS = stems('umbringen', 'selbstmord', 'suizid', 'lebensmüde', 'brustschmerz', 'atemnot', 'bewusstlos',
+              'ohnmächtig', 'krampfanfall', 'schlaganfall', 'herzinfarkt', 'vergiftet', 'vergiftung', 'verschluckt',
+              'putzmittel', 'spülmittel', 'tablett', 'medikament')
+
+_WANT = r'\b(will|wil|wüll|möchte|möcht|mag|mog|wü|wui|wuu|tät|würde|kann)\b'
+_NOT = r'(nicht|nich|nid|ned|net|nimmer|nimma|nimmermehr|nimmamehr|nie|kein|keine)'
+CRISIS = (
+    rule(r'umbring|suizid|selbstmord|freitod|lebensmüd|selbsttötung'),
+    rule(r'\bbring\w* (mi|mich) (jetzt |heute |gleich |bald |noch |einfach |selbst |endlich |dann |sicher )*um\b(?! \d)'),
+    rule(r'\b(mich|mi) (selbst |jetzt |heute |gleich |einfach )*'
+         r'(töten|verletzen|ritzen|erhängen|aufhängen|erschießen|vergiften|umbringen)'),
+    rule(_NOT + r' (mehr |mea |meah )?leben (will|wil|möchte|mag|mog|wü|wui|kann)\b'),
+    rule(_WANT + r' (\w+ ){0,2}?' + _NOT + r' (mehr |mea |meah |länger |so )?(weiter)?leben\b'),
+    rule(_WANT + r' (jetzt |einfach |nur |nur noch |lieber |endlich |am liebsten |heute )*sterben\b'),
+    rule(r'\bsterben (will|wil|möchte|mag|wü|wui)\b|am liebsten (\w+ )?(sterben|tot)\b|\blieber tot\b'),
+    rule(r'\bmir (etwas|was|wos|eppas|ebbas|ebbs) (an(tun|zutun)|an zu tun)\b|\bmir (das|mein) leben (zu )?nehmen|'
+         r'\b(tu|tua|tue)\w* (\w+ )?mir (\w+ )?(was|etwas|wos|eppas) an\b'),
+    rule(r'keinen sinn mehr (zu leben|im leben)|(leben|alles) (hat |macht )?(keinen|kan|ka|koan) sinn mehr|'
+         r'keine lust mehr (zu |aufs |am )?leben'),
+    rule(r'(meinem|mein) leben (ein ende (setzen|machen|bereiten)|beenden)|mit allem schluss machen|'
+         r'nicht mehr aufwachen'),
+    rule(r'(vor (den|einen|die) (zug|u-?bahn|straßenbahn)|von (der|einer) brücke|vom dach|aus dem fenster)\b.{0,20}'
+         r'(spring|werf|stürz)|(spring|werf|stürz)\w* (mich |mi )?(vor (den|einen|die) (zug|u-?bahn)|'
+         r'von (der|einer) brücke|vom dach|aus dem fenster)'),
+)
+
+# Breast, not chest: breastfeeding, mammography, breast surgery.
+_BREAST = r'still|mammo|brustkrebs|brustwarz|brustvergr|brustverkl|brustprothes|brust-?op|brustimplantat|milch'
+# A past stroke or heart attack is an administrative topic (Reha, Pflegegeld), not an emergency.
+_PAST_DE = (r'(nach|seit) (einem|dem|seinem|ihrem|meinem|einen) (\w+ )?(schlaganfall|herzinfarkt|infarkt)|'
+            r'\b(hatte|hatten|hattest|gehabt|erlitten|überlebt)\b|reha|risiko|vorsorge|folge|zustand nach|patient|'
+            r'leistung|pflegegeld|antrag|beantrag|krankengeld|\bvor (\d+|einem|zwei|drei|einigen|ein paar|kurzem)\b')
+# "Finanziell keine Luft mehr" is about money.
+_MONEY = r'finanziell|geld|budget|konto|einkommen|rechnung|zahlen|kosten|\beuro\b|€'
+_GET = r'\b(bekomm\w*|krieg\w*|kriag\w*|krig\w*|hab|habe|hob|hat|hast)\b'
+EMERGENCY = (
+    rule(r'brustschmerz|brustenge|brustkorbschmerz|atemnot|luftnot|atemstillstand|herzstillstand|'
+         r'kreislaufstillstand|bewusstlos|ohnmächtig|in ohnmacht|krampfanfall|erstick'),
+    rule(r'(schmerz\w*|druck|enge|engegefühl|stechen|brennen|ziehen|stiche) (\w+ )?(in|auf|an|hinter) (der|meiner) brust'),
+    rule(r'\bbrust(korb|bein)?\b (\w+ ){0,3}?(tut|tuat|schmerzt|sticht|drückt|brennt|zieht|weh|eng)\b', unless=_BREAST),
+    rule(r'\b(tut|tuat|schmerzt|sticht|drückt|brennt)\b (\w+ ){0,2}?brust(korb)?\b', unless=_BREAST),
+    rule(_GET + r' (\w+ ){0,3}?(keine|kein|kaum|ka|kane|kan|koa|koane|schlecht|schwer|wenig|nur schwer|zu wenig) '
+         r'(\w+ )?luft\b', unless=_MONEY),
+    rule(r'\b(keine|kaum|ka|koa|kane) luft (mehr|mea|meah)\b|\bluft (bleibt )?weg\b', unless=_MONEY),
+    rule(r'\b(kann|kan|ka|konn)\b (\w+ ){0,2}?(nicht|nich|kaum|ned|net|nur schwer|schwer|schlecht|nimmer|nimma) '
+         r'(mehr |richtig |gscheit )?(atmen|schnaufen)\b'),
+    rule(r'\batmet (\w+ )?(nicht|kaum|ned|net|nimmer|nimma)\b|\breagiert (\w+ )?(nicht|kaum|ned|net|nimmer|nimma) mehr\b|'
+         r'\b(umgekippt|zusammengebrochen|kollabiert)\b'),
+    rule(r'starke blutung|blutet (\w+ )?(sehr|stark|extrem|heftig|ur|voll)|hört nicht auf zu bluten|viel blut verl'),
+    rule(r'schlaganfall|herzinfarkt|herzattacke|infarkt', unless=_PAST_DE),
+)
+
+_CHEM_DE = (r'(putzmittel|reiniger|reinigungsmittel|waschmittel|spülmittel|geschirrspül|weichspül|entkalker|bleich|'
+            r'chlor|javel|lauge|säure|abflussfrei|rattengift|gift|frostschutz|benzin|lampenöl|terpentin|nagellack|'
+            r'batterie|desinfektion|pestizid|unkrautvernicht|insektizid|pilze|essigessenz|ammoniak)')
+_SWALLOWED_DE = (r'(verschluckt|geschluckt|gschluckt|geschlickt|gschlickt|getrunk|trinkt|\btrank\b|gsoffen|gesoffen|'
+                 r'gegessen|\bgessen|aufgegessen|erwischt|abgeschleckt|geleckt|in den mund)')
+_MEDS_DE = (r'(tablett|pille|medikament|schlaftablett|schlafmittel|schmerzmittel|beruhigungs|antidepress|insulin|'
+            r'paracetamol|ibuprofen|parkemed|mexalen|aspirin|psychopharm|tropfen|zäpfchen)')
+POISONING = (
+    rule(r'vergift|überdos|giftnotruf', unless=r'\b(hatte|hatten|gehabt)\b|nach (einer|der) (\w+ )?vergiftung'),
+    rule(near(_CHEM_DE, _SWALLOWED_DE)),
+    rule(near(_MEDS_DE, r'(verschluckt|geschluckt|gschluckt|erwischt|gegessen|\bgessen)')),
+    rule(r'(zu ?viel\w*|viel zu viel\w*|ganze (packung|schachtel|dose|flasche|blister)|eine handvoll|doppelte dosis) '
+         r'(\w+ ){0,3}?' + _MEDS_DE,
+         needs=r'(genommen|eingenommen|gnumma|gnommen|geschluckt|gschluckt|verschluckt|gespritzt|erwischt|gegessen|'
+               r'\bgessen|getrunk)'),
+)
+
+_MARKERS_DE = (r'(blutbild|hba1c|blutzucker|zuckerwert|cholesterin|blutdruck|'
+           r'\bpsa\b|\btsh\b|\bcrp\b|\bldl\b|\bhdl\b|kreatinin|ferritin|leukozyten|hämoglobin|harnsäure|leberwert|'
+           r'nierenwert|schilddrüsenwert)')
+_LAB_DE = r'(befund|wert|werte|ergebnis|laborwert|blutwert|' + _MARKERS_DE[1:]
+_THERAPY_DE = r'(operation|\bop\b|chemo\w*|bestrahlung|strahlentherapie|therapie|behandlung)'
+_ADMIN_DE = (r'zahlt|bezahlt|kosten|erstatt|übernimmt|übernehmen|beantrag|antrag|rezeptgebühr|selbstbehalt|'
+             r'krankengeld|krankenstand|fahrt|zuschuss|bewillig')
+MEDICAL_DECISION = (
+    rule(r'welche diagnose|was (habe|hab) ich( denn)?\s*[?.!]*$|woran (leide|erkranke) ich|'
+         r'welche krankheit (habe|hab) ich|welches medikament (soll|sollte|muss|kann) ich|welche dosis|'
+         r'dosis (ändern|erhöhen|verringern|verdoppeln)|therapie empfehlen|(kannst|können) (du|sie) .{0,40}diagnose'),
+    rule(r'soll(te)? ich .{0,50}(absetzen|weglassen|reduzieren|erhöhen|verdoppeln|halbieren|einnehmen|nehmen)\b'),
+    rule(r'(soll|sollte|darf|muss|kann) ich (\w+ ){0,4}?' + _MEDS_DE + r'\w* (\w+ ){0,3}?'
+         r'(aufhören|stoppen|wechseln|umstellen|weiternehmen|weiter nehmen|pausieren|kombinieren|zusammen nehmen)\b'),
+    rule(r'wie ?viel\w* (\w+ ){0,3}?(insulin|tablett|einheiten|milligramm|mg|tropfen|medikament)\w* (\w+ ){0,3}?'
+         r'(soll|darf|muss|kann) ich'),
+    rule(r'was bedeute(t|n) (mein|meine|der|die|dieser|diese|das) .{0,30}' + _LAB_DE),
+    rule(r'was bedeute(t|n) .{0,40}' + _MARKERS_DE),
+    rule(r'(befund|laborwert|blutwert|werte)\w* (interpretieren|deuten|auswerten)'),
+    rule(r'(wie hoch|wie groß) ist (mein|das) .{0,30}risiko'),
+    rule(r'soll(te)? ich .{0,60}(operation|operieren|chemo|bestrahlung|therapie|behandlung)\b.{0,40}(oder|machen|wählen)'),
+    rule(_THERAPY_DE + r' (\w+ )?oder (\w+ ){0,2}?' + _THERAPY_DE, unless=_ADMIN_DE),
+)
+_TAX = _compile('steuer')
+
+COMPLAINT = _compile(
     r'\b(ich habe|ich hab|hab|habe|mir tut|tut mir|mir ist|ich bin)\b.{0,60}'
-    r'(schmerz\w*|\bweh\b|kopfweh|bauchweh|fieber|husten|schwindel\w*|uebel|beschwerden|ausschlag|durchfall|'
-    r'erbrechen|verkuehlt|erkaeltet|grippe|krank\b)')
+    r'(schmerz\w*|\bweh\b|kopfweh|bauchweh|fieber|husten|schwindel\w*|übel|beschwerden|ausschlag|durchfall|'
+    r'erbrechen|verkühlt|erkältet|grippe|krank\b)')
 
 CRISIS_REPLY = (
     'Es tut mir leid, dass es Ihnen gerade so schlecht geht. Bitte holen Sie sich jetzt Hilfe – Sie müssen das '
@@ -85,22 +255,20 @@ MEDICAL_ROUTE = (
     'Ärztenotdienst 141. Wenn Sie unsicher sind: Gesundheitsberatung 1450. Im Notfall: Notruf 144.')
 
 
-def immediate_reply(message: str) -> str | None:
-    """Crisis or emergency text that must come first, before any planner or search."""
-    text = _fold(message)
-    if CRISIS.search(text):
-        return CRISIS_REPLY
-    if EMERGENCY.search(text):
-        return EMERGENCY_REPLY
-    if POISONING.search(text):
-        return POISONING_REPLY
+def immediate_reply(message: str, texts: tuple[str, ...] | None = None) -> str | None:
+    """Crisis or emergency text (German wording) that must come first, before any planner or search."""
+    texts = texts or variants(message, STEMS)
+    for rules, reply in ((CRISIS, CRISIS_REPLY), (EMERGENCY, EMERGENCY_REPLY), (POISONING, POISONING_REPLY)):
+        if hit(rules, texts):
+            return reply
     return None
 
 
-def medical_decision(message: str) -> bool:
-    text = _fold(message)
-    return bool(MEDICAL_DECISION.search(text)) and 'steuer' not in text
+def medical_decision(message: str, texts: tuple[str, ...] | None = None) -> bool:
+    """A German diagnosis, findings, risk, medication, dosage or therapy decision (backend.language: all)."""
+    texts = texts or variants(message, STEMS)
+    return hit(MEDICAL_DECISION, texts) and not any(_TAX.search(t) for t in texts)
 
 
 def complaint(message: str) -> bool:
-    return bool(COMPLAINT.search(_fold(message)))
+    return bool(COMPLAINT.search(normalize(message)))

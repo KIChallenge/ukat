@@ -231,3 +231,96 @@ def test_invalid_credentials_are_rejected_without_echoing_or_database_errors(tmp
         assert not store.append(invalid, 'Frage', {'antwort': 'Beleg'})
     finally:
         store.close()
+
+
+def test_switching_chats_parks_and_restores_history_plan_and_form_flow(tmp_path):
+    store = DemoStore(tmp_path / 'demo.sqlite')
+    try:
+        _, _, principal = store.create()
+        _, _, other = store.create()
+        assert store.switch_chat(principal, 'chat-a')
+        assert store.append(principal, 'Reha nach dem Spital?', {'antwort': 'A'})
+        assert store.save_plan(principal, {'titel': 'Reha', 'steps': []})
+        store.save_form_flow(principal, {'form_id': 'reha', 'schritt': 1})
+
+        # A new chat starts empty, the first chat is parked, not deleted.
+        assert store.switch_chat(principal, 'chat-b')
+        assert store.history(principal) == [] and store.plan(principal) is None
+        assert store.form_flow(principal) is None
+        assert store.append(principal, 'Arzttermin?', {'antwort': 'B'})
+
+        assert store.switch_chat(principal, 'chat-a')
+        assert store.history(principal) == [{'frage': 'Reha nach dem Spital?', 'antwort': {'antwort': 'A'}}]
+        assert '"Reha"' in store.plan(principal)
+        assert store.form_flow(principal) == {'form_id': 'reha', 'schritt': 1}
+        assert store.switch_chat(principal, 'chat-a')  # idempotent
+        assert len(store.history(principal)) == 1
+
+        assert store.switch_chat(principal, 'chat-b')
+        assert [t['frage'] for t in store.history(principal)] == ['Arzttermin?']
+        # Other browsers never see or restore this session's chats.
+        assert store.switch_chat(other, 'chat-a')
+        assert store.history(other) == [] and store.plan(other) is None
+    finally:
+        store.close()
+
+
+def test_forget_chat_deletes_only_that_conversation(tmp_path):
+    store = DemoStore(tmp_path / 'demo.sqlite')
+    try:
+        _, _, principal = store.create()
+        store.switch_chat(principal, 'chat-a')
+        store.append(principal, 'Reha?', {'antwort': 'A'})
+        store.switch_chat(principal, 'chat-b')
+        store.append(principal, 'Termin?', {'antwort': 'B'})
+        assert store.forget_chat(principal, 'chat-b')
+        assert store.history(principal) == []
+        store.switch_chat(principal, 'chat-a')
+        assert [t['frage'] for t in store.history(principal)] == ['Reha?']
+        assert store.forget_chat(principal, 'chat-a')
+        store.switch_chat(principal, 'chat-a')
+        assert store.history(principal) == []
+    finally:
+        store.close()
+
+
+@pytest.mark.parametrize('chat', ['', 'x' * 65, 'a/b', 'a b', None, 3])
+def test_invalid_chat_ids_are_rejected(tmp_path, chat):
+    store = DemoStore(tmp_path / 'demo.sqlite')
+    try:
+        _, _, principal = store.create()
+        assert not store.switch_chat(principal, chat)
+        assert not store.forget_chat(principal, chat)
+        assert not store.switch_chat('forged-principal', 'chat-a')
+    finally:
+        store.close()
+
+
+def test_parked_chats_are_bounded(tmp_path):
+    store = DemoStore(tmp_path / 'demo.sqlite')
+    try:
+        _, _, principal = store.create()
+        for index in range(15):
+            store.switch_chat(principal, f'chat-{index}')
+            store.append(principal, f'Frage {index}', {'antwort': str(index)})
+        store.switch_chat(principal, 'leer')
+        count = store.conn.execute('SELECT count(*) FROM demo_parked_chats').fetchone()[0]
+        assert count == 10
+    finally:
+        store.close()
+
+
+def test_switching_chats_parks_and_restores_the_appointment_flow(tmp_path):
+    """Integration of per-chat conversations (fix/neuer-chat-ki-label) with the appointment flow (fix/arzttermin)."""
+    store = DemoStore(tmp_path / 'demo.sqlite')
+    try:
+        _, _, principal = store.create()
+        assert store.switch_chat(principal, 'chat-a')
+        store.save_appointment_flow(principal, {'art': 'hausarzt', 'ort': 'Graz'})
+        assert store.switch_chat(principal, 'chat-b')
+        assert store.appointment_flow(principal) is None
+        assert store.switch_chat(principal, 'chat-a')
+        assert store.appointment_flow(principal) == {'art': 'hausarzt', 'ort': 'Graz'}
+        assert store.forget_chat(principal, 'chat-a') and store.appointment_flow(principal) is None
+    finally:
+        store.close()

@@ -1,4 +1,4 @@
-import { Brain, Check, Copy, CornerDownRight, FileDown, FilePenLine, FileText, Info, LoaderCircle, RotateCcw, Signpost } from 'lucide-react'
+import { Brain, Check, Copy, CornerDownRight, FileDown, FilePenLine, FileText, Info, LoaderCircle, RotateCcw, Signpost, Sparkles } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { beschreibeFehler } from '../api.js'
 import { ladeEntwurf } from '../api/sitzung.js'
@@ -18,7 +18,7 @@ export default function Antwort({ nachricht, gesperrt = false, onSchnellantwort,
     return <FormularAntwort daten={daten} gesperrt={gesperrt} onSchnellantwort={onSchnellantwort} />
   }
   if (daten.status === 'formular') {
-    return <article className="antwort" aria-label="Formularvorbereitung">
+    return <article dir="auto" className="antwort" aria-label="Formularvorbereitung">
       <p>{daten.antwort}</p>
       <div className="aktionen"><button type="button" className="knopf knopf--rahmen" disabled={gesperrt || !onFormularVorbereiten}
         onClick={onFormularVorbereiten}><FilePenLine aria-hidden="true" /> Formular vorbereiten</button></div>
@@ -30,7 +30,7 @@ export default function Antwort({ nachricht, gesperrt = false, onSchnellantwort,
   }
   if (daten.status === 'direkt') {
     return (
-      <article className="antwort" aria-label="Antwort des SV-Lotsen">
+      <article dir="auto" className="antwort" aria-label="Antwort des SV-Lotsen">
         <Markdown text={daten.antwort} quellenIds={[]} />
         <GedaechtnisHinweis gedaechtnis={daten.gedaechtnis} />
       </article>
@@ -60,7 +60,7 @@ function FormularAntwort({ daten, gesperrt, onSchnellantwort }) {
   }
 
   return (
-    <article className="antwort" aria-label="Formularentwurf">
+    <article dir="auto" className="antwort" aria-label="Formularentwurf">
       <Markdown text={daten.antwort} quellenIds={[]} />
       <div className={`formular-karte${formular.vollstaendig ? ' formular-karte--fertig' : ''}`}>
         <span className="formular-karte__symbol" aria-hidden="true"><FileText /></span>
@@ -86,7 +86,7 @@ function FormularAntwort({ daten, gesperrt, onSchnellantwort }) {
 // Ein Klick schickt die Antwort als nächste Nachricht; frei tippen geht immer auch.
 function Rueckfrage({ rueckfrage, gesperrt, onSchnellantwort }) {
   return (
-    <article className="antwort rueckfrage" aria-label="Rückfrage des SV-Lotsen">
+    <article dir="auto" className="antwort rueckfrage" aria-label="Rückfrage des SV-Lotsen">
       <p className="rueckfrage__frage">{rueckfrage.frage}</p>
       {rueckfrage.warum && <p className="rueckfrage__warum">{rueckfrage.warum}</p>}
       {onSchnellantwort && (
@@ -147,7 +147,7 @@ function BelegteAntwort({ nachricht, gesperrt, onSchnellantwort, onWiederholen }
   }
 
   return (
-    <article className="antwort" aria-label="Antwort des SV-Lotsen">
+    <article dir="auto" className="antwort" aria-label="Antwort des SV-Lotsen">
       {(!belegt || demo) && (
         <p className="antwort__status">
           {!belegt && (
@@ -213,7 +213,28 @@ function BelegteAntwort({ nachricht, gesperrt, onSchnellantwort, onWiederholen }
 function AntwortText({ daten, quellenIds, onVerweis }) {
   const text = daten.erklaerung?.text || (daten.status === 'belegt' ? '' : daten.antwort)
   if (!text) return null
-  return <Markdown text={text} quellenIds={quellenIds} onVerweis={onVerweis} />
+  return (
+    <>
+      {daten.erklaerung?.text && <KiErklaerungLabel hinweis={daten.erklaerung.hinweis} />}
+      <Markdown text={text} quellenIds={quellenIds} onVerweis={onVerweis} />
+    </>
+  )
+}
+
+// Trennt die KI-Umschreibung sichtbar von den Originalzitaten in den Quellen (docs/frontend-api.md, „Stream“).
+// Den ausführlichen Hinweis des Backends zeigt der Tooltip und liest der Screenreader vor.
+export const KI_HINWEIS = 'Freie Umschreibung, kein Originalzitat. Kann Fehler enthalten; maßgeblich sind die Originalquellen.'
+
+export function KiErklaerungLabel({ hinweis }) {
+  const text = hinweis || KI_HINWEIS
+  return (
+    <p className="ki-erklaerung" title={text}>
+      <Sparkles aria-hidden="true" />
+      <span className="ki-erklaerung__label">KI-Erklärung</span>
+      <span aria-hidden="true">·</span> bitte mit den Quellen vergleichen
+      <span className="sr-only">. {text}</span>
+    </p>
+  )
 }
 
 function KopierKnopf({ text }) {

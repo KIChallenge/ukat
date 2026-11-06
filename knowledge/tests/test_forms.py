@@ -78,6 +78,16 @@ def test_prefill_rules():
     assert "Diagnose" not in r.pdf_values
 
 
+def test_composition_keeps_document_provenance():
+    form = {"fields": [{"field_id": "Voll", "label": "Name", "type": "text", "options": [], "required": False, "key": None,
+                        "compose": "{person.family_name} {person.given_name}", "policy": "auto", "health_related": False,
+                        "subject": "applicant"}]}
+    from_doc = prefill.run(form, [kv("person.family_name", "Muster", origin="document"), kv("person.given_name", "Maria")], [], False)
+    assert from_doc.filled == [{"field_id": "Voll", "label": "Name", "value": "Muster Maria", "origin": "document"}]
+    stated = prefill.run(form, [kv("person.family_name", "Muster"), kv("person.given_name", "Maria")], [], False)
+    assert stated.filled[0]["origin"] == "derived"
+
+
 def test_prefill_continuation_and_representative():
     text = "braucht Hilfe beim Duschen und Kochen"  # 37 chars: fits Leiden (20) + Leiden2 (20)
     r = prefill.run(FORM, [kv("person.family_name", "Berger")],

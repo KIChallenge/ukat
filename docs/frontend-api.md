@@ -106,7 +106,7 @@ Only synthetic or supplied anonymized challenge examples may be used here.
 
 `POST /api/v1/frage` with `{ "frage": "Was ist Pflegegeld?", "sprache": "en",
 "leichte_sprache": true }`, 2–500 trimmed characters. Optional `sprache` defaults
-to `de`; allowed codes: `de`, `en`, `uk`, `tr`, `bs`, `hr`, `sr`.
+to `de`; allowed codes: `de`, `en`, `uk`, `tr`, `bs`, `hr`, `sr`, `ar`.
 `leichte_sprache` is a strict boolean, default false. Unknown fields/codes are 422.
 These additions passed an actual Azure run in the internal server preview;
 they are also included in the verified public backend release described below.
@@ -136,8 +136,18 @@ Question validation uses HTTP 422 (`detail`). Azure errors use `detail`:
 429 with `Retry-After: 60` (shared budget), 503 (not configured/access denied),
 502 (upstream/invalid model output), 504 (timeout). Retrieval errors before
 Azure use the tool `error` object above. Support both error shapes. The model
-budget is 10 calls/minute per process, at most two concurrent calls; default
+budget is `AZURE_MAX_REQUESTS_PER_MINUTE` (default 10) calls/minute and
+`AZURE_MAX_CONCURRENT_REQUESTS` (default 4) concurrent calls per process; default
 Azure timeout 30 seconds. Avoid duplicate submission and preserve input.
+
+Under load, waiting calls are served oldest chat turn first. A new turn is only
+admitted while the minute budget still covers about 8 calls for every running turn
+plus its own; otherwise it gets 429 (`Das gemeinsame KI-Aufruflimit ist erreicht …`,
+`Retry-After` until a minute slot frees) at once. A call that cannot get a slot until
+3 seconds before the turn budget (`SV_AGENT_TIMEOUT_SECONDS`) ends also gets 429
+(`Gerade laufen viele KI-Anfragen gleichzeitig …`, `Retry-After: 5`) instead of a
+504 when the budget is over. In the chat stream both arrive as an `error` event with
+`code: 429`. Waiting for a slot counts against the turn budget, not the Azure timeout.
 
 `usage`: `{model_calls, measured_calls, prompt_tokens, completion_tokens,
 total_tokens, cached_prompt_tokens, cost_usd}`. Counters come from Azure, never
@@ -150,8 +160,13 @@ null until actual pricing is provided; Voyage/document processing are excluded.
 Server flag `SV_AGENT_ENABLED=false` by default: fixed search then answer,
 `modus: "suche"`, `ablauf: []`. With the flag enabled, Azure chooses among the
 nine public contract tools; private tools remain excluded even with a valid
-Bearer token. At most 24 tool attempts (including fallback), 20 planning
+Bearer token. At most 12 tool attempts (including fallback), 8 planning
 rounds and `SV_AGENT_TIMEOUT_SECONDS` (default 50) for the whole question.
+In the demo chat the turn budget is split: the agent stops planning once less
+than 45 % of it is left (`abbruch: "time_limit"`) and answers with the evidence
+found so far; a quote selection that runs past 85 % of the budget yields a
+stored `nicht_belegt` answer, an explanation that runs out is dropped (the
+verified quotes remain), and the plan revision only starts with 5 s left.
 Each planning round is one model call, so long searches also count against
 `AZURE_MAX_REQUESTS_PER_MINUTE`.
 Planning and final answer share the same model-call budget and usage meter.
@@ -161,7 +176,7 @@ search after planning supplied no evidence. `ablauf` is a list of
 `{tool_name, status, trefferzahl}`; blocked unknown/private names become null,
 not arbitrary model output. It contains no arguments, planner prose or source
 content. `abbruch` is null or a technical reason such as `tool_limit`,
-`round_limit`, `invalid_plan`, `planner_unavailable`, `no_evidence`.
+`round_limit`, `time_limit`, `invalid_plan`, `planner_unavailable`, `no_evidence`.
 Only evidence actually returned by validated tools can support final quotes;
 no raw tool JSON or free planning text appears in the answer. A partially
 completed run is not proof that every possible source was checked.
@@ -320,6 +335,8 @@ any shared token in the frontend.
 | POST `/api/v1/demo/session` | JSON `{ "synthetic_only": true }` | `{ "demo": true, "csrf_token": "…", "hinweis": "…" }`; HttpOnly cookie |
 | GET `/api/v1/demo/session` | Existing cookie | `{ "demo": true, "csrf_token": "…" }`; rotates CSRF for a reload |
 | GET `/api/v1/chat/history` | Existing cookie | `{ "turns": [{ "frage": "…", "antwort": <AnswerResponse> }] }` |
+| PUT `/api/v1/demo/chat` | Cookie + CSRF, JSON `{ "chat": "<id>" }` | `{ "chat": "<id>" }`; makes this chat's conversation active (see below) |
+| DELETE `/api/v1/demo/chat/{chat}` | Cookie + CSRF | `{ "deleted": true }`; deletes only this chat's history, plan and form progress |
 | DELETE `/api/v1/demo/session` | Cookie + CSRF | `{ "deleted": true }`; revokes cookie, clears history and Knowledge private records |
 
 Use same-origin relative API URLs. Cookies are Secure, HttpOnly, SameSite=Strict;
@@ -332,7 +349,19 @@ GETs do not need CSRF. Session/CSRF credentials must not appear in URLs, logs,
 recordings or committed fixtures. Keep CSRF in memory; recover it via GET after
 reload. Reload in one tab rotates it, so another tab may need to reload on HTTP 403.
 
-History contains up to 30 completed turns and survives a reload in the same
+**Several chats per session.** The UI keeps several chats per account. Each chat
+has its own conversation in the backend: history, step plan and in-chat form
+progress. `PUT /api/v1/demo/chat` with the client chat id (1–64 characters
+`A–Z a–z 0–9 _ -`) parks the active chat's conversation and restores the
+requested one, or starts it empty. Uploaded documents and PDF drafts belong to
+the session and are **kept** when a chat is opened, created (“Neuer Chat”) or
+deleted. Only DELETE `/api/v1/demo/session` (log-out, “Alle Chats löschen”)
+removes them; a different account in the same browser always gets a new session.
+At most 10 inactive chats are kept per session (oldest are dropped); during a
+running answer both chat endpoints return HTTP 409. The chat id is a label within
+the cookie's session, not an account or session id.
+
+History contains up to 30 completed turns per chat and survives a reload in the same
 browser. Sessions expire absolutely 30 days after creation; starting an existing
 session does not extend it. The last six turns, with a bounded context, go only
 to Azure to resolve follow-up questions. History is context, never new evidence
@@ -348,6 +377,21 @@ personal-account memory. Creation is bounded (30/minute, 500 active sessions).
 ```json
 { "frage": "Und welche Stelle ist dafür zuständig?", "sprache": "de", "leichte_sprache": false }
 ```
+
+Language in the chat: send `sprache` only when the person chose one. Without
+`sprache` the Lotse answers in the language of the message (detected on the
+server; a neutral reply like a place name keeps the language of the previous
+turn; dialect counts as German). An explicit `sprache` always wins. The chosen
+or detected language applies to the explanation, clarification question,
+`warum`, `optionen` (including the added "I don't know"), `vorschlaege`, the plan
+summaries, direct replies and the fixed safety and route texts (emergency numbers
+142/144/1450/141 and 01 406 43 43 are the same in every language). The search
+question stays German, and the verified quotes in `antwort`/`aussagen` stay
+German originals under a localised intro such as "Original quotes from the
+documents (in German):". `result.sprache` names the language of the turn;
+`erklaerung.sprache` is `de` if the model answered German anyway. Render answer
+text with `dir="auto"` (Arabic is right-to-left). `leichte_sprache: true` asks
+for short, simple sentences in the explanation and simple clarifications.
 
 Use `fetch` plus a ReadableStream reader, not browser EventSource (POST + CSRF).
 Content-Type is `text/event-stream`; each event has one JSON `data` field. Decode
@@ -384,7 +428,9 @@ The abbreviated examples demonstrate event shape; real citations/claims/usage
 use the full existing AnswerResponse schema. `sources` contains already checked
 original quotations. Keep them visible in their own source cards. Append real
 Azure `explanation_delta.text` only to a separate **KI-Erklärung** area; it is a
-paraphrase, not a verbatim quote. Render all text as plain text. Replace provisional
+paraphrase, not a verbatim quote. The UI labels it visibly with “KI-Erklärung ·
+bitte mit den Quellen vergleichen” above the text, during streaming and in the
+final answer; `erklaerung.hinweis` is the tooltip and screen-reader text. Render all text as plain text. Replace provisional
 state with the final `result` and use its measured usage. An unanswerable or
 medical-limit request can complete without any explanation_delta.
 
@@ -440,6 +486,17 @@ The stream starts with `status` phase `verstehen`.
   filter on top of the instruction). Clear factual questions get no clarification.
 - Planner output is navigation only, never evidence or a confirmed form value.
   If the planner fails, the turn continues as a plain search.
+- Each clarification becomes one `klaeren` plan step per topic (`rueckfrage-<thema>`,
+  e.g. `rueckfrage-bundesland`; `rueckfrage-N` without a topic). Only the newest
+  open one is settled by the next message: a quick reply or a short „Das weiß ich
+  nicht“ at once, anything else by the planner (`beantwortet` → `done` with the
+  answer, `unbekannt` → `skipped`, `themenwechsel` → `skipped` with a neutral
+  summary and no recorded answer, `offen` → unchanged). Starting an appointment
+  search or a form also leaves the open question behind. A topic the person
+  could not answer is never asked again in other words.
+- Benefits the person explicitly rules out („…, aber keine medizinische Pflege“)
+  are kept for the chat: the planner, the explanation and the plan revision get
+  them, they add no plan steps and their open steps become `skipped`.
 - `/api/v1/frage` stays stateless and never returns a clarification; its
   response simply includes `rueckfrage: null` and `vorschlaege: []`.
 
@@ -455,14 +512,45 @@ summary. Code: `backend/plan.py`.
   own sources point at (`read.tool` `get_benefit` / `get_form`), loads their
   catalogue entries (public tools, no model) and builds templates:
   `leistung`, `klaeren` (several responsible authorities), `unterlagen`
-  (required documents), `antrag` (first form), `erledigen`.
+  (required documents), `antrag` (first form), `erledigen` „Antrag einreichen“
+  and a second `erledigen` „Entscheidung abwarten und Erinnerung setzen“
+  (id `erinnerung:<benefit_id>`). „Ich habe den Antrag abgeschickt“ finishes
+  `antrag` and the submission and sets the waiting step to `in_progress`; it
+  sets no reminder.
 - Then one bounded model call (`json_schema` `lotse_schritte`) returns the
   whole new plan. It runs only when a plan or a template exists. The server
   checks shape only: known `kind`/`status`, ids from the plan or the templates
   (new steps get `agent-N`), `benefit_id`/`form_id` only from the catalogue,
-  at most 8 steps, bounded text, no health or identity data in titles or
-  summaries, `done` needs a summary. If the call fails, the old plan plus the
-  new templates is used. A plan problem never fails the turn.
+  bounded text, no health or identity data in titles or summaries, `done`
+  needs a summary. Templates are only offered: a benefit's templates enter the
+  plan only if the model lists it in `passende_leistungen` (the answer
+  recommends it); benefits the answer only compares or rules out add no steps.
+  If the call fails, the old plan plus the templates of the first new benefit
+  is used (only for a procedural request). A plan problem never fails the turn.
+- A new plan starts only for a procedural request (apply, report, submit, by
+  message, standalone question or the planner's `anliegen`), never for a
+  definition like „Was ist Pflegegeld?“, even when the answer cites a catalogue
+  benefit.
+- **Cases.** Every step belongs to a case with a stable key, independent of
+  the catalogue: the `benefit_id`; else `form:<form_id>` (or the benefit the
+  form belongs to); `termin` for the appointment flow; the in-chat form flow;
+  or `thema:<slug>` for steps without a catalogue entry (e.g. a Krankengeld plan
+  started from the answer). Clarifications are general steps (`case: ""`).
+  The stored plan keeps up to 4 cases and the active one (`aktiver_fall` from
+  the model, e.g. after „Zurück zum Pflegegeld“; an appointment or form flow
+  makes its own case active). Steps of a paused case are never dropped
+  silently, and a topic switch never marks a case „nicht nötig“: only a
+  message that cancels something („brauche ich nicht mehr“) allows it. The
+  appointment steps (incl. the open „Arzttermin vereinbaren“) are always
+  stored. The sent plan shows the active case and the general steps in full
+  and each paused case as one `leistung` line with id `fall:<case>` and a
+  progress summary („Pausiert: 2 von 6 Schritten erledigt. Als Nächstes: …“),
+  at most 8 lines; when space is short, paused cases share one line
+  `fall:weitere` („Weitere Fälle: Pflegegeld, Arzttermin“) instead of
+  disappearing. Every sent step carries its `case` key (additive field; the
+  frontend may ignore it).
+- „Wo stehe ich?“ / „Was ist noch offen?“ is answered from the plan; „Als
+  Nächstes“ names the first open step one can act on, not a benefit heading.
 - When the plan changed, the stream sends `plan` after `sources`/explanation
   and **before** `result`. Treat it like `result`: apply it only after `done`
   with `ok: true`.
@@ -472,8 +560,8 @@ summary. Code: `backend/plan.py`.
 ```json
 { "version": 3, "steps": [
   { "id": "antrag:pva_pflegegeld", "kind": "antrag", "title": "Antrag: Pflegegeld",
-    "status": "in_progress", "summary": "…", "ref": { "form_id": "pva_pflegegeld" },
-    "source": "catalog", "artifacts": [{ "type": "draft_pdf", "ref": "d_…", "label": "PDF-Entwurf" }] } ] }
+    "status": "in_progress", "summary": "…", "ref": { "benefit_id": "pflegegeld", "form_id": "pva_pflegegeld" },
+    "case": "pflegegeld", "source": "catalog", "artifacts": [{ "type": "draft_pdf", "ref": "d_…", "label": "PDF-Entwurf" }] } ] }
 ```
 
 `kind`: `klaeren | leistung | unterlagen | antrag | erledigen`.
@@ -539,11 +627,20 @@ in `/chat/stream`, kept per demo session: `rueckfrage` "Welches Formular …?"
 (options = available forms) → `rueckfrage` "Mit welchen Angaben …?" (`Aus meinen
 Dokumenten` if the account has documents, `Ich schreibe die Angaben hier`) →
 answers with status `formular`: Markdown text listing filled and missing fields,
-`formular: {form_id, titel, draft_id, file_ref, vollstaendig, ausgefuellt, fehlend}`
+`formular: {form_id, titel, draft_id, file_ref, vollstaendig, ausgefuellt, fehlend, zu_bestaetigen}`
 for the PDF download (`GET /api/v1/drafts/{file_ref}/pdf`) and `vorschlaege`
 (options of the next choice field, or `Fertig – Entwurf so lassen`). Values the
 user writes are mapped onto the open fields and sent to `prefill_form` as
 `user_stated`; `abbrechen` ends the flow, a new question leaves it.
+
+A generic request ("den Antrag ausfüllen") takes the form the conversation is
+about: the last answers' draft or cited `get_form`/`get_benefit` sources (newest
+first), then open `antrag:<form_id>` steps of the step plan; several forms of one
+benefit are offered first in the "Welches Formular" options. Values from the
+account's documents (identity facts, and fields composed from them) are only
+proposed: they are listed for confirmation (`zu_bestaetigen`, quick reply
+`Ja, die Angaben stimmen`), do not count as `ausgefuellt` and keep the draft
+incomplete until the person confirms or corrects them in the chat.
 
 ### Frontend workspace handoff — publicly deployed and accepted
 

@@ -795,6 +795,29 @@ mark {
   color: var(--farbe-marke-dunkel);
 }
 
+/* Label über der KI-Umschreibung: unaufdringlich, aber vor dem Text sichtbar */
+.ki-erklaerung {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0 0 0.35rem;
+  font-size: 0.78rem;
+  color: var(--farbe-text-blass);
+  cursor: help;
+}
+
+.ki-erklaerung .lucide {
+  width: 0.9rem;
+  height: 0.9rem;
+  color: var(--farbe-marke-dunkel);
+}
+
+.ki-erklaerung__label {
+  font-weight: 600;
+  color: var(--farbe-marke-dunkel);
+}
+
 .antwort__status {
   display: flex;
   flex-wrap: wrap;
@@ -1243,6 +1266,38 @@ mark {
   display: flex;
   align-items: center;
   gap: 0.5rem;
+}
+
+.eingabe__sprache {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.4rem 0 0 0.5rem;
+  font-size: 0.8rem;
+  color: var(--farbe-text-blass);
+}
+
+.eingabe__sprache label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.eingabe__sprache select,
+.eingabe__leicht {
+  padding: 0.15rem 0.5rem;
+  font: inherit;
+  color: var(--farbe-text);
+  background: transparent;
+  border: 1px solid var(--farbe-seite-aktiv);
+  border-radius: 999px;
+}
+
+.eingabe__leicht[aria-pressed='true'] {
+  color: #fff;
+  background: var(--farbe-marke-text);
+  border-color: var(--farbe-marke-text);
 }
 
 .eingabe__zaehler {

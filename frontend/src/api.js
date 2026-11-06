@@ -16,6 +16,7 @@ import {
 } from './api/normalisieren.js'
 import { mockFrage } from './mock/frage.js'
 import { mitSitzungsToken } from './api/sitzung.js'
+import { sprachFelder } from './sprache.js'
 
 export { SUCHE_MAX_BYTES, darfWiederholen, speicherId, utf8Bytes } from './api/normalisieren.js'
 
@@ -87,13 +88,14 @@ export async function leseMehr(lesen, args, bekannterText = '') {
 
 // Frage an den KI-Assistenten (Azure läuft nur auf dem Server), Form siehe normalisiereFrage.
 // Mit demo=true kommen aufgezeichnete Antworten (echte Auszüge), ohne Netzwerk: für Vorführungen bei Ausfall.
-export async function stelleFrage(frage, { demo = false } = {}) {
+export async function stelleFrage(frage, { demo = false, sprachwahl } = {}) {
   if (demo) {
     await new Promise((fertig) => setTimeout(fertig, 900)) // wirkt wie eine echte Anfrage
     return normalisiereFrage(mockFrage(frage))
   }
   // Das Backend sucht zuerst (bis 30 s) und fragt dann Azure (bis 30 s); wir warten etwas länger als beides zusammen
-  return normalisiereFrage(await anfrage('/api/v1/frage', { method: 'POST', body: { frage }, timeoutMs: 65000 }))
+  return normalisiereFrage(await anfrage('/api/v1/frage', { method: 'POST', body: { frage, ...sprachFelder(sprachwahl) },
+    timeoutMs: 65000 }))
 }
 
 // Verständliche Texte zu den Fehlercodes der Werkzeuge. Vor dem Status prüfen: Eine 503 aus der Suche ist kein

@@ -22,8 +22,10 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from backend.assistant import AzureAssistant, medical_request, unknown
 from backend.agent import PublicAgent, RetrievalFailure
+from backend.catalog_evidence import search_hit
 from backend.contracts import ContractRegistry
-from backend.models import AnswerResponse, EvidenceHit, QuestionRequest, SearchRequest, SearchResponse
+from backend.model_gate import model_turn
+from backend.models import AnswerResponse, QuestionRequest, SearchRequest, SearchResponse
 from backend.runtime import LibraryRuntime, RuntimeUnavailable, DemoExecutor
 from backend.demo_api import DemoAPI, COOKIE
 from backend.telemetry import Telemetry
@@ -279,21 +281,23 @@ def create_app(executor=None,*,azure_transport:httpx.AsyncBaseTransport|None=Non
         meter=UsageMeter()
         status='fehler'
         try:
+            from backend.traeger import carrier_note, person_carrier
             gathered=None
+            carrier=person_carrier(request.frage)
             if medical_request(request.frage):
                 answer=unknown('Medizinische Diagnosen und Therapieentscheidungen gehören zu den zuständigen Gesundheitsberufen.')
             else:
                 try:
-                    async with asyncio.timeout(settings.agent_timeout_seconds):
+                    async with asyncio.timeout(settings.agent_timeout_seconds),model_turn(settings.agent_timeout_seconds):
                         if settings.agent_enabled:
-                            gathered=await PublicAgent(assistant,question_service).gather(request.frage,meter)
+                            gathered=await PublicAgent(assistant,question_service).gather(request.frage,meter,
+                                carrier.id if carrier else None)
                             hits=gathered.hits
                         else:
-                            result=await question_service.execute('search_knowledge',{'query':request.frage,'limit':5})
+                            result=await question_service.execute('search_knowledge',{'query':request.frage,'limit':5,**({'insurer':carrier.id} if carrier else {})})
                             if result.status!=200:
                                 return JSONResponse(result.payload,status_code=result.status)
-                            hits=[EvidenceHit(title=p['title'],excerpt=p['content'],citation=p['citation'],read=p['read'])
-                                  for p in result.payload['results']]
+                            hits=[search_hit(p) for p in result.payload['results']]
                         answer=await assistant.answer(request.frage,hits,usage_meter=meter,
                                                       sprache=request.sprache,leichte_sprache=request.leichte_sprache)
                 except RetrievalFailure as exc:
@@ -305,6 +309,7 @@ def create_app(executor=None,*,azure_transport:httpx.AsyncBaseTransport|None=Non
                 answer.modus=gathered.mode
                 answer.ablauf=gathered.steps
                 answer.abbruch=gathered.reason
+            answer.wegweiser=carrier_note(answer,carrier) or answer.wegweiser
             answer.usage=meter.summary()
             status=answer.status
             return answer

@@ -93,7 +93,8 @@ class InventoryResponse(BaseModel):
 class QuestionRequest(BaseModel):
     model_config = ConfigDict(extra='forbid')
     frage: SearchText = Field(description='Administrative Frage ohne personenbezogene Daten. Für die Challenge nur synthetische Situationen verwenden.')
-    sprache: Literal['de','en','uk','tr','bs','hr','sr'] = 'de'
+    # Demo chat: without sprache the Lotse answers in the language of the message (see backend/language.py).
+    sprache: Literal['de','en','uk','tr','bs','hr','sr','ar'] = 'de'
     leichte_sprache: Annotated[bool, Field(strict=True)] = False
     dokumente: list[Annotated[str, Field(pattern=r'^doc_[0-9a-f]{16}$')]] = Field(default_factory=list, max_length=5,
         description='IDs eigener hochgeladener Dokumente, die dieser Nachricht beigefügt sind (nur Demo-Chat mit Konto).')
@@ -162,6 +163,8 @@ class AnswerResponse(BaseModel):
     # vorschlaege are short follow-up questions for quick-reply buttons after an answer.
     rueckfrage: Clarification | None = None
     vorschlaege: list[str] = Field(default_factory=list)
+    # Demo chat only: language of this answer's texts (explanation, clarification, fixed texts); quotes stay German.
+    sprache: str = 'de'
     # Demo chat only: memory entries saved or forgotten during this turn ("Gedächtnis aktualisiert").
     gedaechtnis: dict | None = None
     # Demo chat only: PDF draft prepared in the chat (form_id, titel, draft_id, file_ref, vollstaendig, ausgefuellt, fehlend).

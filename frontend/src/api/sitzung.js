@@ -2,13 +2,15 @@
 // „No-login demo chat“). Das Backend setzt ein HttpOnly-Cookie; dazu kommt ein CSRF-Token, das NUR hier im Speicher
 // liegt (nie in localStorage, URL oder Logs). Nach dem Neuladen holt GET /api/v1/demo/session ein neues Token.
 //
-// Das Backend kennt genau EIN Gespräch pro Browser. Die Oberfläche hat mehrere Chats; deshalb merken wir uns, welchem
-// Chat die laufende Sitzung gehört. Fragt man in einem anderen Chat, wird die Sitzung geleert und neu gestartet:
-// So bekommt kein Chat den Gesprächsbezug eines anderen. Ein alter Chat startet dabei ohne Gedächtnis neu.
+// Eine Sitzung gehört einem Konto; darin hat jeder Chat sein eigenes Gespräch (Verlauf, Schrittplan, Formularstand).
+// Wechselt man den Chat, parkt das Backend das bisherige Gespräch und holt das des anderen Chats zurück
+// (PUT /api/v1/demo/chat). Hochgeladene Dokumente und PDF-Entwürfe bleiben dabei erhalten. Nur Abmelden und
+// „Alle Chats löschen“ beenden die Sitzung samt Dokumenten; ein anderes Konto bekommt immer eine neue Sitzung.
 import { leseSpeicher, schreibeSpeicher } from '../storage.js'
 import { leseEreignisse } from './sse.js'
 import { fehlerAusAntwort, normalisiereHealth } from './normalisieren.js'
 import { nutzerKopf } from './gedaechtnis.js'
+import { sprachFelder } from '../sprache.js'
 
 const API_BASE = import.meta.env?.VITE_API_BASE ?? ''
 const BESITZER = 'sv.sitzung.besitzer'
@@ -82,26 +84,43 @@ async function beendeSitzung() {
   }
 }
 
-// Sorgt dafür, dass die Sitzung dem Chat `besitzer` gehört (siehe oben).
+// Gespeichert ist „konto|chat“. Chat-ids enthalten kein „|“, Konto-ids eventuell schon.
+function leseBesitzer() {
+  const wert = leseSpeicher(BESITZER)
+  if (typeof wert !== 'string' || !wert.includes('|')) return { konto: null, chat: null }
+  const trenner = wert.lastIndexOf('|')
+  return { konto: wert.slice(0, trenner), chat: wert.slice(trenner + 1) }
+}
+
+// Sorgt dafür, dass die Sitzung dem Konto gehört und das Gespräch von `chat` aktiv ist (siehe oben).
 // Private Arbeitsbereiche prüfen beim Öffnen auch ein noch im Speicher liegendes Token.
 // Ein Serverfehler hier betrifft die Sitzung, nicht den KI-Dienst: eigener Code, damit die Oberfläche bei einer 503
 // nicht „KI-Dienst nicht verfügbar“ meldet. Status (und z. B. 429 mit Retry-After) bleiben erhalten.
-export async function sitzungFuer(besitzer, { pruefen = false } = {}) {
+export async function sitzungFuer(konto, chat, { pruefen = false } = {}) {
   try {
     const aktiv = pruefen ? await ladeSitzung() : csrf !== null || (await ladeSitzung())
-    if (aktiv && leseSpeicher(BESITZER) === besitzer) return
-    if (aktiv) await beendeSitzung()
-    await starteSitzung()
-    schreibeSpeicher(BESITZER, besitzer)
+    const vorher = leseBesitzer()
+    if (aktiv && vorher.konto === konto && vorher.chat === chat) return
+    const eigene = aktiv && vorher.konto === konto
+    if (aktiv && !eigene) await beendeSitzung()
+    if (!eigene) await starteSitzung()
+    await anfrage('/api/v1/demo/chat', { method: 'PUT', body: { chat }, mitCsrf: true })
+    schreibeSpeicher(BESITZER, `${konto}|${chat}`)
   } catch (fehler) {
     if (fehler?.status >= 500) fehler.code = 'session_unavailable'
     throw fehler
   }
 }
 
-export const besitztSitzung = (besitzer) => leseSpeicher(BESITZER) === besitzer
+// Beim Löschen eines Chats: nur sein Gespräch im Backend löschen, Dokumente und Entwürfe bleiben.
+export async function chatVergessen(konto, chat) {
+  if (verfuegbar === false || leseBesitzer().konto !== konto) return
+  if (csrf === null && !(await ladeSitzung())) return
+  if (leseBesitzer().chat === chat) schreibeSpeicher(BESITZER, `${konto}|`)
+  await anfrage(`/api/v1/demo/chat/${encodeURIComponent(chat)}`, { method: 'DELETE', mitCsrf: true })
+}
 
-// Beim Abmelden, Löschen des zugehörigen Chats oder aller Chats: Gedächtnis im Backend löschen.
+// Beim Abmelden oder „Alle Chats löschen“: Sitzung samt Gedächtnis, Dokumenten und Entwürfen im Backend löschen.
 export async function sitzungVerwerfen() {
   schreibeSpeicher(BESITZER, null)
   if (verfuegbar === false) return
@@ -132,14 +151,15 @@ export async function mitSitzungsToken(senden, { erneuernBei401 = true } = {}) {
 // Startet POST /api/v1/chat/stream und liefert die Ereignisse. Vor dem Streamen: 403 = CSRF veraltet (z. B. anderer
 // Tab hat neu geladen) -> Token neu holen; 401 = Sitzung abgelaufen -> neue Sitzung (ohne Gedächtnis). Je ein Versuch.
 // nutzer: Konto-id; damit liest und ergänzt der Lotse das Gedächtnis dieses Kontos.
-export async function streameFrage(frage, { signal, nutzer, dokumente = [] }) {
+// sprachwahl: { sprache: 'auto' | Code, leicht } – siehe sprache.js; ohne Wahl antwortet der Lotse in der Sprache der Frage.
+export async function streameFrage(frage, { signal, nutzer, dokumente = [], sprachwahl }) {
   const senden = () =>
     fetch(`${API_BASE}/api/v1/chat/stream`, {
       method: 'POST',
       signal,
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf ?? '', ...nutzerKopf(nutzer) },
-      body: JSON.stringify(dokumente.length ? { frage, dokumente } : { frage }),
+      body: JSON.stringify({ frage, ...(dokumente.length ? { dokumente } : {}), ...sprachFelder(sprachwahl) }),
     })
 
   let response = await senden()
