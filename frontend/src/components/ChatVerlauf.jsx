@@ -1,6 +1,6 @@
 import { CircleAlert, FileText } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import Antwort from './Antwort.jsx'
+import Antwort, { KiErklaerungLabel } from './Antwort.jsx'
 import Markdown from './Markdown.jsx'
 
 // Eigene Texte je Phase des Streams (die Servertexte richten sich teils an Entwickler)
@@ -120,7 +120,10 @@ function Zwischenstand({ lauf }) {
   return (
     <article className="antwort antwort--laeuft" aria-busy="true" aria-label="Antwort wird erstellt">
       {lauf.erklaerung ? (
-        <Markdown text={lauf.erklaerung} quellenIds={quellenIds} streamt />
+        <>
+          <KiErklaerungLabel />
+          <Markdown text={lauf.erklaerung} quellenIds={quellenIds} streamt />
+        </>
       ) : (
         <Denkt text={PHASEN[lauf.phase] ?? PHASEN.suche} />
       )}

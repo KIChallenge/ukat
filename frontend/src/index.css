@@ -795,6 +795,29 @@ mark {
   color: var(--farbe-marke-dunkel);
 }
 
+/* Label über der KI-Umschreibung: unaufdringlich, aber vor dem Text sichtbar */
+.ki-erklaerung {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0 0 0.35rem;
+  font-size: 0.78rem;
+  color: var(--farbe-text-blass);
+  cursor: help;
+}
+
+.ki-erklaerung .lucide {
+  width: 0.9rem;
+  height: 0.9rem;
+  color: var(--farbe-marke-dunkel);
+}
+
+.ki-erklaerung__label {
+  font-weight: 600;
+  color: var(--farbe-marke-dunkel);
+}
+
 .antwort__status {
   display: flex;
   flex-wrap: wrap;

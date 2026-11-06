@@ -518,6 +518,31 @@ class DemoAPI:
                 httponly=True,samesite='strict')
             return response
 
+        # Several chats in one browser session: history, plan and form flow belong to a chat;
+        # uploaded documents and PDF drafts stay with the session (only DELETE demo/session clears them).
+        @app.put('/api/v1/demo/chat')
+        async def switch_chat(request:Request):
+            principal=self.principal(request,required=True,write=True)
+            try:
+                data=await request.json()
+            except (ValueError,UnicodeError):
+                data=None
+            chat=data.get('chat') if isinstance(data,dict) and set(data)=={'chat'} else None
+            if principal in self.busy:
+                raise HTTPException(409,'Eine Antwort läuft bereits. Bitte warten oder abbrechen.')
+            if not self.store.switch_chat(principal,chat):
+                raise HTTPException(400,'Ungültige Chat-Kennung.')
+            return JSONResponse({'chat':chat},headers=HEADERS)
+
+        @app.delete('/api/v1/demo/chat/{chat}')
+        async def forget_chat(chat:str,request:Request):
+            principal=self.principal(request,required=True,write=True)
+            if principal in self.busy:
+                raise HTTPException(409,'Eine Antwort läuft bereits. Bitte warten oder abbrechen.')
+            if not self.store.forget_chat(principal,chat):
+                raise HTTPException(400,'Ungültige Chat-Kennung.')
+            return JSONResponse({'deleted':True},headers=HEADERS)
+
         @app.post('/api/v1/chat/stream',
             openapi_extra={'requestBody':{'required':True,'content':{'application/json':{'schema':QuestionRequest.model_json_schema()}}}},
             responses={200:{'content':{'text/event-stream':{'schema':{'type':'string'}}},'description':'SSE status/rueckfrage/sources/explanation_delta/plan/result/error/done'}})

@@ -335,6 +335,8 @@ any shared token in the frontend.
 | POST `/api/v1/demo/session` | JSON `{ "synthetic_only": true }` | `{ "demo": true, "csrf_token": "…", "hinweis": "…" }`; HttpOnly cookie |
 | GET `/api/v1/demo/session` | Existing cookie | `{ "demo": true, "csrf_token": "…" }`; rotates CSRF for a reload |
 | GET `/api/v1/chat/history` | Existing cookie | `{ "turns": [{ "frage": "…", "antwort": <AnswerResponse> }] }` |
+| PUT `/api/v1/demo/chat` | Cookie + CSRF, JSON `{ "chat": "<id>" }` | `{ "chat": "<id>" }`; makes this chat's conversation active (see below) |
+| DELETE `/api/v1/demo/chat/{chat}` | Cookie + CSRF | `{ "deleted": true }`; deletes only this chat's history, plan and form progress |
 | DELETE `/api/v1/demo/session` | Cookie + CSRF | `{ "deleted": true }`; revokes cookie, clears history and Knowledge private records |
 
 Use same-origin relative API URLs. Cookies are Secure, HttpOnly, SameSite=Strict;
@@ -347,7 +349,19 @@ GETs do not need CSRF. Session/CSRF credentials must not appear in URLs, logs,
 recordings or committed fixtures. Keep CSRF in memory; recover it via GET after
 reload. Reload in one tab rotates it, so another tab may need to reload on HTTP 403.
 
-History contains up to 30 completed turns and survives a reload in the same
+**Several chats per session.** The UI keeps several chats per account. Each chat
+has its own conversation in the backend: history, step plan and in-chat form
+progress. `PUT /api/v1/demo/chat` with the client chat id (1–64 characters
+`A–Z a–z 0–9 _ -`) parks the active chat's conversation and restores the
+requested one, or starts it empty. Uploaded documents and PDF drafts belong to
+the session and are **kept** when a chat is opened, created (“Neuer Chat”) or
+deleted. Only DELETE `/api/v1/demo/session` (log-out, “Alle Chats löschen”)
+removes them; a different account in the same browser always gets a new session.
+At most 10 inactive chats are kept per session (oldest are dropped); during a
+running answer both chat endpoints return HTTP 409. The chat id is a label within
+the cookie's session, not an account or session id.
+
+History contains up to 30 completed turns per chat and survives a reload in the same
 browser. Sessions expire absolutely 30 days after creation; starting an existing
 session does not extend it. The last six turns, with a bounded context, go only
 to Azure to resolve follow-up questions. History is context, never new evidence
@@ -399,7 +413,9 @@ The abbreviated examples demonstrate event shape; real citations/claims/usage
 use the full existing AnswerResponse schema. `sources` contains already checked
 original quotations. Keep them visible in their own source cards. Append real
 Azure `explanation_delta.text` only to a separate **KI-Erklärung** area; it is a
-paraphrase, not a verbatim quote. Render all text as plain text. Replace provisional
+paraphrase, not a verbatim quote. The UI labels it visibly with “KI-Erklärung ·
+bitte mit den Quellen vergleichen” above the text, during streaming and in the
+final answer; `erklaerung.hinweis` is the tooltip and screen-reader text. Render all text as plain text. Replace provisional
 state with the final `result` and use its measured usage. An unanswerable or
 medical-limit request can complete without any explanation_delta.
 

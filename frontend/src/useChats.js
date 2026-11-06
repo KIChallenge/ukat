@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { beschreibeFehler, darfWiederholen, stelleFrage } from './api.js'
 import { normalisiereFrage } from './api/normalisieren.js'
 import {
-  besitztSitzung,
+  chatVergessen,
   sitzungFuer,
   sitzungVerwerfen,
   streameFrage,
@@ -55,7 +55,6 @@ export function useChats(kontoId, { demo }) {
   const aktiv = chats.find((chat) => chat.id === aktivId) ?? null
   // Das Backend erlaubt eine laufende Antwort pro Browser; deshalb sperrt eine laufende Antwort alle Chats
   const laeuft = chats.some((chat) => chat.nachrichten.some((nachricht) => nachricht.status === 'laedt'))
-  const besitzer = (chatId) => `${kontoId}|${chatId}`
 
   function aendereNachricht(chatId, nachrichtId, werte) {
     setChats((alle) =>
@@ -85,7 +84,7 @@ export function useChats(kontoId, { demo }) {
 
     try {
       try {
-        await sitzungFuer(besitzer(chatId))
+        await sitzungFuer(kontoId, chatId)
       } catch (error) {
         // Demo auf dem Server doch nicht aktiv: diese und weitere Fragen zustandslos beantworten
         if (error?.status !== 404) throw error
@@ -219,10 +218,10 @@ export function useChats(kontoId, { demo }) {
     setChats((alle) => alle.map((chat) => (chat.id === chatId ? { ...chat, titel: sauber } : chat)))
   }
 
-  // Gehört die Backend-Sitzung zu diesem Chat, wird auch ihr Gedächtnis gelöscht.
+  // Löscht auch das Gespräch dieses Chats im Backend; Dokumente und Entwürfe des Kontos bleiben.
   function loeschen(chatId) {
     if (chats.find((chat) => chat.id === chatId)?.nachrichten.some((n) => n.status === 'laedt')) stoppen()
-    if (besitztSitzung(besitzer(chatId))) sitzungVerwerfen().catch(() => {})
+    chatVergessen(kontoId, chatId).catch(() => {})
     setChats((alle) => alle.filter((chat) => chat.id !== chatId))
     if (chatId === aktivId) setAktivId(null)
   }
