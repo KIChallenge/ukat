@@ -1,0 +1,429 @@
+/* Begleiter-Modus ("Mitschauen"): alle Farben kommen aus den Variablen in src/index.css.
+   Knöpfe sind mindestens 48 px hoch (leichter zu treffen), Schrift mindestens 1 rem. */
+
+:root {
+  --begleiter-hoehe: 3.5rem;
+  --begleiter-zeiger: #e5162d;
+}
+
+/* ---------- Knopf in der Kopfleiste ---------- */
+.begleiter-knopf {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex: none;
+  min-height: 3rem;
+  padding: 0 1rem;
+  border: 1px solid var(--farbe-rand-stark);
+  border-radius: var(--radius);
+  background: var(--farbe-flaeche);
+  color: var(--farbe-text);
+  font-size: 1rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.begleiter-knopf .lucide {
+  width: 1.4rem;
+  height: 1.4rem;
+}
+
+.begleiter-knopf:hover:not(:disabled) {
+  background: var(--farbe-seite-hover);
+}
+
+.begleiter-knopf:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.begleiter-knopf:focus-visible,
+.begleiter-taste:focus-visible {
+  outline: 3px solid var(--farbe-marke-text);
+  outline-offset: 2px;
+}
+
+/* Winzige Telefone: nur das Symbol, damit der Titel Platz behält (Beschriftung bleibt für Vorlesehilfen) */
+@media (max-width: 340px) {
+  .begleiter-knopf__text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .begleiter-knopf {
+    width: 3rem;
+    justify-content: center;
+    padding: 0;
+  }
+}
+
+/* ---------- Tasten ---------- */
+.begleiter-taste {
+  min-height: 3rem;
+  padding: 0 1.2rem;
+  border: 2px solid var(--farbe-marke-text);
+  border-radius: var(--radius);
+  background: var(--farbe-flaeche);
+  color: var(--farbe-marke-text);
+  font-size: 1.05rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.begleiter-taste:hover {
+  background: var(--farbe-marke-hell);
+}
+
+.begleiter-taste--haupt {
+  background: var(--farbe-marke-text);
+  color: #fff;
+}
+
+.begleiter-taste--haupt:hover {
+  background: var(--farbe-marke-dunkel);
+}
+
+.begleiter-taste--leiste {
+  flex: none;
+  border-color: #fff;
+  background: #fff;
+  color: var(--farbe-marke-dunkel);
+}
+
+.begleiter-taste--leiste:hover {
+  background: var(--farbe-marke-hell);
+}
+
+/* ---------- Dialoge (Einwilligung, Code) ---------- */
+.begleiter-dialog {
+  width: min(92vw, 32rem);
+  max-height: 92dvh;
+  padding: 1.5rem;
+  overflow: auto;
+  border: 0;
+  border-radius: 14px;
+  background: var(--farbe-flaeche);
+  color: var(--farbe-text);
+  box-shadow: var(--schatten-menue);
+}
+
+.begleiter-dialog::backdrop {
+  background: rgba(0, 30, 80, 0.5);
+}
+
+.begleiter-dialog h2 {
+  margin: 0 0 0.75rem;
+  color: var(--farbe-navy);
+  font-family: var(--schrift-titel);
+  font-size: 1.5rem;
+  line-height: 1.25;
+}
+
+.begleiter-dialog p {
+  margin: 0.5rem 0;
+  font-size: 1.05rem;
+}
+
+.begleiter-liste {
+  margin: 0.5rem 0 1.25rem;
+  padding-left: 1.25rem;
+  font-size: 1.05rem;
+}
+
+.begleiter-liste li {
+  margin: 0.65rem 0;
+}
+
+.begleiter-knoepfe {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin-top: 1.25rem;
+}
+
+.begleiter-qr {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0.75rem auto;
+  border: 1px solid var(--farbe-rand);
+  border-radius: 8px;
+}
+
+.begleiter-code {
+  margin: 0.25rem 0 0.5rem;
+  color: var(--farbe-navy);
+  font-size: 1.75rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-align: center;
+}
+
+.begleiter-warten {
+  color: var(--farbe-text-leise);
+  text-align: center;
+}
+
+.begleiter-meldung {
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius);
+  background: var(--farbe-warn-grund);
+  color: var(--farbe-warn);
+  font-weight: 500;
+}
+
+/* ---------- Leiste „Mitschauen aktiv“ und roter Punkt (nur beim Gastgeber) ---------- */
+.begleiter-leiste {
+  position: fixed;
+  z-index: 2147483000;
+  top: 0;
+  right: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  height: var(--begleiter-hoehe);
+  padding: 0 0.75rem 0 1rem;
+  background: var(--farbe-marke-dunkel);
+  color: #fff;
+  font-size: 1rem;
+  line-height: 1.25;
+}
+
+.begleiter-leiste__text {
+  min-width: 0;
+}
+
+.begleiter-leiste__lang {
+  margin-left: 0.35rem;
+}
+
+.begleiter-leiste__kurz {
+  display: none;
+}
+
+@media (max-width: 560px) {
+  :root {
+    --begleiter-hoehe: 3.75rem;
+  }
+  .begleiter-leiste {
+    font-size: 0.95rem;
+  }
+  .begleiter-leiste__lang {
+    display: none;
+  }
+  .begleiter-leiste__kurz {
+    display: block;
+  }
+}
+
+/* Platz für die Leiste schaffen: Die App nutzt volle Fensterhöhe und rutscht darum nach unten. */
+html.begleiter-aktiv #root {
+  padding-top: var(--begleiter-hoehe);
+}
+
+html.begleiter-aktiv .app,
+html.begleiter-aktiv .haupt,
+html.begleiter-aktiv .seitenleiste {
+  height: calc(100dvh - var(--begleiter-hoehe));
+}
+
+.begleiter-laser {
+  position: fixed;
+  z-index: 2147483001;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* ---------- Seite der mitschauenden Person ---------- */
+.zuschauer {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+  background: var(--farbe-seite);
+}
+
+.zuschauer__kopf {
+  flex: none;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--farbe-rand);
+  background: var(--farbe-flaeche);
+}
+
+.zuschauer__regel {
+  margin: 0;
+  color: var(--farbe-navy);
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.zuschauer__zeile {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin-top: 0.35rem;
+}
+
+.zuschauer__status {
+  margin: 0;
+  color: var(--farbe-text-leise);
+  font-size: 1rem;
+}
+
+.zuschauer__status--fehler {
+  color: var(--farbe-warn);
+  font-weight: 500;
+}
+
+.zuschauer__hinweis {
+  margin: 0.35rem 0 0;
+  color: var(--farbe-warn);
+  font-size: 1rem;
+}
+
+.zuschauer__buehne {
+  display: grid;
+  flex: 1;
+  min-height: 0;
+  place-items: center;
+  overflow: hidden;
+}
+
+.zuschauer__kasten {
+  position: relative;
+  overflow: hidden;
+  background: #fff;
+  box-shadow: var(--schatten-weich);
+}
+
+.zuschauer__spiegel {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* Doppelt gesichert: Nichts im Abbild nimmt Maus oder Finger an. */
+.zuschauer__spiegel,
+.zuschauer__spiegel * {
+  pointer-events: none !important;
+}
+
+/* Der Mauszeiger des anderen Geräts wird nicht gespiegelt: Gezeigt wird nur mit dem roten Punkt. */
+.zuschauer__spiegel .replayer-mouse,
+.zuschauer__spiegel .replayer-mouse-tail {
+  display: none !important;
+}
+
+.zuschauer__laser {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.zuschauer__fang {
+  position: absolute;
+  inset: 0;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+/* ---------- Prüfstand /?bausteine=begleiter ---------- */
+.pruefstand {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+  height: 100vh;
+  height: 100dvh;
+  padding: 1rem;
+  background: var(--farbe-seite);
+}
+
+.pruefstand__spalte {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.pruefstand h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+}
+
+.pruefstand iframe {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  border: 1px solid var(--farbe-rand-stark);
+  border-radius: var(--radius);
+  background: #fff;
+}
+
+.pruefstand__leer {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  padding: 1rem;
+  border: 1px dashed var(--farbe-rand-stark);
+  border-radius: var(--radius);
+  color: var(--farbe-text-leise);
+  text-align: center;
+}
+
+@media (max-width: 900px) {
+  .pruefstand {
+    grid-template-columns: 1fr;
+    grid-template-rows: 1fr 1fr;
+  }
+}
+
+/* ---------- Rahmen und Hinweis beim Gastgeber ---------- */
+.begleiter-rahmen {
+  position: fixed;
+  z-index: 2147482999;
+  inset: 0;
+  border: 4px solid var(--begleiter-zeiger);
+  box-shadow: inset 0 0 18px rgba(229, 22, 45, 0.35);
+  pointer-events: none;
+}
+
+.begleiter-hinweis {
+  position: fixed;
+  z-index: 2147483002;
+  right: 1rem;
+  bottom: 1.25rem;
+  left: 1rem;
+  max-width: 24rem;
+  margin: 0 auto;
+  padding: 0.9rem 1.1rem;
+  border-radius: var(--radius);
+  background: var(--farbe-navy);
+  color: #fff;
+  font-size: 1.05rem;
+  font-weight: 500;
+  text-align: center;
+  box-shadow: var(--schatten-menue);
+}
+
+/* Normaler Mauszeiger des Gastgebers, im Abbild der Begleitperson */
+.zuschauer__maus {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: 0;
+  opacity: 0;
+  pointer-events: none;
+}

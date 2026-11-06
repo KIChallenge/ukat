@@ -1,6 +1,7 @@
 import { PanelLeftOpen, SquarePen } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { dateiProblem, ladeDokumentHoch } from '../api/dokumente.js'
+import BegleiterKnopf from '../begleiter/BegleiterKnopf.jsx'
 import { neueId } from '../chats.js'
 import { personaZu } from '../konto.js'
 import { istPraesentation } from '../praesentation.js'
@@ -207,6 +208,7 @@ export default function ChatApp({ konto, onAbmelden, grosseSchrift, onSchriftUms
             </button>
             <h1 className="kopfleiste__titel">{aktiv?.titel ?? 'SV-Lotse'}</h1>
           </div>
+          <BegleiterKnopf />
         </header>
 
         {aktiv?.nachrichten.length > 0 ? (
