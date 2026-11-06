@@ -359,7 +359,7 @@ class DemoAPI:
                     # Not a dead end: what the Lotse covers and how to go on. Other reasons
                     # (e.g. the time budget ran out) keep their own explanation.
                     answer.antwort=NOT_FOUND_REPLY
-                # A quoted § 5 BPGG amount is a statutory base amount: fixed note, independent of the model.
+                # A quoted base amount (§ 5 BPGG, or a law amount adjusted every year) gets a fixed note, independent of the model.
                 betragshinweis=base_amount_note(answer.quellen,answer.aussagen) if answer.status=='belegt' else None
                 # A rule of another carrier (e.g. ÖGK-Satzung for an SVS insured person) is never theirs.
                 note=None if medizin else carrier_note(answer,carrier)
