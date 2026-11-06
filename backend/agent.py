@@ -240,7 +240,7 @@ class PublicAgent:
                     choice=await self.assistant.complete({'model':self.assistant.settings.openai_model,
                         'messages':state['messages'],'tools':state['definitions'],'tool_choice':'auto',
                         'parallel_tool_calls':False,'max_completion_tokens':2048,
-                        'reasoning_effort':'low','store':False},state['meter'])
+                        'reasoning_effort':getattr(self.assistant,'tool_reasoning_effort',lambda:'low')(),'store':False},state['meter'])
         except TimeoutError:
             result.reason='time_limit'
             return self._after_plan(state)
