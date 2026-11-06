@@ -11,10 +11,15 @@ Values only come from the user's own statements, their profile or verified
 document facts (prefill_form checks evidence and validates every value). The
 model only maps the user's message onto the form's fields; it never invents
 values. Nothing is signed or submitted. The flow state holds no field values.
+4. A complete (or finished) draft offers the quick reply "An <Stelle> senden". Clicking it
+   only records a demo submission ("Gesendete Dokumente", metadata only); nothing is
+   transmitted to any institution.
 """
+from datetime import datetime, timezone
 import json
 import logging
 import re
+import uuid
 
 from fastapi import HTTPException
 
@@ -98,6 +103,42 @@ def _cited_forms(answer: dict) -> tuple[list[str], list[str]]:
     return [f for f in forms if isinstance(f, str) and f], referenced(sources, 'get_benefit', 'benefit_id')
 
 
+SHORT_NAMES = [('pensionsversicherungsanstalt', 'PVA'), ('oesterreichische gesundheitskasse', 'ÖGK'),
+               ('fonds soziales wien', 'FSW'), ('allgemeine unfallversicherungsanstalt', 'AUVA'), ('auva', 'AUVA'),
+               ('sozialversicherungsanstalt der selbstaendigen', 'SVS'), ('versicherungsanstalt oeffentlich', 'BVAEB'),
+               ('bvaeb', 'BVAEB')]
+AUTHORITY_NAMES = {'pva': 'PVA', 'oegk': 'ÖGK', 'fsw': 'FSW', 'auva': 'AUVA', 'svs': 'SVS', 'bvaeb': 'BVAEB',
+                   'krankenanstalt': 'Krankenhaus'}
+FALLBACK_INSTITUTION = 'zuständige Stelle'
+SENT_STATUS = 'Demo-Übermittlung'
+
+
+def recipient(address: str | None, authority: str | None = None) -> str:
+    """Short institution name for the quick reply, from the catalog's submission address."""
+    text = fold(address or '')
+    for needle, short in SHORT_NAMES:
+        if needle in text:
+            return short
+    if authority and AUTHORITY_NAMES.get(authority):
+        return AUTHORITY_NAMES[authority]
+    first = re.split(r'[,–(]', address or '')[0].strip()
+    return first[:60] if first else FALLBACK_INSTITUTION
+
+
+def send_label(flow: dict) -> str:
+    return f'An {(flow.get("stelle") or {}).get("institution") or FALLBACK_INSTITUTION} senden'
+
+
+def is_send(message: str, flow: dict) -> bool:
+    text = fold(message)
+    if text == fold(send_label(flow)):
+        return True
+    if len(text) > 80 or re.search(r'\b(nicht|nein|kein(e|en)?|noch nicht|spaeter)\b', text):
+        return False
+    return bool(re.search(r'\b(senden|absenden|abschicken|einreichen|verschicken|uebermitteln)\b', text)) \
+        and not text.endswith('?')
+
+
 def _scalar(value: str):
     return {'true': True, 'false': False}.get(value.strip().lower(), value.strip())
 
@@ -122,6 +163,43 @@ class FormChat:
         payload = await self._tool('list_forms', {}, principal)
         return [{'form_id': f['form_id'], 'title': f['title'], 'purpose': f.get('purpose', '')}
                 for f in payload.get('forms', [])]
+
+    async def submission(self, principal, form_id):
+        """Where the form goes (catalog metadata only): short name, full address, first channel."""
+        try:
+            summary = await self._tool('get_form', {'form_id': form_id}, principal)
+        except Exception:
+            log.warning('Form submission data is unavailable.')
+            summary = {}
+        sub = summary.get('submission') if isinstance(summary.get('submission'), dict) else {}
+        address = sub.get('address') if isinstance(sub.get('address'), str) else ''
+        channels = [c for c in sub.get('channels') or [] if isinstance(c, str)]
+        authority = summary.get('authority') if isinstance(summary.get('authority'), str) else None
+        return {'institution': recipient(address, authority), 'empfaenger': address,
+                'kanal': channels[0] if channels else 'online'}
+
+    def send(self, principal, flow):
+        """Record a demo submission (no field values) and confirm it transparently."""
+        stelle = flow.get('stelle') or {}
+        institution = stelle.get('institution') or FALLBACK_INSTITUTION
+        record = {'id': uuid.uuid4().hex, 'form_id': flow.get('form_id'), 'titel': flow.get('titel'),
+                  'institution': institution, 'empfaenger': stelle.get('empfaenger') or '',
+                  'kanal': stelle.get('kanal') or 'online', 'draft_id': flow.get('draft_id'),
+                  'gesendet_am': datetime.now(timezone.utc).isoformat(timespec='seconds'), 'status': SENT_STATUS}
+        self.store.save_form_flow(principal, None)
+        if not self.store.add_sent_document(principal, record):
+            return self.reply('Das Dokument konnte ich gerade nicht als gesendet vermerken. Bitte versuchen Sie es erneut.')
+        known = institution in AUTHORITY_NAMES.values() or institution == FALLBACK_INSTITUTION
+        stelle_text = f'{"das" if institution == "Krankenhaus" else "die"} {institution}' if known else institution
+        blocks = [f'**{flow.get("titel")}** ist als gesendet vermerkt (Demo: in diesem Prototyp wird nichts wirklich '
+                  f'an {stelle_text} übermittelt). Sie finden ihn unter „Gesendete Dokumente“.']
+        if record['empfaenger']:
+            blocks.append(f'Empfänger: {record["empfaenger"]}')
+        blocks.append('Den PDF-Entwurf können Sie weiterhin herunterladen und prüfen. Für eine echte Einreichung '
+                      'unterschreiben Sie ihn und reichen ihn selbst ein.')
+        answer = self.reply('\n\n'.join(blocks))
+        answer.gesendet = record
+        return answer
 
     async def choice_options(self, principal, form_id, keys=None):
         """{field_id: [{value, label}]} for the applicant's choice fields (labels only, no personal data).
@@ -365,7 +443,9 @@ class FormChat:
         answer.formular = {'form_id': flow['form_id'], 'titel': flow['titel'], 'draft_id': draft.get('draft_id'),
                            'file_ref': (draft.get('file') or {}).get('file_ref'), 'vollstaendig': complete,
                            'ausgefuellt': len(set(filled)), 'fehlend': len(missing), 'zu_bestaetigen': len(confirm)}
-        if not (complete or done):
+        if complete or done:
+            answer.vorschlaege = [send_label(flow)]
+        else:
             choice = next((flow.get('optionen', {}).get(m.get('field_id')) for m in missing[:1]
                            if flow.get('optionen', {}).get(m.get('field_id'))), None)
             answer.vorschlaege = [CONFIRM] if confirm else [o['label'] for o in choice][:4] if choice else [FINISH]
@@ -432,7 +512,8 @@ class FormChat:
     async def _chosen(self, principal, user, form, meter):
         keys = {}
         flow = {'schritt': 'quelle', 'form_id': form['form_id'], 'titel': form['title'],
-                'optionen': await self.choice_options(principal, form['form_id'], keys)}
+                'optionen': await self.choice_options(principal, form['form_id'], keys),
+                'stelle': await self.submission(principal, form['form_id'])}
         flow['schluessel'] = keys
         draft = await self._prefill(principal, flow)
         self.store.save_form_flow(principal, flow)
@@ -461,6 +542,11 @@ class FormChat:
         if is_cancel(message):
             self.store.save_form_flow(principal, None)
             return self.reply('In Ordnung, ich habe die Formularvorbereitung beendet. Was kann ich sonst für Sie tun?')
+        if flow.get('schritt') == 'senden':
+            if flow.get('form_id') and is_send(message, flow):
+                return self.send(principal, flow)
+            self.store.save_form_flow(principal, None)
+            return None
         if flow.get('schritt') == 'waehlen':
             forms = await self.forms(principal)
             form_id = await self.choose_form(message, forms, meter)
@@ -535,7 +621,7 @@ class FormChat:
                 note = 'In Ihrer Nachricht habe ich keine neue Angabe für das Formular erkannt.'
         if is_finish(message) and not values and not extra:
             draft = await self._prefill(principal, flow)
-            self.store.save_form_flow(principal, None)
+            self.store.save_form_flow(principal, self.sending(flow))
             return self.draft_answer(flow, draft, done=True)
         if (not values and not extra and flow.get('schritt') == 'werte' and message.strip().endswith('?')):
             # A new question: leave the form flow, the draft stays available.
@@ -561,5 +647,10 @@ class FormChat:
         complete = (draft.get('status') == 'ready_for_review' and not draft.get('needs_confirmation')
                     and not self.proposed(flow, draft))
         flow['schritt'] = 'werte'
-        self.store.save_form_flow(principal, None if complete else flow)
+        self.store.save_form_flow(principal, self.sending(flow) if complete else flow)
         return self.draft_answer(flow, draft, changes=changes, note=note)
+
+    @staticmethod
+    def sending(flow):
+        """Flow state after a finished draft: only what the "An … senden" quick reply needs."""
+        return {'schritt': 'senden', **{k: flow[k] for k in ('form_id', 'titel', 'draft_id', 'stelle') if flow.get(k)}}

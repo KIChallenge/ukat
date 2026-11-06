@@ -22,6 +22,7 @@ MAX_PLAN_BYTES = 16 * 1024
 # Parked conversations of other chats in the same browser session (history, plan, form flow).
 MAX_PARKED_CHATS = 10
 CHAT_ID = re.compile(r'[A-Za-z0-9_-]{1,64}')
+MAX_SENT = 50
 
 
 def _now() -> float:
@@ -80,6 +81,12 @@ class DemoStore:
                     chat TEXT NOT NULL, state TEXT NOT NULL, parked_at REAL NOT NULL,
                     PRIMARY KEY (principal, chat)
                 );
+                CREATE TABLE IF NOT EXISTS demo_sent_documents (
+                    id TEXT PRIMARY KEY,
+                    principal TEXT NOT NULL REFERENCES demo_sessions(principal) ON DELETE CASCADE,
+                    created REAL NOT NULL, record TEXT NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS demo_sent_principal ON demo_sent_documents(principal, created);
             ''')
 
     def _purge(self) -> None:
@@ -300,6 +307,44 @@ class DemoStore:
                                  (principal, chat)).fetchone():
                 self._clear_live(principal)
                 self.conn.execute('DELETE FROM demo_active_chats WHERE principal=?', (principal,))
+            return True
+
+    # "Gesendete Dokumente": demo submissions, metadata only (form, recipient, draft id; no field values).
+    def sent_documents(self, principal: str) -> list[dict]:
+        if _digest(principal) is None:
+            return []
+        with self.lock, self.conn:
+            self._purge()
+            rows = self.conn.execute('SELECT record FROM demo_sent_documents WHERE principal=? ORDER BY created DESC, rowid DESC',
+                                     (principal,)).fetchall()
+        out = []
+        for row in rows:
+            try:
+                record = json.loads(row['record'])
+            except ValueError:
+                continue
+            if isinstance(record, dict):
+                out.append(record)
+        return out
+
+    def add_sent_document(self, principal: str, record: dict) -> bool:
+        if _digest(principal) is None or not isinstance(record, dict) or not isinstance(record.get('id'), str):
+            return False
+        try:
+            serialized = json.dumps(record, ensure_ascii=False, separators=(',', ':'), allow_nan=False)
+        except (TypeError, ValueError, RecursionError):
+            return False
+        if len(serialized.encode('utf-8')) > MAX_PLAN_BYTES:
+            return False
+        with self.lock, self.conn:
+            self._purge()
+            if self.conn.execute('SELECT 1 FROM demo_sessions WHERE principal=?', (principal,)).fetchone() is None:
+                return False
+            self.conn.execute('INSERT INTO demo_sent_documents (id, principal, created, record) VALUES (?,?,?,?)',
+                              (record['id'], principal, _now(), serialized))
+            self.conn.execute('''DELETE FROM demo_sent_documents WHERE principal=? AND id NOT IN (
+                SELECT id FROM demo_sent_documents WHERE principal=? ORDER BY created DESC, rowid DESC LIMIT ?
+            )''', (principal, principal, MAX_SENT))
             return True
 
     def revoke(self, token: str) -> str | None:

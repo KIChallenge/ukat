@@ -169,6 +169,8 @@ class AnswerResponse(BaseModel):
     gedaechtnis: dict | None = None
     # Demo chat only: PDF draft prepared in the chat (form_id, titel, draft_id, file_ref, vollstaendig, ausgefuellt, fehlend).
     formular: dict | None = None
+    # Demo chat only: demo submission recorded this turn (metadata only; nothing is transmitted).
+    gesendet: dict | None = None
     # Demo chat only: fixed route for complaints (Hausarzt → Facharzt, 1450, 144); not model text, not a source.
     wegweiser: str | None = None
     hinweis: str = 'KI-generierte administrative Orientierung. Belegstellen werden technisch geprüft; fachliche Richtigkeit und Aktualität sind zusätzlich zu prüfen. Keine Diagnose oder Anspruchszusage.'

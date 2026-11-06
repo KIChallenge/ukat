@@ -5,9 +5,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from backend.form_chat import CONFIRM, FINISH, FROM_CHAT, FROM_DOCUMENTS, FormChat, is_form_request
+from backend.form_chat import CONFIRM, FINISH, FROM_CHAT, FROM_DOCUMENTS, FormChat, is_form_request, recipient
 from backend.tool_service import ToolOutcome
 
+PVA_ADDRESS = 'Pensionsversicherungsanstalt, Hauptstelle, Friedrich-Hillegeist-Straße 1, 1020 Wien'
 FORMS = [{'form_id': 'pva_pflegegeld', 'title': 'Antrag auf Pflegegeld', 'purpose': 'Pflegegeld beantragen'},
          {'form_id': 'sv_reha_kur_antrag', 'title': 'Antrag auf Rehabilitation', 'purpose': 'Reha beantragen'}]
 
@@ -27,6 +28,11 @@ def test_not_form_requests(text):
 class Store:
     def __init__(self):
         self.flow = None
+        self.sent = []
+
+    def add_sent_document(self, principal, record):
+        self.sent.insert(0, json.loads(json.dumps(record)))
+        return True
 
     def form_flow(self, principal):
         return self.flow
@@ -45,6 +51,9 @@ class Service:
         self.calls.append((name, arguments, account_id))
         if name == 'list_forms':
             return ToolOutcome({'forms': FORMS})
+        if name == 'get_form' and arguments.get('view', 'summary') == 'summary':
+            return ToolOutcome({'form_id': arguments['form_id'], 'title': 'x', 'view': 'summary', 'authority': 'pva',
+                                'submission': {'channels': ['post'], 'address': PVA_ADDRESS}, 'sections': []})
         assert name == 'prefill_form' and account_id == 'principal'
         for v in arguments.get('values', []):
             self.values[v.get('key') or v['field_id']] = v['value']
@@ -113,14 +122,59 @@ def test_generic_request_asks_which_form_then_which_data_then_missing_fields():
     assert store.flow['schritt'] == 'werte'
 
 
-def test_named_form_is_taken_directly_and_completion_clears_the_flow():
+def test_named_form_is_taken_directly_and_completion_offers_sending():
     chat, store, service = make([{'form_id': 'pva_pflegegeld'},
                                  {'werte': [{'id': 'person.family_name', 'wert': 'Muster'},
                                             {'id': 'person.birth_date', 'wert': '1950-01-02'}]}])
     first = run(chat.start('principal', 'u:anna', 'Bitte füll mir den Pflegegeldantrag aus', None))
     assert first.rueckfrage.optionen == [FROM_CHAT]  # no documents uploaded
     done = run(chat.continue_flow('principal', 'u:anna', store.flow, 'Anna Muster, geboren am 2.1.1950', None))
-    assert done.formular['vollstaendig'] is True and done.vorschlaege == [] and store.flow is None
+    assert done.formular['vollstaendig'] is True and done.vorschlaege == ['An PVA senden']
+    assert store.flow == {'schritt': 'senden', 'form_id': 'pva_pflegegeld', 'titel': 'Antrag auf Pflegegeld',
+                          'draft_id': 'd_abcdef12', 'stelle': {'institution': 'PVA', 'empfaenger': PVA_ADDRESS, 'kanal': 'post'}}
+    assert 'Muster' not in json.dumps(store.flow)
+
+    sent = run(chat.continue_flow('principal', 'u:anna', store.flow, 'An PVA senden', None))
+    assert sent.status == 'direkt' and store.flow is None
+    assert 'Demo' in sent.antwort and 'nichts wirklich an die PVA' in sent.antwort and PVA_ADDRESS in sent.antwort
+    assert 'Gesendete Dokumente' in sent.antwort and 'PDF-Entwurf' in sent.antwort
+    record = store.sent[0]
+    assert sent.gesendet == record and set(record) == {'id', 'form_id', 'titel', 'institution', 'empfaenger', 'kanal',
+                                                       'draft_id', 'gesendet_am', 'status'}
+    assert record['institution'] == 'PVA' and record['kanal'] == 'post' and record['draft_id'] == 'd_abcdef12'
+    assert record['status'] == 'Demo-Übermittlung' and record['gesendet_am'].endswith('+00:00')
+    assert 'Muster' not in json.dumps(record)
+
+
+@pytest.mark.parametrize('message', ['senden', 'Bitte absenden', 'ja, abschicken', 'jetzt einreichen'])
+def test_send_phrasing_is_accepted(message):
+    chat, store, _ = make([])
+    store.flow = {'schritt': 'senden', 'form_id': 'pva_pflegegeld', 'titel': 'Antrag auf Pflegegeld', 'draft_id': 'd_abcdef12'}
+    answer = run(chat.continue_flow('principal', 'u:anna', store.flow, message, None))
+    assert answer.gesendet['institution'] == 'zuständige Stelle' and len(store.sent) == 1 and store.flow is None
+
+
+@pytest.mark.parametrize('message', ['Wie hoch ist das Pflegegeld?', 'Noch nicht senden', 'Danke'])
+def test_other_message_leaves_the_send_step(message):
+    chat, store, _ = make([])
+    store.flow = {'schritt': 'senden', 'form_id': 'pva_pflegegeld', 'titel': 'Antrag auf Pflegegeld', 'draft_id': 'd_abcdef12'}
+    assert run(chat.continue_flow('principal', 'u:anna', store.flow, message, None)) is None
+    assert store.flow is None and store.sent == []
+
+
+def test_cancel_in_send_step_just_clears_it():
+    chat, store, _ = make([])
+    store.flow = {'schritt': 'senden', 'form_id': 'pva_pflegegeld', 'titel': 'Antrag auf Pflegegeld'}
+    assert run(chat.continue_flow('principal', 'u:anna', store.flow, 'abbrechen', None)).status == 'direkt'
+    assert store.flow is None and store.sent == []
+
+
+@pytest.mark.parametrize('address,authority,short', [
+    (PVA_ADDRESS, None, 'PVA'), ('Österreichische Gesundheitskasse, Wienerbergstraße 15-19, 1100 Wien', None, 'ÖGK'),
+    ('Fonds Soziales Wien – Kund:innenservice, Guglgasse 7–9, 1030 Wien', None, 'FSW'), ('', 'oegk', 'ÖGK'),
+    ('Magistrat Linz, Hauptplatz 1', None, 'Magistrat Linz'), ('', None, 'zuständige Stelle')])
+def test_recipient_short_names(address, authority, short):
+    assert recipient(address, authority) == short
 
 
 def test_cancel_finish_and_leaving_the_flow():
@@ -141,7 +195,7 @@ def test_finish_keeps_incomplete_draft():
     run(chat.start('principal', 'u:anna', 'Bitte füll mir den Pflegegeldantrag aus', None))
     store.flow['schritt'] = 'werte'
     done = run(chat.continue_flow('principal', 'u:anna', store.flow, FINISH, None))
-    assert done.status == 'formular' and done.vorschlaege == [] and store.flow is None
+    assert done.status == 'formular' and done.vorschlaege == ['An PVA senden'] and store.flow['schritt'] == 'senden'
     assert CONFIRM not in done.antwort
 
 
