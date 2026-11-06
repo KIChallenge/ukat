@@ -18,6 +18,7 @@ from backend.planner import Plan, plan_turn
 from backend.plan import (add_clarification, answer_clarifications, empty_plan, form_progress, load_templates,
     parse_stored, referenced, revise_plan, status_reply, with_artifacts)
 from backend.safety import MEDICAL_REPLY, MEDICAL_ROUTE, ROUTE, complaint, immediate_reply
+from backend.scope import NOT_FOUND_REPLY, SUGGESTIONS, scope_reply
 from backend.runtime import DemoExecutor, LibraryRuntime
 from backend.tool_service import ToolService
 from backend.usage import UsageMeter
@@ -196,12 +197,17 @@ class DemoAPI:
                                 for d in (documents or {}).get('dokumente',[]) if d['hinweise']]
                 beschwerden=complaint(prompt.frage)
                 medizin=medical_request(prompt.frage)
+                # Out-of-scope topics and pasted instructions get a fixed scope text instead of a search.
+                outside=None if urgent or progress or form_answer is not None else scope_reply(prompt.frage)
                 if urgent:
                     answer=self.direct(urgent)
                 elif progress:
                     answer=self.direct(progress)
                 elif form_answer is not None:
                     answer=form_answer
+                elif outside:
+                    answer=self.direct(outside)
+                    answer.vorschlaege=list(SUGGESTIONS)
                 else:
                     # One planner call: ask one clarification with quick replies, or a standalone question.
                     yield event('status',{'phase':'verstehen','text':'Ich ordne Ihr Anliegen ein.'})
@@ -254,6 +260,9 @@ class DemoAPI:
                     answer=self.direct(ROUTE)
                 elif beschwerden and answer.status=='belegt':
                     answer.wegweiser=ROUTE
+                elif answer.status=='nicht_belegt':
+                    # Not a dead end: what the Lotse covers and how to go on.
+                    answer.antwort=NOT_FOUND_REPLY
                 if answer.status not in ('rueckfrage','formular'):
                     yield event('sources',{'antwort':answer.antwort,'quellen':[q.model_dump() for q in answer.quellen],
                         'aussagen':[a.model_dump() for a in answer.aussagen]})
@@ -275,6 +284,8 @@ class DemoAPI:
                     answer.erklaerung=explanation
                 if plan is not None and answer.status!='rueckfrage':
                     answer.vorschlaege=plan.follow_ups
+                if answer.status=='nicht_belegt' and not answer.vorschlaege:
+                    answer.vorschlaege=list(SUGGESTIONS)
                 revision=None
                 # Leave two seconds of the turn budget for saving and sending the answer.
                 left=budget.when()-asyncio.get_running_loop().time()-2
