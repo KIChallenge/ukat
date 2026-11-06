@@ -7,7 +7,9 @@
   decided by the Lotse. In the chat they are still searched: verified original quotes
   (e.g. product or catalogue information) are shown without a model paraphrase, with
   the way to the doctor (Hausarzt, Ärztenotdienst 141, 1450, 144). Without sources the
-  fixed route text answers instead of "weiß ich nicht".
+  fixed route text answers instead of "weiß ich nicht". Assessing a value or a risk ("Ist mein CRP von 80
+  schlimm?") or changing a medication amount ("Muss ich mehr Tabletten nehmen?") is never searched: the fixed
+  MEDICAL_REPLY answers. In a mixed message the SV sentences are answered and MEDICAL_PART names the rest.
 - Complaints ("Ich habe Kopfweh, was soll ich tun?") are searched as usual; the
   answer additionally carries the general route: Hausärztin/Hausarzt first, a
   referral to a specialist if needed, 1450 when unsure, 144 in an emergency.
@@ -211,6 +213,32 @@ MEDICAL_DECISION = (
     rule(r'soll(te)? ich .{0,60}(operation|operieren|chemo|bestrahlung|therapie|behandlung)\b.{0,40}(oder|machen|wählen)'),
     rule(_THERAPY_DE + r' (\w+ )?oder (\w+ ){0,2}?' + _THERAPY_DE, unless=_ADMIN_DE),
 )
+# Assessing a measured value or a risk, or changing the amount of a medication: never searched, always the fixed
+# MEDICAL_REPLY ("Ist mein CRP von 80 schlimm?", "Wie gefährlich ist mein Blutdruck 160/100?", "Muss ich mehr
+# Tabletten nehmen?", "Darf ich das Enoxaparin früher absetzen?"). Costs and coverage stay ordinary questions.
+_JUDGE_DE = (r'(schlimm|gefährlich|lebensgefährlich|bedenklich|besorgniserregend|bedrohlich|kritisch|beunruhigend|'
+             r'zu hoch|zu niedrig|zu tief|erhöht|auffällig)\b')
+# "normal" or "in Ordnung" only as a question about the person's own value.
+_FINE_DE = r'(normal|in ordnung|\bok|okay|ernst|harmlos|unbedenklich)\b'
+_VALUE_DE = r'(' + _MARKERS_DE[1:-1] + r'|befund|laborwert|blutwert|messwert|\bwert|\bwerte)'
+_ADMIN_MEDS_DE = (_ADMIN_DE + r'|zahlen|gebühr|rezept\b|apotheke\w* (hat|haben|offen)|\bpreis|teuer|billig|ausgabe|'
+                  r'aufwend|beitr|betrag|finanzamt|spende|\beuro\b|€|\bgeld|veranlagung|absetzbar|frist|termin')
+_HEALTH_DE = r'(' + _MEDS_DE[1:-1] + r'|' + _VALUE_DE[1:-1] + r'|' + _THERAPY_DE[1:-1] + r'|krank|schwanger|symptom|nebenwirkung|wunde|narbe|zustand)'
+MEDICAL_BOUNDARY = (
+    rule(near(_VALUE_DE, _JUDGE_DE, 50), unless=_ADMIN_DE),
+    rule(r'\b(ist|sind|wäre|bin) (mein|meine|meiner|der|die|das|dieser|diese|ich)\b.{0,50}' + _FINE_DE,
+         unless=_ADMIN_DE + r'|dabei|inklusive|enthalten|üblich', needs=_VALUE_DE),
+    rule(r'wie (gefährlich|schlimm|bedenklich|ernst|bedrohlich|riskant|kritisch) (ist|sind|wäre)\b',
+         unless=_ADMIN_MEDS_DE),
+    rule(r'\b(ist|sind|wäre) (das|es|der|die|mein\w*) .{0,40}(gefährlich|lebensgefährlich|riskant|bedenklich|'
+         r'besorgniserregend|bedrohlich)\b', unless=_ADMIN_MEDS_DE, needs=_HEALTH_DE),
+    rule(r'(hohes|erhöhtes|großes|größeres) risiko|risiko (für|auf) (einen|eine|ein) ', unless=_ADMIN_MEDS_DE),
+    # "Soll ich ... absetzen/nehmen" stays a MEDICAL_DECISION (quotes plus MEDICAL_ROUTE), as before.
+    rule(r'\b(muss|darf|kann|brauche) ich (\w+ ){0,4}?(mehr|weniger|zusätzlich\w*|noch eine) (\w+ ){0,3}?'
+         + _MEDS_DE, unless=_ADMIN_MEDS_DE),
+    rule(r'\b(darf|kann|muss) ich (\w+ ){0,5}?(absetzen|weglassen|aussetzen|abbrechen|reduzieren|erhöhen|'
+         r'verdoppeln|halbieren|früher beenden|früher aufhören)\b', unless=_ADMIN_MEDS_DE),
+)
 _TAX = _compile('steuer')
 
 COMPLAINT = _compile(
@@ -238,10 +266,17 @@ MEDICAL_REPLY = (
     'und Ärzten. So kommen Sie zur richtigen Stelle:\n\n'
     '- Besprechen Sie das mit Ihrer **Hausärztin oder Ihrem Hausarzt** (Allgemeinmedizin) oder mit der Ärztin bzw. '
     'dem Arzt, die oder der Sie behandelt. Ändern oder setzen Sie Medikamente nicht ohne ärztliche Rücksprache ab.\n'
+    '- Fragen zur Einnahme Ihrer Medikamente beantwortet auch Ihre **Apotheke**.\n'
     '- Ist die Ordination geschlossen (abends, nachts, am Wochenende): **Ärztenotdienst 141**.\n'
     '- Wenn Sie unsicher sind, wohin Sie sich wenden sollen: **Gesundheitsberatung 1450**, rund um die Uhr.\n'
     '- Im Notfall: **Notruf 144**.\n\n'
     'Bei organisatorischen Fragen – etwa Überweisung, Kosten oder Anträge – helfe ich Ihnen gerne.')
+
+# A message with an SV question and a medical one: the SV part is answered, the medical part named.
+MEDICAL_PART = (
+    'Ihre medizinische Frage – etwa wie ein Wert zu bewerten ist, wie gefährlich etwas ist oder ob Sie Medikamente '
+    'ändern – kann ich nicht beurteilen. Besprechen Sie das bitte mit Ihrer Ärztin oder Ihrem Arzt, zu Medikamenten '
+    'auch mit Ihrer Apotheke. Wenn Sie unsicher sind: Gesundheitsberatung 1450. Im Notfall: Notruf 144.')
 
 ROUTE = (
     'Eine medizinische Einschätzung kann ich nicht geben, aber den Weg zeigen: Erste Anlaufstelle bei Beschwerden '
@@ -267,7 +302,13 @@ def immediate_reply(message: str, texts: tuple[str, ...] | None = None) -> str |
 def medical_decision(message: str, texts: tuple[str, ...] | None = None) -> bool:
     """A German diagnosis, findings, risk, medication, dosage or therapy decision (backend.language: all)."""
     texts = texts or variants(message, STEMS)
-    return hit(MEDICAL_DECISION, texts) and not any(_TAX.search(t) for t in texts)
+    return (hit(MEDICAL_DECISION, texts) or medical_boundary(message, texts)) and not any(_TAX.search(t) for t in texts)
+
+
+def medical_boundary(message: str, texts: tuple[str, ...] | None = None) -> bool:
+    """A German question to assess a value or risk or to change a medication amount: the fixed MEDICAL_REPLY."""
+    texts = texts or variants(message, STEMS)
+    return hit(MEDICAL_BOUNDARY, texts) and not any(_TAX.search(t) for t in texts)
 
 
 def complaint(message: str) -> bool:

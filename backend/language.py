@@ -154,6 +154,7 @@ _SAFETY = {
               'is how you get to the right place:\n\n'
               '- Discuss it with your **family doctor (Hausärztin/Hausarzt, general practice)** or with the doctor '
               'who is treating you. Do not change or stop any medication without talking to a doctor.\n'
+              '- Your **pharmacy (Apotheke)** can also answer questions about taking your medication.\n'
               '- If the practice is closed (evenings, nights, weekends): **doctors\' on-call service 141** '
               '(Ärztenotdienst).\n'
               '- If you are not sure where to turn: **health advice line 1450** (Gesundheitsberatung), around the '
@@ -164,6 +165,7 @@ _SAFETY = {
               'Doğru yere şöyle ulaşırsınız:\n\n'
               '- Bunu **aile hekiminizle (Hausärztin/Hausarzt, genel tıp)** veya sizi tedavi eden doktorla konuşun. '
               'İlaçlarınızı doktora danışmadan değiştirmeyin veya bırakmayın.\n'
+              '- İlaçlarınızın kullanımıyla ilgili sorulara **eczaneniz (Apotheke)** da yanıt verir.\n'
               '- Muayenehane kapalıysa (akşam, gece, hafta sonu): **nöbetçi doktor hizmeti 141** (Ärztenotdienst).\n'
               '- Nereye başvuracağınızdan emin değilseniz: **sağlık danışma hattı 1450** (Gesundheitsberatung), '
               'günün her saati.\n'
@@ -173,6 +175,7 @@ _SAFETY = {
               'Ось як дістатися до потрібного місця:\n\n'
               '- Обговоріть це зі своїм **сімейним лікарем (Hausärztin/Hausarzt, загальна медицина)** або з лікарем, '
               'який вас лікує. Не змінюйте й не припиняйте приймати ліки без консультації з лікарем.\n'
+              '- На запитання щодо приймання ліків також відповість ваша **аптека (Apotheke)**.\n'
               '- Якщо кабінет зачинено (увечері, вночі, у вихідні): **лікарська невідкладна служба 141** '
               '(Ärztenotdienst).\n'
               '- Якщо ви не знаєте, куди звернутися: **медична консультація 1450** (Gesundheitsberatung), '
@@ -183,6 +186,7 @@ _SAFETY = {
               'doći na pravo mjesto:\n\n'
               '- Razgovarajte o tome sa svojim **porodičnim doktorom (Hausärztin/Hausarzt, opća medicina)** ili s '
               'doktorom koji vas liječi. Ne mijenjajte i ne prekidajte lijekove bez dogovora s doktorom.\n'
+              '- Na pitanja o uzimanju lijekova odgovara i vaša **apoteka (Apotheke)**.\n'
               '- Ako je ordinacija zatvorena (navečer, noću, vikendom): **dežurna medicinska služba 141** '
               '(Ärztenotdienst).\n'
               '- Ako niste sigurni kome da se obratite: **zdravstveno savjetovanje 1450** (Gesundheitsberatung), '
@@ -193,12 +197,33 @@ _SAFETY = {
               'تصل إلى الجهة الصحيحة:\n\n'
               '- ناقش ذلك مع **طبيب الأسرة (Hausärztin/Hausarzt، الطب العام)** أو مع الطبيب الذي يعالجك. لا تغيّر '
               'أدويتك ولا توقفها دون استشارة الطبيب.\n'
+              '- يمكن **للصيدلية (Apotheke)** أيضاً الإجابة عن أسئلة تناول أدويتك.\n'
               '- إذا كانت العيادة مغلقة (مساءً أو ليلاً أو في عطلة نهاية الأسبوع): **خدمة الطبيب المناوب 141** '
               '(Ärztenotdienst).\n'
               '- إذا لم تكن متأكداً إلى أين تتوجه: **الاستشارة الصحية 1450** (Gesundheitsberatung) على مدار '
               'الساعة.\n'
               '- في حالة الطوارئ: **رقم الطوارئ 144** (Notruf).\n\n'
               'يسعدني مساعدتك في الأسئلة التنظيمية – مثل التحويل أو التكاليف أو الطلبات.'}),
+    safety.MEDICAL_PART: _bks({
+        'en': 'I cannot assess your medical question – such as how a value should be judged, how dangerous something '
+              'is or whether you should change a medication. Please discuss it with your doctor, and for medication '
+              'also with your pharmacy (Apotheke). If you are unsure: health advice line 1450 (Gesundheitsberatung). '
+              'In an emergency: emergency number 144 (Notruf).',
+        'tr': 'Tıbbi sorunuzu – örneğin bir değerin nasıl yorumlanacağını, bir şeyin ne kadar tehlikeli olduğunu veya '
+              'ilaçlarınızı değiştirip değiştirmemeniz gerektiğini – değerlendiremem. Lütfen bunu doktorunuzla, ilaçlar '
+              'konusunda eczanenizle (Apotheke) de konuşun. Emin değilseniz: sağlık danışma hattı 1450 '
+              '(Gesundheitsberatung). Acil durumda: acil çağrı 144 (Notruf).',
+        'uk': 'Ваше медичне запитання – наприклад, як оцінити показник, наскільки щось небезпечно чи чи змінювати '
+              'ліки – я оцінити не можу. Обговоріть це, будь ласка, зі своїм лікарем, а щодо ліків – також з аптекою '
+              '(Apotheke). Якщо ви не впевнені: медична консультація 1450 (Gesundheitsberatung). У невідкладному '
+              'випадку: екстрений номер 144 (Notruf).',
+        'bs': 'Vaše medicinsko pitanje – npr. kako procijeniti neku vrijednost, koliko je nešto opasno ili da li da '
+              'promijenite lijekove – ne mogu procijeniti. Molim vas, razgovarajte o tome sa svojim doktorom, a o '
+              'lijekovima i sa apotekom (Apotheke). Ako niste sigurni: zdravstveno savjetovanje 1450 '
+              '(Gesundheitsberatung). U hitnom slučaju: hitni broj 144 (Notruf).',
+        'ar': 'لا أستطيع تقييم سؤالك الطبي – مثل كيفية تقييم قيمة ما أو مدى خطورة أمر ما أو ما إذا كان عليك تغيير '
+              'أدويتك. يرجى مناقشة ذلك مع طبيبك، وبخصوص الأدوية مع الصيدلية (Apotheke) أيضاً. إذا لم تكن متأكداً: '
+              'الاستشارة الصحية 1450 (Gesundheitsberatung). في حالة الطوارئ: رقم الطوارئ 144 (Notruf).'}),
     safety.ROUTE: _bks({
         'en': 'I cannot give a medical assessment, but I can show you the way: for health complaints, your first point '
               'of contact is usually your family doctor (Hausärztin/Hausarzt, general practice). They will refer you '
@@ -487,6 +512,26 @@ _MEDICAL = {
     ),
 }
 
+# Assessing a value or risk, changing a medication amount (German: safety.MEDICAL_BOUNDARY): the fixed MEDICAL_REPLY.
+_EN_VALUES = (r'(blood (pressure|sugar|glucose|test|count|work|results?)|cholesterol|hba1c|\ba1c|\bcrp\b|\bpsa\b|'
+              r'\btsh\b|\bldl\b|\bhdl\b|ha?emoglobin|creatinine|ferritin|lab (results?|values?)|test results?|'
+              r'\bmy (\w+ )?(values?|levels?|readings?|results?|findings)\b)')
+_EN_ADMIN = r'\bpay|cost|cover|reimburs|refund|apply|application|claim|\bfee|price|expensive|cheap|deadline'
+_BOUNDARY = {
+    'en': (
+        rule(near(_EN_VALUES, r'(dangerous|serious|bad|worrying|concerning|alarming|critical|abnormal|normal|'
+                              r'\bok\b|okay|fine|too (high|low)|elevated|high|low)\b', 50), unless=_EN_ADMIN),
+        rule(r'how (dangerous|serious|bad|worrying|risky|critical) is\b', unless=_EN_ADMIN),
+        rule(r'\bis (it|this|that|my) .{0,40}(dangerous|risky|harmful|life-threatening)\b', unless=_EN_ADMIN,
+             needs=_EN_MEDS[:-1] + r'|' + _EN_VALUES[1:-1] + r'|treatment|therapy|drug|symptoms?|sick|ill|pregnan)'),
+        rule(r'\b(should|must|can|may|do i (need|have) to)\b (\w+ ){0,3}?(take|use|inject) (\w+ )?(more|less|fewer)\b',
+             unless=_EN_ADMIN),
+        rule(r'\b(can|may|should|must) i (\w+ ){0,4}?(stop|quit|come off|go off|skip|discontinue|reduce|increase|'
+             r'double|halve)\b', unless=_EN_ADMIN,
+             needs=_EN_MEDS[:-1] + r'|dose|dosage|treatment|therapy|drug|injections?|\bearl(y|ier)\b|sooner)'),
+    ),
+}
+
 # Typos in key words of every language (see safety.correct).
 _STEMS = safety.STEMS | safety.stems(
     'suicide', 'myself', 'unconscious', 'swallowed', 'detergent', 'overdose', 'breathe',
@@ -522,7 +567,28 @@ def medical(message: str) -> str | None:
     texts = safety.variants(message, _STEMS)
     if safety.medical_decision(message, texts):
         return 'de'
-    return next((code for code, rules in _MEDICAL.items() if safety.hit(rules, texts)), None)
+    return next((code for code, rules in (*_MEDICAL.items(), *_BOUNDARY.items()) if safety.hit(rules, texts)), None)
+
+
+def boundary(message: str) -> bool:
+    """Assessing a value or a risk, or changing a medication amount: never searched, the fixed MEDICAL_REPLY."""
+    texts = safety.variants(message, _STEMS)
+    return safety.medical_boundary(message, texts) or any(safety.hit(rules, texts) for rules in _BOUNDARY.values())
+
+
+def medical_part(message: str) -> str | None:
+    """The non-medical sentences of a message that also asks a medical question, or None.
+
+    "Brauche ich nach dem Herzinfarkt eine Reha? Und ist mein CRP von 80 schlimm?" -> the Reha sentence is
+    answered as usual, the medical one is named with safety.MEDICAL_PART.
+    """
+    sentences = [s.strip() for s in re.split(r'(?<=[?!.])\s+|\n+', message or '') if s.strip()]
+    if len(sentences) < 2:
+        return None
+    rest = [s for s in sentences if medical(s) is None]
+    if len(rest) == len(sentences) or not any(len(_WORD.findall(s)) >= 3 for s in rest):
+        return None
+    return ' '.join(rest)
 
 
 def translate(german: str | None, language: str) -> str | None:
