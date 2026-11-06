@@ -12,6 +12,7 @@ from fastapi import HTTPException
 from pydantic import AliasChoices, Field, SecretStr, ValidationError
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from backend.amounts import base_amount_note, with_base_amount_note
 from backend.models import AnswerResponse, AnswerSource, ModelAnswer, EvidenceHit, ExplainedModelAnswer, Explanation
 from backend.usage import UsageMeter
 
@@ -178,6 +179,8 @@ class AzureAssistant:
             'sofern die ausgewählten Aussagen solche enthalten. Nenne regionale '
             'Einschränkungen ausdrücklich und behaupte bei unbekanntem Wohnort keine '
             'individuelle Zuständigkeit. Stelle keine Fragen und biete keine weiteren Auskünfte an. '
+            'Beträge aus § 5 BPGG sind gesetzliche Grundbeträge, nicht die aktuell ausbezahlten Beträge; '
+            'nenne sie nur so. '
             'Originalbelege weder übersetzen noch ändern. Bei fehlenden Belegen erklaerung leer lassen. '
             + ('Nutze einfache Wörter und kurze Sätze; erkläre Fachwörter. ' if leichte_sprache else '')
         ) if personalised else ''
@@ -265,9 +268,14 @@ class AzureAssistant:
         # wir in diesem Meilenstein nur die geprüften Originalbelege als Aussagen.
         verified = [c.model_copy(update={'text': c.beleg}) for c in checked_claims]
         used = dict.fromkeys(c.quellen_id for c in checked_claims)
-        explanation = Explanation(text=model.erklaerung.strip(),sprache=sprache,leichte_sprache=leichte_sprache) if (
+        quellen = [AnswerSource(id=sid, **sources[sid].model_dump()) for sid in used]
+        # A § 5 BPGG amount is a statutory base amount, never today's payout (fixed text, not model wording).
+        note = base_amount_note(quellen, verified)
+        explanation = Explanation(text=with_base_amount_note(model.erklaerung.strip(), note),
+                                  sprache=sprache,leichte_sprache=leichte_sprache) if (
             personalised and model.erklaerung.strip()) else None
         return AnswerResponse(status='belegt',
-            antwort='In den Unterlagen steht:\n\n'+'\n\n'.join(f'„{c.beleg}“ [{c.quellen_id}]' for c in verified),
-            quellen=[AnswerSource(id=sid, **sources[sid].model_dump()) for sid in used],
+            antwort='In den Unterlagen steht:\n\n'+'\n\n'.join(f'„{c.beleg}“ [{c.quellen_id}]' for c in verified)
+                + ('\n\n'+note if note else ''),
+            quellen=quellen,
             aussagen=verified, modell=self.settings.openai_model, erklaerung=explanation)
