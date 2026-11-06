@@ -12,6 +12,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import ValidationError
 
 from backend.agent import PublicAgent, RetrievalFailure, evidence_from
+from backend.amounts import base_amount_note, with_base_amount_note
 from backend.assistant import medical_request, unknown
 from backend.models import AnswerResponse, Clarification, QuestionRequest, Explanation
 from backend.planner import Plan, plan_turn
@@ -298,6 +299,8 @@ class DemoAPI:
                     answer=self.direct(ROUTE)
                 elif beschwerden and answer.status=='belegt':
                     answer.wegweiser=ROUTE
+                # A quoted § 5 BPGG amount is a statutory base amount: fixed note, independent of the model.
+                betragshinweis=base_amount_note(answer.quellen,answer.aussagen) if answer.status=='belegt' else None
                 if answer.status not in ('rueckfrage','formular'):
                     yield event('sources',{'antwort':answer.antwort,'quellen':[q.model_dump() for q in answer.quellen],
                         'aussagen':[a.model_dump() for a in answer.aussagen]})
@@ -310,7 +313,8 @@ class DemoAPI:
                         async with asyncio.timeout_at(deadline-self.FINISH_SECONDS):
                             async with aclosing(stream_explanation(self.assistant,question,answer,meter=meter,
                                     sprache=prompt.sprache,leichte_sprache=prompt.leichte_sprache,
-                                    ueber_person=[m['text'] for m in memories],aus_dokumenten=document_notes)) as deltas:
+                                    ueber_person=[m['text'] for m in memories],aus_dokumenten=document_notes,
+                                    betragshinweis=betragshinweis)) as deltas:
                                 async for delta in deltas:
                                     if not self.store.is_active(principal) or await request.is_disconnected():
                                         raise HTTPException(401,'Demo-Sitzung wurde beendet.')
@@ -322,6 +326,10 @@ class DemoAPI:
                     else:
                         # No questions or offers in the explanation: the planner would not see them.
                         explanation.text=without_questions(explanation.text)
+                        checked=with_base_amount_note(explanation.text,betragshinweis)
+                        if checked!=explanation.text:
+                            yield event('explanation_delta',{'text':checked[len(explanation.text):]})
+                            explanation.text=checked
                         answer.erklaerung=explanation
                     mark('erklaerung')
                 if plan is not None and answer.status!='rueckfrage':
