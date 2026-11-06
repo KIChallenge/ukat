@@ -220,7 +220,8 @@ def test_documents_are_proposed_for_confirmation_end_to_end(knowledge):
     assert confirmed.formular['zu_bestaetigen'] == 0 and assistant.inputs == []
 
     done = run(chat.continue_flow(session, user, store.flow, 'Meine Telefonnummer ist 0660 1234567', None))
-    assert done.formular['vollstaendig'] is True and store.flow is None
+    assert done.formular['vollstaendig'] is True and store.flow['schritt'] == 'senden'
+    assert done.vorschlaege and done.vorschlaege[0].startswith('An ') and done.vorschlaege[0].endswith(' senden')
     _, data = knowledge.private.get_pdf(session, done.formular['file_ref'])
     values = read_values(data)
     assert values['Familienname'] == 'Muster' and values['Vorname'] == 'Maria' and values['Telefon']

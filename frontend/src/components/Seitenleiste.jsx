@@ -1,4 +1,4 @@
-import { ALargeSmall, Brain, Check, ChevronsUpDown, FileText, FolderOpen, LogOut, PanelLeftClose, Pencil, SquarePen, Trash2 } from 'lucide-react'
+import { ALargeSmall, Brain, Check, ChevronsUpDown, FileText, FolderOpen, LogOut, PanelLeftClose, Pencil, Send, SquarePen, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { gruppiereNachDatum } from '../chats.js'
 import { initialen } from '../konto.js'
@@ -23,6 +23,7 @@ export default function Seitenleiste({
   praesentation,
   onGedaechtnis,
   onDokumente,
+  onGesendete,
   onAbmelden,
 }) {
   const gruppen = gruppiereNachDatum(chats)
@@ -77,6 +78,7 @@ export default function Seitenleiste({
           konto={konto}
           onGedaechtnis={onGedaechtnis}
           onDokumente={onDokumente}
+          onGesendete={onGesendete}
           hatChats={chats.length > 0}
           grosseSchrift={grosseSchrift}
           onSchriftUmschalten={onSchriftUmschalten}
@@ -181,6 +183,7 @@ function KontoMenue({
   konto,
   onGedaechtnis,
   onDokumente,
+  onGesendete,
   hatChats,
   grosseSchrift,
   onSchriftUmschalten,
@@ -239,6 +242,17 @@ function KontoMenue({
           >
             <FolderOpen aria-hidden="true" />
             Meine Dokumente
+          </button>
+          <button
+            type="button"
+            className="menue-eintrag"
+            onClick={() => {
+              setOffen(false)
+              onGesendete()
+            }}
+          >
+            <Send aria-hidden="true" />
+            Gesendete Dokumente
           </button>
           <button type="button" className="menue-eintrag" aria-pressed={grosseSchrift} onClick={onSchriftUmschalten}>
             <ALargeSmall aria-hidden="true" />
