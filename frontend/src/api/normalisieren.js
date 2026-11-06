@@ -156,6 +156,8 @@ export function normalisiereFrage(antwort) {
     gedaechtnis: ausGedaechtnis(antwort?.gedaechtnis),
     // Im Chat vorbereiteter PDF-Entwurf (Formular)
     formular: ausFormular(antwort?.formular),
+    // Fester Wegweiser bei Beschwerden (Hausarzt → Facharzt, 1450, 144), kein KI-Text und keine Quelle
+    wegweiser: typeof antwort?.wegweiser === 'string' ? antwort.wegweiser : '',
     modell: antwort?.modell ?? null,
     hinweis: antwort?.hinweis ?? '',
   }

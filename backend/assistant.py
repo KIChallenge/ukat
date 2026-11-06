@@ -38,7 +38,9 @@ def normalize(text: str) -> str:
 
 
 def medical_request(question: str) -> bool:
-    return bool(re.search(r'welche diagnose|was habe ich|welches medikament|welche dosis|therapie empfehlen', question, re.I))
+    """Diagnosis, findings, risk, medication, dosage or therapy decisions (see backend.safety)."""
+    from backend.safety import medical_decision
+    return medical_decision(question)
 
 
 class AzureAssistant:
@@ -154,10 +156,11 @@ class AzureAssistant:
             raise HTTPException(502, 'Die KI-Antwort konnte nicht verarbeitet werden.') from None
 
     async def answer(self, question: str, hits: list[EvidenceHit], *, usage_meter:UsageMeter|None=None,
-                     sprache='de', leichte_sprache=False) -> AnswerResponse:
+                     sprache='de', leichte_sprache=False, medical_quotes=False) -> AnswerResponse:
+        """medical_quotes: the demo chat may show verified quotes for a medical question (no paraphrase)."""
         if not hits:
             return unknown()
-        if medical_request(question):
+        if medical_request(question) and not medical_quotes:
             return unknown('Medizinische Diagnosen und Therapieentscheidungen gehören zu den zuständigen Gesundheitsberufen.')
         sources = {f'Q{i}': hit for i, hit in enumerate(hits, 1)}
         evidence = [{'id': sid, 'title': h.title, 'excerpt': h.excerpt, 'citation': h.citation}
@@ -174,7 +177,7 @@ class AzureAssistant:
             'Erhalte Bedingungen und Einschränkungen; nenne belegte nächste Schritte, '
             'sofern die ausgewählten Aussagen solche enthalten. Nenne regionale '
             'Einschränkungen ausdrücklich und behaupte bei unbekanntem Wohnort keine '
-            'individuelle Zuständigkeit. '
+            'individuelle Zuständigkeit. Stelle keine Fragen und biete keine weiteren Auskünfte an. '
             'Originalbelege weder übersetzen noch ändern. Bei fehlenden Belegen erklaerung leer lassen. '
             + ('Nutze einfache Wörter und kurze Sätze; erkläre Fachwörter. ' if leichte_sprache else '')
         ) if personalised else ''

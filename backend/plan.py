@@ -59,6 +59,9 @@ SYSTEM = (
     'Status: open = noch nicht begonnen; in_progress = im Gespräch begonnen; done = laut Gespräch erledigt, '
     'etwa weil die Person es gesagt oder die offene Angabe beantwortet hat; skipped = die Person braucht den '
     'Schritt laut Gespräch nicht. Setze done oder skipped nur, wenn das Gespräch es zeigt. '
+    'Ein Schritt „Zuständige Stelle klären“ ist erst done, wenn die letzte Antwort des Lotsen die zuständige Stelle '
+    'für diese Person nennt; eine bloße Orts- oder Bundeslandangabe der Person reicht dafür nicht. '
+    'unterlagen ist erst done, wenn die Person sagt, dass sie die Unterlagen hat – eine Aufzählung reicht nicht. '
     'zusammenfassung: ein bis drei kurze Sätze in Sie-Form, was in diesem Schritt bisher geschehen oder geklärt ist '
     'und was noch fehlt. Leer lassen, wenn noch nichts geschehen ist. Keine Anspruchszusagen, keine Beträge, '
     'keine Diagnosen, Symptome, Medikamente, Therapien, Namen, Adressen oder Versicherungsnummern. '
@@ -237,10 +240,25 @@ CLARIFY_PREFIX = 'rueckfrage-'
 DONT_KNOW = re.compile(r'wei(ß|ss)\s+(ich\s+)?nicht|unbekannt|keine ahnung', re.I)
 
 
+def _fold(text: str) -> str:
+    return ' '.join(text.casefold().split()) if isinstance(text, str) else ''
+
+
 def add_clarification(plan: dict, question: str) -> dict:
-    """A clarification the Lotse asks becomes a Klären step at once, without a model call."""
+    """A clarification the Lotse asks becomes a Klären step at once, without a model call.
+
+    The same question asked again reopens its existing step instead of adding a duplicate.
+    """
     title = _safe(_clean(question, TITLE_CHARS))
-    if not title or len(plan['steps']) >= MAX_STEPS:
+    if not title:
+        return plan
+    same = next((s for s in plan['steps'] if s['kind'] == 'klaeren' and _fold(s['title']) == _fold(title)), None)
+    if same is not None:
+        if same['status'] == 'in_progress':
+            return plan
+        steps = [{**s, 'status': 'in_progress', 'summary': ''} if s is same else s for s in plan['steps']]
+        return {'version': plan['version'] + 1, 'steps': steps}
+    if len(plan['steps']) >= MAX_STEPS:
         return plan
     used = {s['id'] for s in plan['steps']}
     n = 1
@@ -250,19 +268,120 @@ def add_clarification(plan: dict, question: str) -> dict:
     return {'version': plan['version'] + 1, 'steps': [*plan['steps'], new]}
 
 
-def answer_clarifications(plan: dict, reply: str) -> dict:
+QUESTION_START = re.compile(r'^(wie|wo|wann|warum|wieso|weshalb|was|welche[rsmn]?|wer|wem|wen|woher|wohin|kann|'
+                            r'kannst|koennen|können|darf|muss|soll|ist|sind)\b', re.I)
+
+
+def answers_clarification(reply: str, options=()) -> bool:
+    """Does this message answer the open question? A chosen option or a short statement does;
+    a new question or a longer, unrelated message does not (the step then stays open)."""
+    text = _fold(reply).strip(' .!')
+    if not text:
+        return False
+    if any(_fold(o).strip(' .!') == text for o in options):
+        return True
+    return not text.endswith('?') and not QUESTION_START.match(text) and len(text.split()) <= 8
+
+
+def answer_clarifications(plan: dict, reply: str, options=()) -> dict:
     """The next message answers the open clarification steps (done, or skipped for "weiß ich nicht")."""
     open_steps = [s for s in plan['steps'] if s['id'].startswith(CLARIFY_PREFIX) and s['status'] == 'in_progress']
     if not open_steps:
         return plan
     if DONT_KNOW.search(reply):
         status, summary = 'skipped', 'Nicht bekannt. Der Lotse sucht ohne diese Angabe weiter.'
-    else:
+    elif answers_clarification(reply, options):
         answer = _safe(_clean(reply, 120))
         status, summary = 'done', f'Ihre Antwort: „{answer}“' if answer else 'Beantwortet.'
+    else:
+        return plan
     ids = {s['id'] for s in open_steps}
     steps = [{**s, 'status': status, 'summary': summary} if s['id'] in ids else s for s in plan['steps']]
     return {'version': plan['version'] + 1, 'steps': steps}
+
+
+FORM_PREFIX = 'formular-'
+
+
+def form_progress(plan: dict, stage: str, *, form_id: str = '', title: str = '', filled: int = 0,
+                  missing: int = 0) -> dict:
+    """Steps of preparing a form in the chat, from the form flow (no model call).
+
+    stage: waehlen (which form?), angaben (form chosen, which data?), entwurf (draft with
+    missing fields), fertig (draft complete or finished), abgebrochen (flow cancelled).
+    The fill-in step uses the catalogue id antrag:<form_id>, so the PDF draft attaches to it
+    and a step already seeded from the benefit catalogue is updated instead of duplicated.
+    """
+    steps = [dict(s) for s in plan['steps']]
+    by_id = {s['id']: s for s in steps}
+    if stage == 'abgebrochen':
+        changed = [{**s, 'status': 'skipped', 'summary': 'Formularvorbereitung abgebrochen.'}
+                   if s['id'].startswith(FORM_PREFIX) and s['status'] in ('open', 'in_progress') else s for s in steps]
+        return {'version': plan['version'] + 1, 'steps': changed} if changed != steps else plan
+    chosen = bool(form_id)
+    name = _clean(title, TITLE_CHARS - 9) if title else ''
+    fill_id = f'antrag:{form_id}' if chosen else f'{FORM_PREFIX}ausfuellen'
+    slot = None
+    if chosen:
+        # The placeholder becomes the real form step, at the same position.
+        slot = next((i for i, s in enumerate(steps) if s['id'] == f'{FORM_PREFIX}ausfuellen'), None)
+        steps = [s for s in steps if s['id'] != f'{FORM_PREFIX}ausfuellen']
+        by_id = {s['id']: s for s in steps}
+    fill_status = {'waehlen': 'open', 'angaben': 'open', 'entwurf': 'in_progress', 'fertig': 'done'}[stage]
+    fill_summary = {'entwurf': f'Ein PDF-Entwurf liegt vor: {filled} Angaben eingetragen, {missing} fehlen noch.',
+                    'fertig': 'Der PDF-Entwurf ist fertig. Bitte prüfen Sie ihn.'}.get(stage, '')
+    wanted = [
+        (f'{FORM_PREFIX}waehlen', 'klaeren', 'Formular auswählen', 'in_progress' if stage == 'waehlen' else 'done',
+         f'Gewählt: „{name}“.' if chosen else '', ''),
+        (f'{FORM_PREFIX}angaben', 'klaeren', 'Angaben für das Formular sammeln',
+         {'waehlen': 'open', 'angaben': 'in_progress', 'entwurf': 'in_progress', 'fertig': 'done'}[stage],
+         {'entwurf': f'{missing} Angaben fehlen noch.' if missing else 'Bitte die übernommenen Angaben bestätigen.',
+          'fertig': 'Die Angaben sind eingetragen.'}.get(stage, ''), ''),
+        (fill_id, 'antrag', f'Antrag: {name}' if chosen else 'Formular ausfüllen', fill_status, fill_summary, form_id),
+    ]
+    has_submit = any(s['kind'] == 'erledigen' and s['ref'].get('form_id') == form_id for s in steps) if chosen else False
+    if not has_submit:
+        wanted.append((f'{FORM_PREFIX}einreichen', 'erledigen', 'Prüfen, unterschreiben und einreichen', 'open', '', form_id))
+    for id_, kind, title_, status, summary, fid in wanted:
+        current = by_id.get(id_)
+        if current is not None:
+            if current['status'] == 'done' and status != 'done' and id_ == f'{FORM_PREFIX}einreichen':
+                continue  # the person already reported submitting
+            current.update(status=status, summary=_safe(_clean(summary, SUMMARY_CHARS)) or current['summary'],
+                           title=current['title'] if current['source'] == 'catalog' and id_ == fill_id else _clean(title_, TITLE_CHARS))
+            if fid:
+                current['ref'] = {**current['ref'], 'form_id': fid}
+        elif len(steps) < MAX_STEPS:
+            new = step(id_, kind, title_, status=status, summary=summary, form_id=fid, source='agent')
+            if id_ == fill_id and slot is not None:
+                steps.insert(slot, new)
+            else:
+                steps.append(new)
+            by_id[id_] = new
+    return {'version': plan['version'] + 1, 'steps': steps} if steps != plan['steps'] else plan
+
+
+STATUS_QUESTION = re.compile(r'\b(wo stehe ich|wie weit bin ich|was ist (jetzt )?(noch )?offen|was fehlt (mir |jetzt )?noch|'
+                             r'was (muss|sollte|soll) ich (als naechstes|als nächstes|jetzt noch|noch) (tun|machen|erledigen)|'
+                             r'(mein|meinen|der|den) (stand|fortschritt|plan|schrittplan)\b|welche schritte (sind )?(noch )?offen)',
+                             re.I)
+_STATUS_WORDS = {'done': 'erledigt', 'in_progress': 'in Arbeit', 'open': 'offen', 'skipped': 'nicht nötig'}
+
+
+def status_reply(plan: dict, message: str) -> str | None:
+    """'Wo stehe ich?' is answered from the session's own plan, not from the knowledge base."""
+    if not plan['steps'] or not STATUS_QUESTION.search(_fold(message)):
+        return None
+    pending = [s for s in plan['steps'] if s['status'] in ('in_progress', 'open')]
+    done = [s for s in plan['steps'] if s['status'] == 'done']
+    lines = ['So steht Ihr Plan (nach Ihren Angaben im Gespräch):', '']
+    for s in [*pending, *done]:
+        line = f'- **{s["title"]}** – {_STATUS_WORDS[s["status"]]}'
+        if s['summary']:
+            line += f': {s["summary"]}'
+        lines.append(line)
+    lines += ['', f'Als Nächstes: **{pending[0]["title"]}**.' if pending else 'Alle Schritte sind erledigt.']
+    return '\n'.join(lines)
 
 
 def with_artifacts(plan: dict, artifacts: dict | None) -> dict:
