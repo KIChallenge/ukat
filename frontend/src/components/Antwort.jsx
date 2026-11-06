@@ -127,6 +127,8 @@ function Schnellantworten({ antworten, gesperrt, onWahl, label, folgefragen = fa
 function BelegteAntwort({ nachricht, gesperrt, onSchnellantwort, onWiederholen }) {
   const { daten, demo } = nachricht
   const belegt = daten.status === 'belegt'
+  // Erklärung eines eigenen Dokuments: keine Wissensquellen, das Dokument selbst ist die Grundlage
+  const dokument = daten.status === 'dokument'
   const quellenIds = daten.quellen.map((quelle) => quelle.id)
   // Ohne Erklärung sind die Quellen mit den Zitaten der eigentliche Inhalt, also gleich offen
   const [quellenOffen, setQuellenOffen] = useState(!daten.erklaerung?.text)
@@ -148,9 +150,9 @@ function BelegteAntwort({ nachricht, gesperrt, onSchnellantwort, onWiederholen }
 
   return (
     <article dir="auto" className="antwort" aria-label="Antwort des SV-Lotsen">
-      {(!belegt || demo) && (
+      {((!belegt && !dokument) || demo) && (
         <p className="antwort__status">
-          {!belegt && (
+          {!belegt && !dokument && (
             <span className="abzeichen abzeichen--offen">
               <Info aria-hidden="true" /> Nicht belegt
             </span>
@@ -163,6 +165,12 @@ function BelegteAntwort({ nachricht, gesperrt, onSchnellantwort, onWiederholen }
         <p className="antwort__wegweiser" role="note">
           <Signpost aria-hidden="true" />
           <span>{daten.wegweiser}</span>
+        </p>
+      )}
+      {dokument && daten.erklaerteDokumente?.length > 0 && (
+        <p className="antwort__dokumente">
+          <FileText aria-hidden="true" />
+          <span>{daten.erklaerteDokumente.map(beschreibeDokument).join(' · ')}</span>
         </p>
       )}
       <AntwortText daten={daten} quellenIds={quellenIds} onVerweis={zeigeQuelle} />
@@ -179,7 +187,7 @@ function BelegteAntwort({ nachricht, gesperrt, onSchnellantwort, onWiederholen }
         />
       )}
 
-      {!belegt && <QuellenSuche frage={nachricht.frage} />}
+      {!belegt && !dokument && <QuellenSuche frage={nachricht.frage} />}
 
       <div className="aktionen">
         <KopierKnopf text={daten.erklaerung?.text || daten.antwort} />
@@ -215,7 +223,9 @@ function AntwortText({ daten, quellenIds, onVerweis }) {
   if (!text) return null
   return (
     <>
-      {daten.erklaerung?.text && <KiErklaerungLabel hinweis={daten.erklaerung.hinweis} />}
+      {daten.erklaerung?.text && (
+        <KiErklaerungLabel hinweis={daten.erklaerung.hinweis} vergleich={daten.status === 'dokument' ? DOKUMENT_VERGLEICH : undefined} />
+      )}
       <Markdown text={text} quellenIds={quellenIds} onVerweis={onVerweis} />
     </>
   )
@@ -225,13 +235,24 @@ function AntwortText({ daten, quellenIds, onVerweis }) {
 // Den ausführlichen Hinweis des Backends zeigt der Tooltip und liest der Screenreader vor.
 export const KI_HINWEIS = 'Freie Umschreibung, kein Originalzitat. Kann Fehler enthalten; maßgeblich sind die Originalquellen.'
 
-export function KiErklaerungLabel({ hinweis }) {
+export const DOKUMENT_VERGLEICH = 'bitte mit Ihrem Dokument vergleichen'
+
+// „Bildgebungsbefund vom 06.08.2023“; ohne Datum der Dateiname
+function beschreibeDokument({ art, datum, datei }) {
+  if (datum) {
+    const [jahr, monat, tag] = datum.split('-')
+    return tag ? `${art} vom ${tag}.${monat}.${jahr}` : `${art} vom ${datum}`
+  }
+  return datei ? `${art} (${datei})` : art
+}
+
+export function KiErklaerungLabel({ hinweis, vergleich = 'bitte mit den Quellen vergleichen' }) {
   const text = hinweis || KI_HINWEIS
   return (
     <p className="ki-erklaerung" title={text}>
       <Sparkles aria-hidden="true" />
       <span className="ki-erklaerung__label">KI-Erklärung</span>
-      <span aria-hidden="true">·</span> bitte mit den Quellen vergleichen
+      <span aria-hidden="true">·</span> {vergleich}
       <span className="sr-only">. {text}</span>
     </p>
   )

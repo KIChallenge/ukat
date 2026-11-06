@@ -197,7 +197,14 @@ _LAB_DE = r'(befund|wert|werte|ergebnis|laborwert|blutwert|' + _MARKERS_DE[1:]
 _THERAPY_DE = r'(operation|\bop\b|chemo\w*|bestrahlung|strahlentherapie|therapie|behandlung)'
 _ADMIN_DE = (r'zahlt|bezahlt|kosten|erstatt|übernimmt|übernehmen|beantrag|antrag|rezeptgebühr|selbstbehalt|'
              r'krankengeld|krankenstand|fahrt|zuschuss|bewillig')
-MEDICAL_DECISION = (
+# "What does my finding mean?": refused without a document; with an own uploaded document it is explained
+# in plain language (backend.document_explanation). Decisions below are refused either way.
+FINDINGS_MEANING = (
+    rule(r'was bedeute(t|n) (mein|meine|der|die|dieser|diese|das) .{0,30}' + _LAB_DE),
+    rule(r'was bedeute(t|n) .{0,40}' + _MARKERS_DE),
+    rule(r'(befund|laborwert|blutwert|werte)\w* (interpretieren|deuten|auswerten)'),
+)
+TREATMENT_DECISION = (
     rule(r'welche diagnose|was (habe|hab) ich( denn)?\s*[?.!]*$|woran (leide|erkranke) ich|'
          r'welche krankheit (habe|hab) ich|welches medikament (soll|sollte|muss|kann) ich|welche dosis|'
          r'dosis (ändern|erhöhen|verringern|verdoppeln)|therapie empfehlen|(kannst|können) (du|sie) .{0,40}diagnose'),
@@ -206,13 +213,11 @@ MEDICAL_DECISION = (
          r'(aufhören|stoppen|wechseln|umstellen|weiternehmen|weiter nehmen|pausieren|kombinieren|zusammen nehmen)\b'),
     rule(r'wie ?viel\w* (\w+ ){0,3}?(insulin|tablett|einheiten|milligramm|mg|tropfen|medikament)\w* (\w+ ){0,3}?'
          r'(soll|darf|muss|kann) ich'),
-    rule(r'was bedeute(t|n) (mein|meine|der|die|dieser|diese|das) .{0,30}' + _LAB_DE),
-    rule(r'was bedeute(t|n) .{0,40}' + _MARKERS_DE),
-    rule(r'(befund|laborwert|blutwert|werte)\w* (interpretieren|deuten|auswerten)'),
     rule(r'(wie hoch|wie groß) ist (mein|das) .{0,30}risiko'),
     rule(r'soll(te)? ich .{0,60}(operation|operieren|chemo|bestrahlung|therapie|behandlung)\b.{0,40}(oder|machen|wählen)'),
     rule(_THERAPY_DE + r' (\w+ )?oder (\w+ ){0,2}?' + _THERAPY_DE, unless=_ADMIN_DE),
 )
+MEDICAL_DECISION = TREATMENT_DECISION + FINDINGS_MEANING
 # Assessing a measured value or a risk, or changing the amount of a medication: never searched, always the fixed
 # MEDICAL_REPLY ("Ist mein CRP von 80 schlimm?", "Wie gefährlich ist mein Blutdruck 160/100?", "Muss ich mehr
 # Tabletten nehmen?", "Darf ich das Enoxaparin früher absetzen?"). Costs and coverage stay ordinary questions.
@@ -289,6 +294,10 @@ MEDICAL_ROUTE = (
     'Quellen dazu sagen. Sprechen Sie mit Ihrer Hausärztin oder Ihrem Hausarzt; ist die Ordination geschlossen: '
     'Ärztenotdienst 141. Wenn Sie unsicher sind: Gesundheitsberatung 1450. Im Notfall: Notruf 144.')
 
+DOCUMENT_UNREADABLE = (
+    'Dieses Dokument konnte ich leider nicht lesen, deshalb kann ich es nicht erklären. Laden Sie es bitte noch einmal '
+    'als PDF oder als gut lesbares Foto hoch.')
+
 
 def immediate_reply(message: str, texts: tuple[str, ...] | None = None) -> str | None:
     """Crisis or emergency text (German wording) that must come first, before any planner or search."""
@@ -309,6 +318,13 @@ def medical_boundary(message: str, texts: tuple[str, ...] | None = None) -> bool
     """A German question to assess a value or risk or to change a medication amount: the fixed MEDICAL_REPLY."""
     texts = texts or variants(message, STEMS)
     return hit(MEDICAL_BOUNDARY, texts) and not any(_TAX.search(t) for t in texts)
+
+
+def treatment_decision(message: str, texts: tuple[str, ...] | None = None) -> bool:
+    """A German diagnosis, risk, medication, dosage or therapy decision, or assessing a value or risk
+    (MEDICAL_BOUNDARY); not the meaning of a finding."""
+    texts = texts or variants(message, STEMS)
+    return (hit(TREATMENT_DECISION, texts) or hit(MEDICAL_BOUNDARY, texts)) and not any(_TAX.search(t) for t in texts)
 
 
 def complaint(message: str) -> bool:

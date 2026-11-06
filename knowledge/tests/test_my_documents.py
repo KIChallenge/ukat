@@ -79,3 +79,31 @@ def test_linked_session_sees_user_documents_and_they_do_not_expire(mine):
     mine.private.conn.commit()
     assert len(mine.user_documents("anna")["documents"]) == 1
     assert mine.call("list_documents", {}, session="chat-session-0000002")["documents"] == []
+
+
+def test_document_text_is_redacted_and_scoped(mine):
+    up = mine.upload_user_document("anna", "brief.pdf", "application/pdf", letter_pdf())
+    doc = mine.user_document_text("anna", up["document_id"])
+    assert doc["art"] == "Entlassungsbrief" and doc["status"] == "ready" and len(doc["seiten"]) == 2
+    text = "\n".join(doc["seiten"])
+    assert "Bronchialkarzinom" in text and "Pflegegeld" in text
+    for personal in ("Erna", "Muster", "02.05.1940", "Teststraße", "1100"):
+        assert personal not in text
+    assert mine.user_document_text("bert", up["document_id"])["error"]["code"] == "not_found"
+    assert mine.user_document_text("anna", "doc_ffffffffffffffff")["error"]["code"] == "not_found"
+
+
+def test_elga_header_is_redacted(mine):
+    up = mine.upload_user_document("anna", "befund.pdf", "application/pdf", make_pdf(ELGA))
+    text = "\n".join(mine.user_document_text("anna", up["document_id"])["seiten"])
+    assert "Bildgebende Diagnostik" in text
+    for personal in ("Eva", "Beispiel", "01.01.1990", "1234010190"):
+        assert personal not in text
+
+
+def test_names_are_blanked_case_sensitively():
+    from sv_knowledge.tools.my_documents import redact
+    facts = [{"type": "identity", "key": "person.given_name", "value": "Max"},
+             {"type": "identity", "key": "person.family_name", "value": "Testmann"}]
+    (text,) = redact(["Max Testmann\nKonkremente max. 9 mm"], facts)
+    assert text == "[entfernt] [entfernt]\nKonkremente max. 9 mm"

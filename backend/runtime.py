@@ -96,6 +96,9 @@ class LibraryRuntime:
     def user_document_context(self,user,attached,query):
         return self._knowledge().user_document_context(user,list(attached),query)
 
+    def user_document_text(self,user,document_id):
+        return self._knowledge().user_document_text(user,document_id)
+
     def link_session_user(self,session,user):
         self._knowledge().link_session_user(session,user)
 

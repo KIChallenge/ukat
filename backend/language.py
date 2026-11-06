@@ -270,6 +270,17 @@ _SAFETY = {
               'بالألمانية). تحدث مع طبيب الأسرة (Hausärztin/Hausarzt)؛ إذا كانت العيادة مغلقة: خدمة الطبيب المناوب '
               '141 (Ärztenotdienst). إذا لم تكن متأكداً: الاستشارة الصحية 1450 (Gesundheitsberatung). في حالة '
               'الطوارئ: رقم الطوارئ 144 (Notruf).'}),
+    safety.DOCUMENT_UNREADABLE: _bks({
+        'en': 'Unfortunately I could not read this document, so I cannot explain it. Please upload it again as a PDF '
+              'or as a clearly readable photo.',
+        'tr': 'Maalesef bu belgeyi okuyamadım, bu yüzden açıklayamıyorum. Lütfen PDF olarak veya net okunabilen bir '
+              'fotoğraf olarak tekrar yükleyin.',
+        'uk': 'На жаль, я не зміг прочитати цей документ, тому не можу його пояснити. Будь ласка, завантажте його ще '
+              'раз як PDF або як добре читабельне фото.',
+        'bs': 'Nažalost, ovaj dokument nisam mogao pročitati, pa ga ne mogu objasniti. Molimo postavite ga ponovo kao '
+              'PDF ili kao dobro čitljivu fotografiju.',
+        'ar': 'للأسف لم أتمكن من قراءة هذا المستند، لذلك لا أستطيع شرحه. يرجى تحميله مرة أخرى بصيغة PDF أو كصورة '
+              'واضحة.'}),
 }
 
 _TEXTS = {
@@ -589,6 +600,20 @@ def medical_part(message: str) -> str | None:
     if len(rest) == len(sentences) or not any(len(_WORD.findall(s)) >= 3 for s in rest):
         return None
     return ' '.join(rest)
+
+
+# Position of the "what does my result mean" rule in _MEDICAL: with an own uploaded document that question is
+# explained (backend.document_explanation); every other medical rule is a decision and stays refused.
+_FINDINGS_RULE = {'en': 2, 'tr': 1, 'bs': 1, 'uk': 1, 'ar': 1}
+
+
+def treatment_decision(message: str) -> bool:
+    """Diagnosis, risk, medication, dosage or therapy decision in any language; not the meaning of a finding."""
+    texts = safety.variants(message, _STEMS)
+    if safety.treatment_decision(message, texts) or any(safety.hit(rules, texts) for rules in _BOUNDARY.values()):
+        return True
+    return any(safety.hit(tuple(r for i, r in enumerate(rules) if i != _FINDINGS_RULE.get(code)), texts)
+               for code, rules in _MEDICAL.items())
 
 
 def translate(german: str | None, language: str) -> str | None:

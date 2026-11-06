@@ -18,7 +18,7 @@ from backend.tables import table_note, with_table_note, without_place_claims
 from backend.assistant import medical_request, unknown
 from backend.models import AnswerResponse, Clarification, QuestionRequest, Explanation
 from backend.planner import Plan, plan_turn
-from backend import vorsorge
+from backend import document_explanation, vorsorge
 from backend.appointment import AppointmentChat, Search, with_found
 from backend.style import session_style
 from backend.plan import (CONTEXT, add_clarification, add_exclusions, answer_clarifications, apply_exclusions,
@@ -28,7 +28,7 @@ from backend.plan import (CONTEXT, add_clarification, add_exclusions, answer_cla
 from backend.traeger import carrier_note, explanation_rule, person_carrier
 from backend.language import (alarm, boundary, detect, initial, localize_answer, medical as medical_language,
     medical_part, translate)
-from backend.safety import MEDICAL_PART, MEDICAL_REPLY, MEDICAL_ROUTE, ROUTE, complaint
+from backend.safety import DOCUMENT_UNREADABLE, MEDICAL_PART, MEDICAL_REPLY, MEDICAL_ROUTE, ROUTE, complaint
 from backend.scope import NOT_FOUND_REPLY, SUGGESTIONS, scope_reply
 from backend.runtime import DemoExecutor, LibraryRuntime
 from backend.tool_service import ToolService
@@ -198,6 +198,47 @@ class DemoAPI:
             return 'abgebrochen',{}
         return None,{}
 
+    async def explain_documents(self,request,principal,user,ids,prompt,history,memories,language,plan,meter,deadline):
+        """Plain-language explanation of own documents: (event, data) pairs, last ('answer', AnswerResponse)."""
+        from backend.streaming import without_questions
+        docs=[d for d in [await self.documents.text(user,i) for i in ids] if d]
+        meta=[{k:d[k] for k in ('id','datei','art','datum') if d.get(k)} for d in docs]
+        readable=[d for d in docs if d.get('status')=='ready' and any(p.strip() for p in d.get('seiten') or [])]
+        if not readable:
+            answer=self.direct(DOCUMENT_UNREADABLE)
+            answer.erklaerte_dokumente=meta
+            yield 'answer',answer
+            return
+        detail,simple=session_style(history,prompt.frage,memories,plan.detail if plan else 'normal',
+                                    prompt.leichte_sprache or bool(plan and plan.simple))
+        explanation=Explanation(text='',sprache=language,leichte_sprache=simple,hinweis=document_explanation.HINWEIS)
+        yield 'status',{'phase':'dokument_erklaerung','text':'Ich erkläre Ihr Dokument.','hinweis':explanation.hinweis}
+        try:
+            async with asyncio.timeout_at(deadline-self.FINISH_SECONDS):
+                async with aclosing(document_explanation.stream(self.assistant,prompt.frage,readable,meter=meter,
+                        sprache=language,leichte_sprache=simple,detailtiefe=detail,
+                        betroffene_person=plan.person if plan else '')) as deltas:
+                    async for delta in deltas:
+                        if not self.store.is_active(principal) or await request.is_disconnected():
+                            raise HTTPException(401,'Demo-Sitzung wurde beendet.')
+                        explanation.text+=delta
+                        yield 'explanation_delta',{'text':delta}
+        except TimeoutError:
+            logging.getLogger(__name__).warning('Document explanation exceeded the turn budget.')
+            explanation.text=''
+        explanation.text=without_questions(explanation.text)
+        if not explanation.text:
+            answer=self.direct(document_explanation.FAILED)
+            answer.erklaerte_dokumente=meta
+            yield 'answer',answer
+            return
+        if language!='de' and detect(explanation.text)=='de':
+            explanation.sprache='de'
+        has_hints=any(d.get('hinweise') for d in docs)
+        yield 'answer',AnswerResponse(status='dokument',antwort=explanation.text,quellen=[],aussagen=[],
+            modell=self.assistant.settings.openai_model,erklaerung=explanation,
+            erklaerte_dokumente=meta,vorschlaege=document_explanation.suggestions(language,has_hints))
+
     async def events(self,request,prompt,principal,release=None,user=None):
         from backend.streaming import stream_explanation, without_questions
         meter=UsageMeter()
@@ -254,15 +295,17 @@ class DemoAPI:
                 # Emergencies first; then "Wo stehe ich?" from the plan, unless a form is being prepared.
                 flow_before=None if urgent else self.store.form_flow(principal)
                 appointment_before=None if urgent else self.store.appointment_flow(principal)
+                # „Erklär mir meinen Befund“: the own document is read and explained, no knowledge search.
+                explain_ids=[] if urgent else document_explanation.request(prompt.frage,prompt.dokumente,history,documents)
                 progress=None if urgent or flow_before is not None else status_reply(steps_plan,prompt.frage)
-                form_answer=None if urgent or progress else await self.form_turn(principal,user,prompt.frage,meter,[m['text'] for m in memories])
+                form_answer=None if urgent or progress or explain_ids else await self.form_turn(principal,user,prompt.frage,meter,[m['text'] for m in memories])
                 if form_answer is not None:
                     form_stage=self.form_stage(flow_before,self.store.form_flow(principal),form_answer,prompt.frage)
                     # A form request ends an appointment search that is still open.
                     self.store.save_appointment_flow(principal,None)
                 # „Ich möchte einen Arzttermin“: kind, place and time, then a search on fixed sources.
                 appointment=None
-                if not (urgent or progress or form_answer is not None):
+                if not (urgent or progress or form_answer is not None or explain_ids):
                     appointment=await self.appointments.turn(principal,prompt.frage,memories,steps_plan,history)
                 if ((form_answer is not None and flow_before is None)
                         or (appointment is not None and appointment.answer is not None and appointment_before is None)):
@@ -270,24 +313,26 @@ class DemoAPI:
                     steps_plan=resolve_clarification(steps_plan,'themenwechsel',language=language)
                 document_notes=[f"{d['art']} ({d['datei']}): "+' '.join(h['hinweis'] for h in d['hinweise'])
                                 for d in (documents or {}).get('dokumente',[]) if d['hinweise']]
-                beschwerden=complaint(prompt.frage)
+                beschwerden=complaint(prompt.frage) and not explain_ids
                 # An SV question with a medical one: the SV sentences are answered, the medical part is named.
-                teil=medical_part(prompt.frage)
+                teil=None if explain_ids else medical_part(prompt.frage)
                 frage=teil or prompt.frage
-                medizin=medical_request(frage)
+                medizin=medical_request(frage) and not explain_ids
                 # Assessing a value or risk, changing a medication amount: the fixed text, never a search.
                 grenze=medizin and boundary(frage)
                 if medizin and not (explicit or confident):
                     # "Should I stop taking metformin?" skips the planner: the medical words tell the language.
                     language,confident=medical_language(prompt.frage) or language,True
                 # Out-of-scope topics and pasted instructions get a fixed scope text instead of a search.
-                outside=None if urgent or progress or form_answer is not None else scope_reply(prompt.frage)
+                outside=None if urgent or progress or form_answer is not None or explain_ids else scope_reply(prompt.frage)
                 if urgent:
                     answer=self.direct(urgent)
                 elif progress:
                     answer=self.direct(progress)
                 elif form_answer is not None:
                     answer=form_answer
+                elif explain_ids:
+                    answer=None  # streamed below
                 elif isinstance(appointment.answer,Search):
                     search=appointment.answer
                     question=search.question
@@ -360,6 +405,10 @@ class DemoAPI:
                     plan.detail,plan.simple=session_style(history,prompt.frage,memories,plan.detail,plan.simple)
                     language=plan.language
                     mark('planer')
+                    if plan.document and documents and not medizin:
+                        # The planner recognised a request to explain an own document in other words.
+                        explain_ids=document_explanation.choose(prompt.frage,prompt.dokumente,history,documents)
+                        beschwerden=False
                     if beschwerden:
                         # Complaints are always searched: the route to the right place, never a model refusal.
                         plan.reply,plan.clarification=None,None
@@ -371,7 +420,9 @@ class DemoAPI:
                             memory_update=changes
                             memories=self.memory.store.list(user)
                             yield event('gedaechtnis',changes)
-                    if plan.reply:
+                    if explain_ids:
+                        answer=None  # streamed below
+                    elif plan.reply:
                         answer=AnswerResponse(status='direkt',antwort=plan.reply,quellen=[],aussagen=[],
                             modell=self.assistant.settings.openai_model)
                     elif plan.clarification:
@@ -410,6 +461,14 @@ class DemoAPI:
                                            'Bitte stellen Sie die Frage gleich noch einmal.')
                             answer.modell=self.assistant.settings.openai_model
                         mark('auswahl')
+                if explain_ids:
+                    async for name,data in self.explain_documents(request,principal,user,explain_ids,prompt,history,
+                            memories,language,plan,meter,deadline):
+                        if name=='answer':
+                            answer=data
+                        else:
+                            yield event(name,data)
+                    mark('dokument')
                 if gathered is not None:
                     answer.modus,answer.ablauf,answer.abbruch=gathered.mode,gathered.steps,gathered.reason
                 if medizin and answer.status=='nicht_belegt':
@@ -438,7 +497,7 @@ class DemoAPI:
                 answer.sprache=language
                 if teil and answer.status!='formular':
                     answer.wegweiser=' '.join(filter(None,[translate(MEDICAL_PART,language),answer.wegweiser]))
-                if answer.status not in ('rueckfrage','formular'):
+                if answer.status not in ('rueckfrage','formular','dokument'):
                     yield event('sources',{'antwort':answer.antwort,'quellen':[q.model_dump() for q in answer.quellen],
                         'aussagen':[a.model_dump() for a in answer.aussagen]})
                 if answer.status=='belegt' and not medizin:
@@ -479,7 +538,7 @@ class DemoAPI:
                             explanation.text=checked
                         answer.erklaerung=explanation
                     mark('erklaerung')
-                if plan is not None and answer.status!='rueckfrage':
+                if plan is not None and answer.status not in ('rueckfrage','dokument'):
                     answer.vorschlaege=plan.follow_ups
                 if answer.status=='nicht_belegt' and not answer.vorschlaege:
                     answer.vorschlaege=list(SUGGESTIONS)

@@ -173,4 +173,6 @@ class AnswerResponse(BaseModel):
     gesendet: dict | None = None
     # Demo chat only: fixed route for complaints (Hausarzt → Facharzt, 1450, 144); not model text, not a source.
     wegweiser: str | None = None
+    # Demo chat only: own uploaded documents explained in this answer (id, datei, art, datum); status 'dokument'.
+    erklaerte_dokumente: list[dict] = Field(default_factory=list)
     hinweis: str = 'KI-generierte administrative Orientierung. Belegstellen werden technisch geprüft; fachliche Richtigkeit und Aktualität sind zusätzlich zu prüfen. Keine Diagnose oder Anspruchszusage.'

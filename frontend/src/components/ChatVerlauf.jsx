@@ -1,6 +1,6 @@
 import { CircleAlert, FileText } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import Antwort, { KiErklaerungLabel } from './Antwort.jsx'
+import Antwort, { DOKUMENT_VERGLEICH, KiErklaerungLabel } from './Antwort.jsx'
 import Markdown from './Markdown.jsx'
 
 // Eigene Texte je Phase des Streams (die Servertexte richten sich teils an Entwickler)
@@ -10,6 +10,7 @@ const PHASEN = {
   suche: 'Suche passende Quellen …',
   belege: 'Prüfe die Zitate …',
   erklaerung: 'Formuliere die Antwort …',
+  dokument_erklaerung: 'Lese Ihr Dokument …',
   plan: 'Aktualisiere Ihren Plan …',
 }
 
@@ -121,7 +122,7 @@ function Zwischenstand({ lauf }) {
     <article dir="auto" className="antwort antwort--laeuft" aria-busy="true" aria-label="Antwort wird erstellt">
       {lauf.erklaerung ? (
         <>
-          <KiErklaerungLabel />
+          <KiErklaerungLabel vergleich={lauf.phase === 'dokument_erklaerung' ? DOKUMENT_VERGLEICH : undefined} />
           <Markdown text={lauf.erklaerung} quellenIds={quellenIds} streamt />
         </>
       ) : (
