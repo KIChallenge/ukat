@@ -86,6 +86,9 @@
 .formular-karte__fehler { margin: 0.4rem 0 0; font-size: 0.85rem; color: var(--farbe-fehler); }
 
 /* Gesendete Dokumente */
-.dokument-zeile__kopf { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
+.dokument-zeile__kopf { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; min-width: 0; }
+/* Antragstitel sind lang: mehrzeilig statt „Antrag auf Pfl…“; der Status-Chip rutscht bei Bedarf darunter. */
+.dokument-zeile__kopf .dokument-zeile__name { flex: 1 1 12rem; white-space: normal; overflow-wrap: anywhere; }
+.dokument-zeile__kopf .status-chip { flex: none; }
 .gesendet-status--fehler { background: var(--farbe-fehler); color: #fff; }
 .dokument-zeile a.knopf { text-decoration: none; }

@@ -67,6 +67,25 @@ export const GAST = {
   schritte: ['Passende Leistung auswählen', 'Unterlagen sammeln', 'Zuständige Stelle kontaktieren'],
 }
 
+// Einstiege wie im Gespräch: Lebenslagen, auf die der Lotse mit Rückfragen antwortet, und eine klare Sachfrage.
+export const STANDARD_FRAGEN = [
+  'Meine Mutter braucht Hilfe im Alltag',
+  'Ich habe einen Entlassungsbrief bekommen',
+  'Ich möchte etwas für meine Gesundheit tun',
+  'Was ist Pflegegeld?',
+]
+
+// Beispielfragen auf der Willkommensseite: zuerst die der Person, die Standardfragen füllen nur auf.
+export function willkommenFragen(persona, anzahl = 4) {
+  return [...new Set([...(persona?.fragen ?? []), ...STANDARD_FRAGEN])].slice(0, anzahl)
+}
+
+// Kurze Zeile zur Lage der Person, nur aus vorhandenen Feldern; leer ohne Situation (z. B. Gast).
+export function personaZeile(persona) {
+  if (!persona?.situation) return ''
+  return [[persona.name, persona.kurz].filter(Boolean).join(', '), persona.situation].filter(Boolean).join(' – ')
+}
+
 export function findePerson(id) {
   return PERSONAS.find((person) => person.id === id) ?? (id === GAST.id ? GAST : null)
 }
