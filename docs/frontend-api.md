@@ -545,7 +545,7 @@ summary. Code: `backend/plan.py`.
 ```json
 { "version": 3, "steps": [
   { "id": "antrag:pva_pflegegeld", "kind": "antrag", "title": "Antrag: Pflegegeld",
-    "status": "in_progress", "summary": "…", "ref": { "form_id": "pva_pflegegeld" },
+    "status": "in_progress", "summary": "…", "ref": { "benefit_id": "pflegegeld", "form_id": "pva_pflegegeld" },
     "case": "pflegegeld", "source": "catalog", "artifacts": [{ "type": "draft_pdf", "ref": "d_…", "label": "PDF-Entwurf" }] } ] }
 ```
 
