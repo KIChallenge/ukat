@@ -12,6 +12,7 @@ import Eingabe from './Eingabe.jsx'
 import PlanLeiste from './PlanLeiste.jsx'
 import DokumenteDialog from './DokumenteDialog.jsx'
 import GedaechtnisDialog from './GedaechtnisDialog.jsx'
+import GesendeteDialog from './GesendeteDialog.jsx'
 import Seitenleiste from './Seitenleiste.jsx'
 import Willkommen from './Willkommen.jsx'
 import './privat/toolbar.css'
@@ -31,6 +32,7 @@ export default function ChatApp({ konto, onAbmelden, grosseSchrift, onSchriftUms
   const [schublade, setSchublade] = useState(false)
   const [gedaechtnisOffen, setGedaechtnisOffen] = useState(false)
   const [dokumenteOffen, setDokumenteOffen] = useState(false)
+  const [gesendeteOffen, setGesendeteOffen] = useState(false)
   // Angehängte Dokumente für die nächste Nachricht: { lokalId, name, status: 'laedt'|'bereit'|'fehler', id?, art?, hinweise?, fehler? }
   const [anhaenge, setAnhaenge] = useState([])
   const feldRef = useRef(null)
@@ -178,9 +180,14 @@ export default function ChatApp({ konto, onAbmelden, grosseSchrift, onSchriftUms
           setSchublade(false)
           setDokumenteOffen(true)
         }}
+        onGesendete={() => {
+          setSchublade(false)
+          setGesendeteOffen(true)
+        }}
         onAbmelden={onAbmelden}
       />
       {gedaechtnisOffen && <GedaechtnisDialog konto={konto} onClose={() => setGedaechtnisOffen(false)} />}
+      {gesendeteOffen && <GesendeteDialog konto={konto} demo={demo} onClose={() => setGesendeteOffen(false)} />}
       {dokumenteOffen && (
         <DokumenteDialog konto={konto} gesperrt={demo} onClose={() => setDokumenteOffen(false)}
           onVerwenden={dokumentVerwenden}
