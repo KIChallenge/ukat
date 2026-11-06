@@ -227,3 +227,29 @@ def test_describing_needs_with_nicht_mehr_does_not_cancel():
     from backend.form_chat import is_cancel
     assert not is_cancel('Sie kann nicht mehr allein einkaufen, kochen und sich waschen')
     assert is_cancel('Ich will das Formular nicht mehr ausfüllen') and is_cancel('abbrechen')
+
+
+@pytest.mark.parametrize('history,memories,short', [
+    (['Mutter war Bäuerin, Pension von der SVS. Wo Pflegegeld beantragen?'], [], 'SVS'),
+    ([], ['Mutter bezieht eine Pension der BVAEB'], 'BVAEB'),
+    (['Welcher Pensionsträger?', 'SVS'], [], 'SVS'),
+    # The newest statement counts; the PVA or ÖGK keeps the form's own carrier.
+    (['Pension von der SVS', 'Nein, sie bekommt die Pension von der PVA'], [], 'PVA'),
+    (['Ich bin bei der ÖGK versichert'], [], 'PVA'),
+    # Implied only (occupation): no evidence of the pension carrier, stays with the form.
+    (['Meine Mutter war Landwirtin'], [], 'PVA'),
+    ([], [], 'PVA'),
+])
+def test_pva_form_goes_to_the_pension_carrier_the_person_named(history, memories, short):
+    chat, store, _ = make([{'form_id': 'pva_pflegegeld'},
+                           {'werte': [{'id': 'person.family_name', 'wert': 'Muster'},
+                                      {'id': 'person.birth_date', 'wert': '1950-01-02'}]}])
+    store.history = lambda principal: [{'frage': q, 'antwort': {}} for q in history]
+    run(chat.start('principal', 'u:anna', 'Kannst du mir den Pflegegeld-Antrag ausfüllen?', None, memories))
+    done = run(chat.continue_flow('principal', 'u:anna', store.flow, 'Anna Muster, geboren am 2.1.1950', None))
+    assert done.vorschlaege == [f'An {short} senden']
+    assert store.flow['stelle']['empfaenger'] == ('' if short != 'PVA' else PVA_ADDRESS)
+    sent = run(chat.continue_flow('principal', 'u:anna', store.flow, f'An {short} senden', None))
+    assert store.sent[0]['institution'] == short and f'nichts wirklich an die {short}' in sent.antwort
+    if short != 'PVA':
+        assert store.sent[0]['empfaenger'] == '' and 'Friedrich-Hillegeist' not in sent.antwort

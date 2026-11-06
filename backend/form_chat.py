@@ -125,6 +125,25 @@ def recipient(address: str | None, authority: str | None = None) -> str:
     return first[:60] if first else FALLBACK_INSTITUTION
 
 
+# Pflegegeld (and other PVA forms) go to the SVS or BVAEB for their own pensioners (§ 22 BPGG); the
+# catalogue has no submission address for them, so only the short name is used.
+PENSION_CARRIERS = ('svs', 'bvaeb')
+
+
+def pension_carrier(texts) -> str | None:
+    """svs or bvaeb if the person named it (newest text first); None for PVA, ÖGK, unknown or implied only."""
+    from backend.traeger import carriers_named, person_carrier
+    for text in texts:
+        if not isinstance(text, str):
+            continue
+        if 'pva' in carriers_named(text):
+            return None   # the person named the PVA: the form's own carrier
+        carrier = person_carrier(text)
+        if carrier is not None:
+            return carrier.id if carrier.explicit and carrier.id in PENSION_CARRIERS else None
+    return None
+
+
 def send_label(flow: dict) -> str:
     return f'An {(flow.get("stelle") or {}).get("institution") or FALLBACK_INSTITUTION} senden'
 
@@ -164,8 +183,19 @@ class FormChat:
         return [{'form_id': f['form_id'], 'title': f['title'], 'purpose': f.get('purpose', '')}
                 for f in payload.get('forms', [])]
 
-    async def submission(self, principal, form_id):
-        """Where the form goes (catalog metadata only): short name, full address, first channel."""
+    def person_texts(self, principal, message='', memories=()):
+        """What the person said (this message, earlier questions, remembered facts), newest first."""
+        try:
+            history = self.store.history(principal) if hasattr(self.store, 'history') else []
+        except Exception:
+            history = []
+        return [message, *reversed([t.get('frage') for t in history]), *reversed(list(memories))]
+
+    async def submission(self, principal, form_id, carrier=None):
+        """Where the form goes (catalog metadata only): short name, full address, first channel.
+
+        A PVA form of an SVS or BVAEB pensioner goes to that carrier instead (no address in the catalogue).
+        """
         try:
             summary = await self._tool('get_form', {'form_id': form_id}, principal)
         except Exception:
@@ -175,6 +205,9 @@ class FormChat:
         address = sub.get('address') if isinstance(sub.get('address'), str) else ''
         channels = [c for c in sub.get('channels') or [] if isinstance(c, str)]
         authority = summary.get('authority') if isinstance(summary.get('authority'), str) else None
+        if authority == 'pva' and carrier in PENSION_CARRIERS:
+            return {'institution': AUTHORITY_NAMES[carrier], 'empfaenger': '',
+                    'kanal': channels[0] if channels else 'online'}
         return {'institution': recipient(address, authority), 'empfaenger': address,
                 'kanal': channels[0] if channels else 'online'}
 
@@ -513,11 +546,11 @@ class FormChat:
         flow['ausgefuellt'] = self.editable_fields(draft, flow.get('optionen'), flow.get('schluessel'), flow['gefragt'])
         return draft
 
-    async def _chosen(self, principal, user, form, meter):
+    async def _chosen(self, principal, user, form, meter, texts=()):
         keys = {}
         flow = {'schritt': 'quelle', 'form_id': form['form_id'], 'titel': form['title'],
                 'optionen': await self.choice_options(principal, form['form_id'], keys),
-                'stelle': await self.submission(principal, form['form_id'])}
+                'stelle': await self.submission(principal, form['form_id'], pension_carrier(texts))}
         flow['schluessel'] = keys
         draft = await self._prefill(principal, flow)
         self.store.save_form_flow(principal, flow)
@@ -526,14 +559,15 @@ class FormChat:
         options = ([FROM_DOCUMENTS] if await self._documents(principal, user) else []) + [FROM_CHAT]
         return self.ask(f'Mit welchen Angaben soll ich „{form["title"]}“ vorausfüllen?', warum, options)
 
-    async def start(self, principal, user, message, meter):
+    async def start(self, principal, user, message, meter, memories=()):
         forms = await self.forms(principal)
         if not forms:
             return self.reply('Gerade kann ich keine Formulare vorbereiten. Bitte versuchen Sie es später erneut.')
         context = await self.context_forms(principal, forms)
         form_id = await self.choose_form(message, forms, meter, context)
         if form_id:
-            return await self._chosen(principal, user, next(f for f in forms if f['form_id'] == form_id), meter)
+            return await self._chosen(principal, user, next(f for f in forms if f['form_id'] == form_id), meter,
+                                      self.person_texts(principal, message, memories))
         self.store.save_form_flow(principal, {'schritt': 'waehlen'})
         # Forms the conversation is about come first.
         first = context[0] if context else []
@@ -541,7 +575,7 @@ class FormChat:
         return self.ask('Welches Formular möchten Sie vorbereiten?',
                         'Ich fülle den Entwurf dann mit Ihren Angaben vor.', [f['title'] for f in ordered][:8])
 
-    async def continue_flow(self, principal, user, flow, message, meter):
+    async def continue_flow(self, principal, user, flow, message, meter, memories=()):
         """Answer for this turn, or None if the message left the form flow (normal chat continues)."""
         if is_cancel(message):
             self.store.save_form_flow(principal, None)
@@ -557,7 +591,8 @@ class FormChat:
             if not form_id:
                 self.store.save_form_flow(principal, None)
                 return None
-            return await self._chosen(principal, user, next(f for f in forms if f['form_id'] == form_id), meter)
+            return await self._chosen(principal, user, next(f for f in forms if f['form_id'] == form_id), meter,
+                                      self.person_texts(principal, message, memories))
         if not flow.get('form_id'):
             self.store.save_form_flow(principal, None)
             return None
