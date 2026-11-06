@@ -254,3 +254,94 @@ def test_stream_sends_a_plan_for_a_clarification_without_a_plan_model_call(monke
             ('Wobei braucht Ihre Mutter am dringendsten Hilfe?', 'in_progress')]
         assert names == ['lotse_plan']
         assert client.get('/api/v1/chat/plan').json() == plan
+
+
+def test_reported_progress_is_recognized_conservatively():
+    from backend.plan import reported_progress
+    assert reported_progress('Unterlagen hab ich jetzt alle.') == ['gesammelt']
+    assert reported_progress('Ich habe den Antrag abgeschickt.') == ['eingereicht']
+    assert reported_progress('Ich habe den Antrag ausgefüllt.') == ['ausgefuellt']
+    assert reported_progress('Ich habe die Unterlagen eingereicht.') == ['unterlagen_eingereicht']
+    assert reported_progress('Den Antrag brauche ich nicht.') == ['antrag_unnoetig']
+    for unclear in ('Welche Unterlagen brauche ich?', 'Ich habe noch keinen Antrag ausgefüllt.',
+                    'Ich werde den Antrag morgen abschicken.', 'Ich weiß nicht, ob ich alle Unterlagen habe.',
+                    'Ich habe alle Unterlagen gelesen.', 'Das brauche ich doch nicht.', 'Abgeschickt', 'Kärnten'):
+        assert reported_progress(unclear) == [], unclear
+
+
+def test_apply_progress_updates_only_the_matching_steps_of_one_case():
+    from backend.plan import apply_progress
+    plan = {'version': 3, 'steps': templates()}
+    collected = apply_progress(plan, 'Unterlagen hab ich jetzt alle.')
+    status = {s['id']: s['status'] for s in collected['steps']}
+    assert status['unterlagen:medizinische_rehabilitation'] == 'done' and collected['version'] == 4
+    assert [v for k, v in status.items() if k != 'unterlagen:medizinische_rehabilitation'] == ['open'] * 4
+    submitted = apply_progress(collected, 'Ich habe den Antrag abgeschickt.')
+    by_id = {s['id']: s for s in submitted['steps']}
+    assert by_id['antrag:sv_reha_kur_antrag']['status'] == 'done'
+    assert by_id['erledigen:medizinische_rehabilitation']['status'] == 'done'
+    assert by_id['erledigen:medizinische_rehabilitation']['summary'].endswith('Die Entscheidung steht noch aus.')
+    assert by_id['klaeren:medizinische_rehabilitation']['status'] == 'open'
+    # idempotent; done steps are never reopened or rewritten
+    assert apply_progress(submitted, 'Ich habe den Antrag abgeschickt.') is submitted
+    assert apply_progress(plan, 'Wie beantrage ich eine Reha?') is plan
+    skipped = apply_progress(plan, 'Die Unterlagen brauche ich nicht.')
+    assert {s['id']: s['status'] for s in skipped['steps']}['unterlagen:medizinische_rehabilitation'] == 'skipped'
+
+
+def test_apply_progress_with_two_cases_needs_the_named_benefit():
+    from backend.plan import apply_progress, step
+    other = [step('leistung:pflegegeld', 'leistung', 'Pflegegeld', benefit_id='pflegegeld'),
+             step('antrag:pva_pflegegeld', 'antrag', 'Antrag: Pflegegeld', benefit_id='pflegegeld', form_id='pva_pflegegeld'),
+             step('formular-einreichen', 'erledigen', 'Einreichen', form_id='pva_pflegegeld', source='agent')]
+    plan = {'version': 1, 'steps': [*templates(), *other]}
+    assert apply_progress(plan, 'Ich habe den Antrag abgeschickt.') is plan  # which one? change nothing
+    named = apply_progress(plan, 'Ich habe den Pflegegeld-Antrag abgeschickt.')
+    changed = [s['id'] for s in named['steps'] if s['status'] == 'done']
+    assert changed == ['antrag:pva_pflegegeld', 'formular-einreichen']
+
+
+def test_progress_is_no_answer_to_an_unrelated_clarification():
+    from backend.plan import add_clarification, answer_clarifications, empty_plan
+    asked = add_clarification(empty_plan(), 'Von welchem Träger beziehen Sie Ihre Pension?')
+    assert answer_clarifications(asked, 'Ich habe den Antrag abgeschickt.') == asked
+    assert answer_clarifications(asked, 'Unterlagen hab ich jetzt alle.') == asked
+    # a progress text offered as quick reply still answers its question
+    options = ['Ja, ich habe alle Unterlagen.']
+    assert answer_clarifications(asked, 'Ja, ich habe alle Unterlagen.', options)['steps'][0]['status'] == 'done'
+
+
+def test_progress_survives_clarification_turns_and_failed_revisions(monkeypatch, tmp_path):
+    enable(monkeypatch, tmp_path); configure(monkeypatch)
+    carrier = 'Von welchem Träger beziehen Sie Ihre Pension?'
+    def handle(request):
+        body = json.loads(request.content)
+        name = body.get('response_format', {}).get('json_schema', {}).get('name')
+        if name == 'lotse_plan':
+            message = json.loads(body['messages'][1]['content'])['nachricht']
+            if 'Unterlagen' in message:
+                return response({'aktion': 'rueckfrage', 'suchfrage': message, 'rueckfrage': carrier,
+                                 'warum': 'Davon hängt die Stelle ab.', 'optionen': ['PVA', 'SVS'], 'folgefragen': []})
+        if name == 'lotse_schritte':  # every model revision fails
+            return httpx.Response(200, json={'choices': [{'message': {'content': '{kaputt'}, 'finish_reason': 'stop'}]})
+        return handler(None)(request)
+    with TestClient(create_app(BenefitExecutor(), azure_transport=httpx.MockTransport(handle)),
+                    base_url='https://testserver') as client:
+        headers = start(client)
+
+        def turn(text):
+            events = parse_events(client.post('/api/v1/chat/stream', headers=headers, json={'frage': text}).text)
+            assert events[-1]['data'] == {'ok': True}
+            return {s['id']: s for s in client.get('/api/v1/chat/plan').json()['steps']}
+
+        steps = turn('Ich möchte eine Reha beantragen.')
+        assert {s['status'] for s in steps.values()} == {'open'}
+        steps = turn('Unterlagen hab ich jetzt alle.')  # becomes a clarification turn
+        assert steps['unterlagen:medizinische_rehabilitation']['status'] == 'done'
+        assert steps['rueckfrage-1']['status'] == 'in_progress'
+        steps = turn('Ich habe den Antrag abgeschickt.')  # revision fails
+        assert steps['antrag:sv_reha_kur_antrag']['status'] == 'done'
+        assert steps['erledigen:medizinische_rehabilitation']['status'] == 'done'
+        assert steps['unterlagen:medizinische_rehabilitation']['status'] == 'done'
+        # the progress report did not answer the carrier question
+        assert steps['rueckfrage-1']['status'] == 'in_progress'

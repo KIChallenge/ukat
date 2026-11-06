@@ -15,7 +15,7 @@ from backend.agent import PublicAgent, RetrievalFailure, evidence_from
 from backend.assistant import medical_request
 from backend.models import AnswerResponse, Clarification, QuestionRequest, Explanation
 from backend.planner import Plan, plan_turn
-from backend.plan import (add_clarification, answer_clarifications, empty_plan, form_progress, load_templates,
+from backend.plan import (add_clarification, answer_clarifications, apply_progress, empty_plan, form_progress, load_templates,
     parse_stored, referenced, revise_plan, status_reply, with_artifacts)
 from backend.safety import MEDICAL_REPLY, MEDICAL_ROUTE, ROUTE, complaint, immediate_reply
 from backend.runtime import DemoExecutor, LibraryRuntime
@@ -176,6 +176,9 @@ class DemoAPI:
                 steps_plan=answer_clarifications(stored_plan,prompt.frage,(last.get('rueckfrage') or {}).get('optionen') or ())
                 form_stage=None
                 urgent=immediate_reply(prompt.frage)
+                # Reported progress ("Antrag abgeschickt") updates its steps on every turn, without the model.
+                if not urgent:
+                    steps_plan=apply_progress(steps_plan,prompt.frage)
                 memory_update=None
                 question=prompt.frage
                 memories=self.memory.store.list(user) if self.memory is not None and user else []
@@ -299,6 +302,9 @@ class DemoAPI:
                     steps_plan=form_progress(steps_plan,form_stage[0],**form_stage[1])
                 elif answer.status=='rueckfrage' and answer.rueckfrage is not None:
                     steps_plan=add_clarification(steps_plan,answer.rueckfrage.frage)
+                if not urgent:
+                    # Again after the revision: new template steps, a model downgrade or a failed revision.
+                    steps_plan=apply_progress(steps_plan,prompt.frage)
                 if steps_plan!=stored_plan and self.store.save_plan(principal,steps_plan):
                     yield event('plan',with_artifacts(steps_plan,self.artifacts(principal)))
                 status=answer.status
