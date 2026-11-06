@@ -16,6 +16,7 @@ from backend.amounts import base_amount_note, with_base_amount_note
 from backend.assistant import medical_request, unknown
 from backend.models import AnswerResponse, Clarification, QuestionRequest, Explanation
 from backend.planner import Plan, plan_turn
+from backend.style import session_style
 from backend.plan import (add_clarification, answer_clarifications, apply_progress, describes_process, empty_plan,
     form_progress, load_templates, parse_stored, referenced, revise_plan, status_reply, with_artifacts)
 from backend.safety import MEDICAL_REPLY, MEDICAL_ROUTE, ROUTE, complaint, immediate_reply
@@ -247,6 +248,8 @@ class DemoAPI:
                         except TimeoutError:
                             # Same as an unavailable planner: search the question as asked.
                             logging.getLogger(__name__).warning('Navigation planner exceeded its time share.')
+                    # Detail depth and plain language: this message, then lasting wishes of the session.
+                    plan.detail,plan.simple=session_style(history,prompt.frage,memories,plan.detail,plan.simple)
                     mark('planer')
                     if beschwerden:
                         # Complaints are always searched: the route to the right place, never a model refusal.
@@ -287,7 +290,8 @@ class DemoAPI:
                         try:
                             async with asyncio.timeout_at(deadline-self.ANSWER_LEFT*total) as selection:
                                 answer=await self.assistant.answer(question,hits,usage_meter=meter,
-                                    medical_quotes=medizin,deadline=selection.when())
+                                    medical_quotes=medizin,deadline=selection.when(),
+                                    detailtiefe=plan.detail,betroffene_person=plan.person)
                         except TimeoutError:
                             # Stored like any answer, so the next turn keeps the context of this question.
                             answer=unknown('Die Prüfung der Belege hat zu lange gedauert. '
@@ -315,15 +319,18 @@ class DemoAPI:
                     yield event('sources',{'antwort':answer.antwort,'quellen':[q.model_dump() for q in answer.quellen],
                         'aussagen':[a.model_dump() for a in answer.aussagen]})
                 if answer.status=='belegt' and not medizin:
-                    explanation=Explanation(text='',sprache=prompt.sprache,leichte_sprache=prompt.leichte_sprache)
+                    simple=prompt.leichte_sprache or bool(plan and plan.simple)
+                    explanation=Explanation(text='',sprache=prompt.sprache,leichte_sprache=simple)
                     yield event('status',{'phase':'erklaerung','text':'KI-Erklärung – bitte mit den Originalquellen vergleichen.',
                         'hinweis':explanation.hinweis})
                     # The planner's standalone question carries answers to earlier clarifications.
                     try:
                         async with asyncio.timeout_at(deadline-self.FINISH_SECONDS):
                             async with aclosing(stream_explanation(self.assistant,question,answer,meter=meter,
-                                    sprache=prompt.sprache,leichte_sprache=prompt.leichte_sprache,
+                                    sprache=prompt.sprache,leichte_sprache=simple,
                                     ueber_person=[m['text'] for m in memories],aus_dokumenten=document_notes,
+                                    detailtiefe=plan.detail if plan else 'normal',
+                                    betroffene_person=plan.person if plan else '',
                                     betragshinweis=betragshinweis)) as deltas:
                                 async for delta in deltas:
                                     if not self.store.is_active(principal) or await request.is_disconnected():
