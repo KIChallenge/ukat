@@ -22,9 +22,9 @@ from backend import vorsorge
 from backend.appointment import AppointmentChat, Search, with_found
 from backend.style import session_style
 from backend.plan import (CONTEXT, add_clarification, add_exclusions, answer_clarifications, apply_exclusions,
-    apply_progress, appointment_progress, context, declined, describes_process, empty_plan, form_progress,
-    load_templates, parse_stored, pending_for_planner, referenced, resolve_clarification, revise_plan,
-    status_reply, with_artifacts, with_context)
+    apply_progress, appointment_progress, bundle_question, context, declined, describes_process, empty_plan,
+    form_progress, load_templates, parse_stored, pending_for_planner, referenced, resolve_clarification,
+    revise_plan, same_clarification, status_reply, unsure_reply, with_artifacts, with_context)
 from backend.traeger import carrier_note, explanation_rule, person_carrier
 from backend.language import alarm, detect, initial, localize_answer, medical as medical_language
 from backend.safety import MEDICAL_REPLY, MEDICAL_ROUTE, ROUTE, complaint
@@ -332,6 +332,17 @@ class DemoAPI:
                         ctx=add_exclusions(context(steps_plan),plan.exclusions)
                         if plan.clarification and declined(steps_plan,plan.slot):
                             # The person already said they do not know this: search without it, never ask again.
+                            plan.clarification,plan.why,plan.options=None,'',[]
+                        unsure=unsure_reply(prompt.frage)
+                        if plan.clarification and asked and not family_answer and (unsure or same_clarification(
+                                plan.clarification,plan.options,asked.get('frage') or '',asked.get('optionen') or ())):
+                            # Never the same question twice in a row, and none after „weiß ich nicht“: search the
+                            # original request with all offered options as one bundle (the prompt alone is not enough).
+                            steps_plan=resolve_clarification(steps_plan,'unbekannt' if unsure else 'themenwechsel',
+                                prompt.frage,language)
+                            original=(history[-1].get('frage') or '') if history else ''
+                            plan.question=bundle_question(plan.question,prompt.frage,original,
+                                asked.get('optionen') or (),language)
                             plan.clarification,plan.why,plan.options=None,'',[]
                     general=vorsorge.general_question(prompt.frage) if family_answer else None
                     if general:

@@ -116,7 +116,12 @@ def test_clarification_with_quick_replies_is_saved_and_limited_to_two_in_a_row(m
                 headers={'Content-Type':'text/event-stream'})
         if body['response_format']['json_schema']['name']=='lotse_plan':
             planner_inputs.append(json.loads(body['messages'][1]['content']))
-            # The model keeps asking; the server must stop after two clarifications in a row.
+            # The model keeps asking (never the identical question twice in a row, see test_rueckfragen);
+            # the server must stop after two clarifications in a row.
+            if len(planner_inputs)==2:
+                return response(plan('rueckfrage',suchfrage='Pflegegeld für die Mutter beantragen',
+                    rueckfrage='In welchem Bundesland wohnt Ihre Mutter?',warum='Davon hängt die zuständige Stelle ab.',
+                    optionen=['Wien','Tirol']))
             return response(plan('rueckfrage',suchfrage='Pflegegeld für die Mutter beantragen',
                 rueckfrage='Von welcher Stelle bekommt Ihre Mutter ihre Pension?',
                 warum='Davon hängt die zuständige Stelle ab.',
@@ -128,16 +133,19 @@ def test_clarification_with_quick_replies_is_saved_and_limited_to_two_in_a_row(m
         for turn,text in enumerate(['Meine Mutter braucht Hilfe im Alltag','Pensionsversicherung (PVA)']):
             events=parse_events(client.post('/api/v1/chat/stream',headers=headers,json={'frage':text}).text)
             asked=next(e['data'] for e in events if e['event']=='rueckfrage')
-            assert asked=={'frage':'Von welcher Stelle bekommt Ihre Mutter ihre Pension?',
-                'warum':'Davon hängt die zuständige Stelle ab.',
-                'optionen':['Pensionsversicherung (PVA)','Selbständige (SVS)','Öffentlicher Dienst (BVAEB)',
-                    'Anderer Träger','Das weiß ich nicht']}
+            if turn==1:
+                assert asked['frage']=='In welchem Bundesland wohnt Ihre Mutter?'
+            else:
+                assert asked=={'frage':'Von welcher Stelle bekommt Ihre Mutter ihre Pension?',
+                    'warum':'Davon hängt die zuständige Stelle ab.',
+                    'optionen':['Pensionsversicherung (PVA)','Selbständige (SVS)','Öffentlicher Dienst (BVAEB)',
+                        'Anderer Träger','Das weiß ich nicht']}
             result=next(e['data'] for e in events if e['event']=='result')
             assert result['status']=='rueckfrage' and result['quellen']==[] and result['vorschlaege']==[]
             assert result['usage']['model_calls']==1
             assert not any(e['event'] in ('sources','explanation_delta') for e in events)
             assert events[-1]=={'event':'done','data':{'ok':True}}
-        third=parse_events(client.post('/api/v1/chat/stream',headers=headers,json={'frage':'Selbständige (SVS)'}).text)
+        third=parse_events(client.post('/api/v1/chat/stream',headers=headers,json={'frage':'Wien'}).text)
         assert not any(e['event']=='rueckfrage' for e in third)
         assert next(e['data'] for e in third if e['event']=='result')['status']=='belegt'
         assert [p['rueckfrage_erlaubt'] for p in planner_inputs]==[True,True,False]

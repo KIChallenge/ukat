@@ -844,6 +844,43 @@ def answer_clarifications(plan: dict, reply: str, options=(), language: str = 'd
     return plan
 
 
+# Short replies that give no answer: "weiß nicht", "egal", "unsicher" (and the quick reply in every language).
+_UNSURE = re.compile(r'\b(egal|unsicher|unsure|whatever|(doesn\'?t|does not) matter)\b')
+_WORD = re.compile(r'\w+')
+
+
+def unsure_reply(reply: str) -> bool:
+    """A short reply to a clarification that says the person does not know or does not mind."""
+    return _short_dont_know(reply) or bool(_UNSURE.search(_fold(reply))) and len(_fold(reply).split()) <= 6
+
+
+def same_clarification(new: str, new_options=(), old: str = '', old_options=()) -> bool:
+    """Is a new clarification the one asked in the last turn again (same words, or the same options)?"""
+    def words(text):
+        return set(_WORD.findall(_fold(text)))
+    a, b = words(new), words(old)
+    if a and b and len(a & b) / len(a | b) >= 0.7:
+        return True
+    def answers(options):
+        return {_fold(o).strip(' .!') for o in options if isinstance(o, str) and not DONT_KNOW.search(o)}
+    first, second = answers(new_options), answers(old_options)
+    return len(first) >= 2 and first == second
+
+
+def bundle_question(standalone: str, reply: str, original: str, options=(), language: str = 'de') -> str:
+    """The search question when a clarification is not asked (again): the request itself, not the reply,
+    with the offered answers as one bundle ("Vorsorge, Bewegung und Ernährung")."""
+    base = standalone if standalone and _fold(standalone) != _fold(reply) and not unsure_reply(standalone) else original
+    base = ' '.join((base or reply or '').split())
+    other = {_fold(_text(key, language)) for key in ('something_else', 'someone_else', 'dont_know')}
+    offered = [o.strip() for o in options if isinstance(o, str) and o.strip() and _fold(o) not in other
+               and not DONT_KNOW.search(o) and _fold(o) not in _fold(base)]
+    if language != 'de' or len(offered) < 2:
+        return base[:300]
+    question = f'{base} Welche Angebote gibt es zu {", ".join(offered[:-1])} und {offered[-1]}?'
+    return question if len(question) <= 300 else base[:300]
+
+
 # Administrative progress the person reports ("Unterlagen habe ich alle", "Antrag abgeschickt",
 # "Den Antrag brauche ich nicht"). Matched deterministically and conservatively: questions,
 # negations, plans and hedges change nothing; the model revision may still add more.
