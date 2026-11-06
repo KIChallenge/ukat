@@ -539,11 +539,20 @@ in `/chat/stream`, kept per demo session: `rueckfrage` "Welches Formular …?"
 (options = available forms) → `rueckfrage` "Mit welchen Angaben …?" (`Aus meinen
 Dokumenten` if the account has documents, `Ich schreibe die Angaben hier`) →
 answers with status `formular`: Markdown text listing filled and missing fields,
-`formular: {form_id, titel, draft_id, file_ref, vollstaendig, ausgefuellt, fehlend}`
+`formular: {form_id, titel, draft_id, file_ref, vollstaendig, ausgefuellt, fehlend, zu_bestaetigen}`
 for the PDF download (`GET /api/v1/drafts/{file_ref}/pdf`) and `vorschlaege`
 (options of the next choice field, or `Fertig – Entwurf so lassen`). Values the
 user writes are mapped onto the open fields and sent to `prefill_form` as
 `user_stated`; `abbrechen` ends the flow, a new question leaves it.
+
+A generic request ("den Antrag ausfüllen") takes the form the conversation is
+about: the last answers' draft or cited `get_form`/`get_benefit` sources (newest
+first), then open `antrag:<form_id>` steps of the step plan; several forms of one
+benefit are offered first in the "Welches Formular" options. Values from the
+account's documents (identity facts, and fields composed from them) are only
+proposed: they are listed for confirmation (`zu_bestaetigen`, quick reply
+`Ja, die Angaben stimmen`), do not count as `ausgefuellt` and keep the draft
+incomplete until the person confirms or corrects them in the chat.
 
 ### Frontend workspace handoff — publicly deployed and accepted
 
