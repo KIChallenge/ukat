@@ -741,3 +741,14 @@ def test_paused_cases_share_a_line_instead_of_disappearing():
     assert more['id'] == 'fall:weitere' and more['kind'] == 'leistung'
     assert all(f'Fall {i}' in more['title'] for i in range(MAX_CASES - 1))
     assert 'rueckfrage-1' in [s['id'] for s in shown]
+
+
+def test_cited_form_without_benefit_joins_the_topic_of_the_answer():
+    """Live check: 'Wie beantrage ich Reha?' cited only the form; the model's own steps are topic 'reha'."""
+    form = [step('antrag:sv_reha_kur_antrag', 'antrag', 'Antrag: Antrag auf Rehabilitation', form_id='sv_reha_kur_antrag')]
+    reply = proposal({'kind': 'klaeren', 'titel': 'Zuständige Stelle', 'fall': 'reha'},
+                     {'id': 'antrag:sv_reha_kur_antrag', 'kind': 'antrag', 'titel': 'Antrag ausfüllen', 'fall': ''},
+                     {'kind': 'erledigen', 'titel': 'Antrag einreichen', 'fall': 'reha'}, passend=(), aktiv='reha')
+    plan = validate(reply, {'version': 0, 'steps': []}, form, 'Wie beantrage ich Reha?')
+    assert {s['case'] for s in view(plan)['steps']} == {'thema:reha'}
+    assert plan['active'] == 'thema:reha' and not any(s['id'].startswith('fall:') for s in view(plan)['steps'])

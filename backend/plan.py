@@ -349,8 +349,15 @@ def validate(proposal, plan: dict, templates: list[dict], message: str = '') -> 
     used, steps, topics = set(), [], []
     counter = sum(1 for s in plan['steps'] if s['id'].startswith('agent-'))
 
+    by_form = {s['ref']['form_id'] for s in known.values() if s['ref'].get('form_id') and s['ref'].get('benefit_id')}
+
+    def adoptable(s):
+        """A step without a case of its own yet: no stored case, no benefit, no form of a benefit, no flow."""
+        return (not s.get('case') and not s['ref'].get('benefit_id') and s['ref'].get('form_id') not in by_form
+                and not s['id'].startswith((CLARIFY_PREFIX, APPOINTMENT_PREFIX, FORM_PREFIX)))
+
     def own_case(item, kind, title, previous):
-        """Case of a new step without a catalogue benefit: the model's fall, else a new topic."""
+        """Case of a step without a catalogue benefit: the model's fall, else a new topic or the topic before."""
         fall = _clean(item.get('fall'), 60)
         for key in (fall, f'{TOPIC_PREFIX}{_slug(fall)}' if _slug(fall) else ''):
             if key and key in existing | set(topics):
@@ -359,7 +366,7 @@ def validate(proposal, plan: dict, templates: list[dict], message: str = '') -> 
             return f'{TOPIC_PREFIX}{_slug(fall)}'
         if kind == 'leistung' and _slug(title):
             return f'{TOPIC_PREFIX}{_slug(title)}'
-        return previous if previous in topics else ''
+        return previous if previous.startswith(TOPIC_PREFIX) else ''
 
     previous = ''
     for item in proposal['schritte']:
@@ -389,15 +396,16 @@ def validate(proposal, plan: dict, templates: list[dict], message: str = '') -> 
             fid = item.get('form_id') if item.get('form_id') in forms else ''
             new = step(sid, item['kind'], title, status=status, summary=summary, benefit_id=bid, form_id=fid,
                        source='agent')
-            if not bid and not fid:
-                case = own_case(item, item['kind'], title, previous)
-                if case:
-                    new['case'] = case
-                    if case.startswith(TOPIC_PREFIX) and case not in existing | set(topics):
-                        topics.append(case)
         else:
             sid = base['id']
             new = {**base, 'title': title, 'status': status, 'summary': summary}
+        if adoptable(new):
+            # Once set, the case stays with the step.
+            case = own_case(item, item['kind'], title, previous)
+            if case:
+                new['case'] = case
+                if case.startswith(TOPIC_PREFIX) and case not in existing | set(topics):
+                    topics.append(case)
         used.add(sid)
         steps.append(new)
         previous = _case_keys(steps)[sid]
