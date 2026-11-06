@@ -5,7 +5,7 @@ import httpx
 from fastapi.testclient import TestClient
 
 from backend.main import create_app
-from backend.plan import MAX_STEPS, merge, templates_for_benefit, validate, with_artifacts
+from backend.plan import MAX_STEPS, merge, step, templates_for_benefit, validate, view, with_artifacts
 from tests.fixtures import EXAMPLES, FixtureExecutor, search_result
 from tests.test_assistant import configure, response
 from tests.test_demo_api import enable, parse_events, start
@@ -19,10 +19,10 @@ def templates():
     return templates_for_benefit(REHA, FORM)
 
 
-def proposal(*steps):
+def proposal(*steps, passend=('medizinische_rehabilitation',), aktiv=''):
     base = {'id': 'neu', 'kind': 'klaeren', 'titel': 'Schritt', 'status': 'open', 'zusammenfassung': '',
             'benefit_id': '', 'form_id': ''}
-    return {'schritte': [{**base, **s} for s in steps]}
+    return {'schritte': [{**base, **s} for s in steps], 'passende_leistungen': list(passend), 'aktiver_fall': aktiv}
 
 
 def test_catalogue_templates_follow_the_benefit_entry():
@@ -61,7 +61,8 @@ def test_validation_keeps_shape_rules_but_lets_the_model_decide():
 
 def test_validation_limits_and_fallback_merge():
     many = proposal(*[{'id': 'neu', 'titel': f'Schritt {i}'} for i in range(12)])
-    assert len(validate(many, {'version': 0, 'steps': []}, [])['steps']) == MAX_STEPS
+    stored = validate(many, {'version': 0, 'steps': []}, [])
+    assert len(stored['steps']) == 12 and len(view(stored)['steps']) == MAX_STEPS
     try:
         validate({'schritte': []}, {'version': 0, 'steps': []}, templates())
         raise AssertionError('empty plan must be rejected')
@@ -378,7 +379,7 @@ def bootstrap(reply, *, answer='Melden Sie sich krank. Ihr Arbeitgeber schickt d
     return revision, model
 
 
-KRANKENGELD = proposal(
+KRANKENGELD_REPLY = proposal(
     {'kind': 'erledigen', 'titel': 'Krankmeldung abgeben', 'status': 'open', 'benefit_id': 'krankengeld'},
     {'kind': 'unterlagen', 'titel': 'Arbeits- und Entgeltbestätigung', 'status': 'open', 'form_id': 'erfunden'},
     {'kind': 'antrag', 'titel': 'Krankengeld beantragen', 'status': 'open'},
@@ -386,7 +387,7 @@ KRANKENGELD = proposal(
 
 
 def test_sourced_procedure_bootstraps_a_plan_without_catalogue_ids():
-    revision, model = bootstrap(KRANKENGELD)
+    revision, model = bootstrap(KRANKENGELD_REPLY)
     steps = revision.plan['steps']
     assert revision.changed and revision.plan['version'] == 1 and len(model.calls) == 1
     assert [s['kind'] for s in steps] == ['erledigen', 'unterlagen', 'antrag', 'klaeren']
@@ -396,13 +397,14 @@ def test_sourced_procedure_bootstraps_a_plan_without_catalogue_ids():
     assert sent['aktueller_plan'] == [] and sent['vorlagen'] == []
     # Eight steps at most, as for every revision.
     many, _ = bootstrap(proposal(*[{'titel': f'Schritt {i}'} for i in range(12)]))
-    assert len(many.plan['steps']) == MAX_STEPS
+    from backend.plan import MAX_WORKING, view
+    assert len(many.plan['steps']) <= MAX_WORKING and len(view(many.plan)['steps']) == MAX_STEPS
 
 
 def test_bootstrap_adds_no_application_when_the_source_says_payment_is_automatic():
-    revision, _ = bootstrap(KRANKENGELD, evidence='Das Krankengeld wird automatisch ausgezahlt.')
+    revision, _ = bootstrap(KRANKENGELD_REPLY, evidence='Das Krankengeld wird automatisch ausgezahlt.')
     assert 'antrag' not in [s['kind'] for s in revision.plan['steps']] and len(revision.plan['steps']) == 3
-    revision, _ = bootstrap(KRANKENGELD, answer='Sie müssen keinen gesonderten Antrag stellen.')
+    revision, _ = bootstrap(KRANKENGELD_REPLY, answer='Sie müssen keinen gesonderten Antrag stellen.')
     assert 'antrag' not in [s['kind'] for s in revision.plan['steps']]
 
 
@@ -412,7 +414,7 @@ def test_bootstrap_without_process_or_with_model_failure_keeps_the_plan_empty():
         revision, _ = bootstrap(reply)
         assert revision.plan == empty_plan() and not revision.changed
     # Without bootstrap there is no model call at all.
-    revision, model = bootstrap(KRANKENGELD, enabled=False)
+    revision, model = bootstrap(KRANKENGELD_REPLY, enabled=False)
     assert revision.plan == empty_plan() and model.calls == []
 
 
@@ -420,7 +422,7 @@ def test_stream_bootstraps_a_plan_for_a_procedural_question_without_catalogue_en
     enable(monkeypatch, tmp_path); configure(monkeypatch)
     calls = []
     app = create_app(FixtureExecutor(content=QUOTE), azure_transport=httpx.MockTransport(handler(
-        lambda body: calls.append(body) or response(KRANKENGELD))))
+        lambda body: calls.append(body) or response(KRANKENGELD_REPLY))))
     with TestClient(app, base_url='https://testserver') as client:
         headers = start(client)
         # A definition question adds no plan and makes no plan call.
@@ -439,7 +441,7 @@ def test_stream_bootstraps_a_plan_for_a_procedural_question_without_catalogue_en
 def test_reply_to_a_clarification_gets_procedure_steps_next_to_the_klaeren_step(monkeypatch, tmp_path):
     enable(monkeypatch, tmp_path); configure(monkeypatch)
     turns, calls = [], []
-    base = handler(lambda body: calls.append(body) or response(KRANKENGELD))
+    base = handler(lambda body: calls.append(body) or response(KRANKENGELD_REPLY))
     def handle(request):
         body = json.loads(request.content)
         if body.get('response_format', {}).get('json_schema', {}).get('name') == 'lotse_plan':
@@ -461,3 +463,119 @@ def test_reply_to_a_clarification_gets_procedure_steps_next_to_the_klaeren_step(
         plan = next(e['data'] for e in events if e['event'] == 'plan')
         assert 'Krankmeldung abgeben' in [s['title'] for s in plan['steps']]
         assert json.loads(calls[0]['messages'][1]['content'])['aktueller_plan'][0]['titel'] == 'Sind Sie angestellt?'
+
+HKP = {'benefit_id': 'medizinische_hauskrankenpflege', 'name': 'Medizinische Hauskrankenpflege',
+       'required_documents': ['Ärztliche Verordnung'], 'forms': []}
+KRANKENGELD = {'benefit_id': 'krankengeld', 'name': 'Krankengeld', 'required_documents': ['Krankmeldung'],
+               'forms': []}
+
+
+def test_benefit_the_answer_rules_out_adds_no_steps():
+    """P5: 'Brauche ich dafür Hauskrankenpflege?' – the answer says it covers no household help."""
+    offered = templates_for_benefit(HKP, {})
+    hkp_steps = [{'id': t['id'], 'kind': t['kind'], 'titel': t['title']} for t in offered]
+    empty = {'version': 0, 'steps': []}
+    assert validate(proposal(*hkp_steps, passend=()), empty, offered) == empty
+    # Next to other steps: the template is rejected and the benefit id cannot be smuggled in.
+    plan = {'version': 2, 'steps': [step('rueckfrage-1', 'klaeren', 'Wobei brauchen Sie Hilfe?', status='done',
+                                         summary='Einkaufen, Kochen, Putzen.', source='agent')]}
+    result = validate(proposal(
+        {'id': 'rueckfrage-1', 'kind': 'klaeren', 'titel': 'Wobei brauchen Sie Hilfe?', 'status': 'done',
+         'zusammenfassung': 'Einkaufen, Kochen, Putzen.'},
+        *hkp_steps,
+        {'id': 'neu', 'kind': 'klaeren', 'titel': 'Verordnung klären', 'benefit_id': 'medizinische_hauskrankenpflege'},
+        passend=(), aktiv='medizinische_hauskrankenpflege'), plan, offered)
+    assert [s['id'] for s in result['steps']] == ['rueckfrage-1', 'agent-1']
+    assert result['steps'][1]['ref'] == {} and 'active' not in result
+    # A fitting benefit is still taken over.
+    taken = validate(proposal(*hkp_steps, passend=('medizinische_hauskrankenpflege',)), empty, offered)
+    assert taken['steps'][0]['id'] == 'leistung:medizinische_hauskrankenpflege'
+    assert taken['active'] == 'medizinische_hauskrankenpflege'
+
+
+def brief(steps, **changes):
+    return [{'id': s['id'], 'kind': s['kind'], 'titel': s['title'], 'status': changes.get(s['id'], s['status']),
+             'zusammenfassung': 'Laut Gespräch erledigt.' if changes.get(s['id']) == 'done' else s['summary']}
+            for s in steps]
+
+
+def test_topic_switch_keeps_the_earlier_case_collapsed_and_returns_to_it():
+    """P7: Reha → Krankengeld → 'Zurück zur Reha: Unterlagen hab ich jetzt alle.'"""
+    reha = [{**s, 'status': 'done', 'summary': 'Passt.'} if s['kind'] == 'leistung' else s for s in templates()]
+    plan = {'version': 3, 'steps': reha, 'active': 'medizinische_rehabilitation'}
+    kg = templates_for_benefit(KRANKENGELD, {})
+    # The model only returns the new case; the Reha case must not vanish.
+    switched = validate(proposal(*brief(kg), passend=('krankengeld',), aktiv='krankengeld'), plan, kg)
+    assert switched['active'] == 'krankengeld'
+    assert {s['id'] for s in reha} <= {s['id'] for s in switched['steps']}
+    shown = view(switched)['steps']
+    assert [s['id'] for s in shown] == [s['id'] for s in kg] + ['fall:medizinische_rehabilitation']
+    paused = shown[-1]
+    assert paused['kind'] == 'leistung' and paused['status'] == 'in_progress'
+    assert paused['title'] == 'Medizinische Rehabilitation'
+    assert paused['summary'] == 'Pausiert: 1 von 5 Schritten erledigt. Als Nächstes: Zuständige Stelle klären.'
+    # Back to Reha: the model updates the Reha documents and leaves Krankengeld out.
+    reha_now = [s for s in switched['steps'] if s['ref'].get('benefit_id') == 'medizinische_rehabilitation']
+    back = validate(proposal(*brief(reha_now, **{'unterlagen:medizinische_rehabilitation': 'done'}),
+                             aktiv='medizinische_rehabilitation'), switched, [])
+    assert back['active'] == 'medizinische_rehabilitation'
+    by_id = {s['id']: s for s in back['steps']}
+    assert by_id['unterlagen:medizinische_rehabilitation']['status'] == 'done'
+    assert by_id['leistung:medizinische_rehabilitation']['status'] == 'done'  # progress kept across the switch
+    assert {s['id'] for s in kg} <= set(by_id)  # Krankengeld is paused, not deleted
+    assert [s['id'] for s in view(back)['steps']][-1] == 'fall:krankengeld'
+    assert len(view(back)['steps']) <= MAX_STEPS
+
+
+def test_active_case_may_drop_its_own_steps_and_old_cases_are_bounded():
+    from backend.plan import MAX_CASES
+    plan = {'version': 1, 'steps': templates(), 'active': 'medizinische_rehabilitation'}
+    # Within the active case the model may still leave out a template that does not apply.
+    trimmed = validate(proposal(*brief(templates()[:1]), aktiv='medizinische_rehabilitation'), plan, [])
+    assert [s['id'] for s in trimmed['steps']] == ['leistung:medizinische_rehabilitation']
+    # More cases than MAX_CASES: the oldest paused case without progress goes, the active one stays.
+    steps = [step(f'leistung:b{i}', 'leistung', f'Leistung {i}', benefit_id=f'b{i}') for i in range(MAX_CASES + 1)]
+    steps[1] = {**steps[1], 'status': 'in_progress'}
+    result = validate(proposal(*brief(steps), passend=(), aktiv='b0'), {'version': 0, 'steps': steps}, [])
+    assert [s['id'] for s in result['steps']] == ['leistung:b0', 'leistung:b1', 'leistung:b3', 'leistung:b4']
+
+
+def test_view_stays_within_budget_and_fallback_seeds_one_benefit():
+    kg = templates_for_benefit(KRANKENGELD, {})
+    many = [step(f'rueckfrage-{i}', 'klaeren', f'Frage {i}', status='done', summary='Ja.', source='agent')
+            for i in range(6)]
+    plan = {'version': 1, 'steps': many + templates() + kg, 'active': 'krankengeld'}
+    shown = view(plan)['steps']
+    assert len(shown) == MAX_STEPS
+    # Active case steps first, finished general steps give way, the paused case keeps its line.
+    assert [s['id'] for s in shown][-4:] == [s['id'] for s in kg] + ['fall:medizinische_rehabilitation']
+    assert with_artifacts(plan, None)['steps'] == [{**s, 'artifacts': []} for s in shown]
+    # Without the model only the first new benefit is seeded, and it becomes the active case.
+    merged = merge({'version': 0, 'steps': []}, templates() + kg)
+    assert {s['ref'].get('benefit_id') for s in merged['steps']} == {'medizinische_rehabilitation'}
+    assert merged['active'] == 'medizinische_rehabilitation'
+
+
+def test_status_reply_and_form_steps_follow_the_active_case():
+    from backend.plan import form_progress, status_reply
+    kg = templates_for_benefit(KRANKENGELD, {})
+    plan = {'version': 1, 'steps': templates() + kg, 'active': 'krankengeld'}
+    text = status_reply(plan, 'Was ist noch offen?')
+    assert '**Medizinische Rehabilitation** – offen: Pausiert: 0 von 5 Schritten erledigt.' in text
+    # Preparing the Reha form brings the Reha case back.
+    form = form_progress(plan, 'angaben', form_id='sv_reha_kur_antrag', title='Antrag auf Rehabilitation')
+    assert form['active'] == 'medizinische_rehabilitation'
+
+
+def test_stream_adds_no_plan_for_a_benefit_the_answer_rules_out(monkeypatch, tmp_path):
+    enable(monkeypatch, tmp_path); configure(monkeypatch)
+    def reply(body):
+        offered = json.loads(body['messages'][1]['content'])['vorlagen']
+        return response(proposal(*[{'id': t['id'], 'kind': t['kind'], 'titel': t['titel']} for t in offered],
+                                 passend=()))
+    app = create_app(BenefitExecutor(), azure_transport=httpx.MockTransport(handler(reply)))
+    with TestClient(app, base_url='https://testserver') as client:
+        headers = start(client)
+        events = parse_events(client.post('/api/v1/chat/stream', headers=headers, json={'frage': 'Brauche ich Reha?'}).text)
+        assert 'plan' not in [e['event'] for e in events] and events[-1]['data'] == {'ok': True}
+        assert client.get('/api/v1/chat/plan').json() == {'version': 0, 'steps': []}

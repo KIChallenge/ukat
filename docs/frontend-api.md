@@ -460,9 +460,19 @@ summary. Code: `backend/plan.py`.
   whole new plan. It runs only when a plan or a template exists. The server
   checks shape only: known `kind`/`status`, ids from the plan or the templates
   (new steps get `agent-N`), `benefit_id`/`form_id` only from the catalogue,
-  at most 8 steps, bounded text, no health or identity data in titles or
-  summaries, `done` needs a summary. If the call fails, the old plan plus the
-  new templates is used. A plan problem never fails the turn.
+  bounded text, no health or identity data in titles or summaries, `done`
+  needs a summary. Templates are only offered: a benefit's templates enter the
+  plan only if the model lists it in `passende_leistungen` (the answer
+  recommends it); benefits the answer only compares or rules out add no steps.
+  If the call fails, the old plan plus the templates of the first new benefit
+  is used. A plan problem never fails the turn.
+- **Cases.** Steps with the same `ref.benefit_id` form a case; the stored plan
+  keeps up to 4 cases and the active one (`aktiver_fall` from the model, e.g.
+  after „Zurück zum Pflegegeld“). Steps of a paused case are never dropped
+  silently. The sent plan shows the active case and steps without a benefit in
+  full and each paused case as one `leistung` line with id `fall:<benefit_id>`
+  and a progress summary („Pausiert: 2 von 5 Schritten erledigt. Als Nächstes:
+  …“), at most 8 lines.
 - When the plan changed, the stream sends `plan` after `sources`/explanation
   and **before** `result`. Treat it like `result`: apply it only after `done`
   with `ok: true`.

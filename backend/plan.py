@@ -13,8 +13,18 @@ are attached when the plan is sent, from the session's private store.
 Without a catalogue entry, a sourced answer to a procedural question may start
 the plan from the answer itself (agent steps without catalogue ids).
 
-Any failure keeps the previous plan plus the new catalogue templates; a plan
-problem never fails the chat turn.
+Relevance: templates are only offered. A benefit's templates enter the plan only
+if the model names it in passende_leistungen, i.e. the answer recommends it for
+the person's concern; benefits the answer only compares or rules out stay out.
+
+Cases: steps with the same benefit_id form a case. The plan stores every case
+(at most MAX_CASES) and which one is active. view() shows the active case and
+the steps without a benefit in full and every other case as one collapsed line,
+at most MAX_STEPS lines. A paused case is never dropped silently: steps of a
+non-active case the model leaves out are put back unchanged.
+
+Any failure keeps the previous plan plus the templates of the first new benefit;
+a plan problem never fails the chat turn.
 """
 from dataclasses import dataclass
 import json
@@ -24,11 +34,14 @@ from fastapi import HTTPException
 
 KINDS = ('klaeren', 'leistung', 'unterlagen', 'antrag', 'erledigen')
 STATUSES = ('open', 'in_progress', 'done', 'skipped')
-MAX_STEPS = 8
+MAX_STEPS = 8        # lines shown at once
+MAX_CASES = 4        # benefits kept in the plan: the active one plus paused ones
+MAX_WORKING = 24     # stored steps across all cases
 MAX_NEW_BENEFITS = 2
 TITLE_CHARS = 80
 SUMMARY_CHARS = 400
 SCHEMA_NAME = 'lotse_schritte'
+CASE_PREFIX = 'fall:'
 
 # Summaries and titles describe administrative progress only.
 FORBIDDEN = re.compile(
@@ -45,17 +58,27 @@ SCHEMA = {'type': 'object', 'properties': {'schritte': {'type': 'array', 'items'
         'benefit_id': {'type': 'string'},
         'form_id': {'type': 'string'}},
     'required': ['id', 'kind', 'titel', 'status', 'zusammenfassung', 'benefit_id', 'form_id'],
-    'additionalProperties': False}}},
-    'required': ['schritte'], 'additionalProperties': False}
+    'additionalProperties': False}},
+    'passende_leistungen': {'type': 'array', 'items': {'type': 'string'}},
+    'aktiver_fall': {'type': 'string'}},
+    'required': ['schritte', 'passende_leistungen', 'aktiver_fall'], 'additionalProperties': False}
 
 SYSTEM = (
     'Du führst den Schrittplan des österreichischen Sozialversicherungs-Lotsen für ein Gespräch. '
     'Der Plan zeigt der Person, welche administrativen Schritte vor ihr liegen und was schon erledigt ist. '
     'Du bekommst den aktuellen Plan, Vorlagen aus dem Leistungskatalog für neu gefundene Leistungen, '
     'die letzten Nachrichten der Person und die letzte Antwort des Lotsen. '
-    'Gib den vollständigen neuen Plan zurück (höchstens 8 Schritte, in sinnvoller Reihenfolge). '
-    'Übernimm Vorlagen, die zum Anliegen passen, mit ihrer id; lass unpassende weg. Behalte bestehende Schritte '
-    'mit ihrer id, außer sie passen nicht mehr zum Anliegen. Eigene Schritte bekommen id "neu". '
+    'Gib den vollständigen neuen Plan mit allen Fällen zurück, in sinnvoller Reihenfolge. '
+    'passende_leistungen: die benefit_ids der Vorlagen, die die letzte Antwort für das Anliegen der Person '
+    'empfiehlt oder als passend nennt. Leistungen, die die Antwort ausschließt, abgrenzt, nur vergleicht oder '
+    'bloß erwähnt, gehören nicht hinein, auch wenn die Person nach ihnen gefragt hat; ihre Vorlagen übernimmst du '
+    'nicht. Übernimm Vorlagen passender Leistungen mit ihrer id; lass einzelne unpassende Vorlagen weg. '
+    'Fälle: Schritte mit derselben benefit_id bilden einen Fall. aktiver_fall ist die benefit_id des Falls, um den '
+    'es jetzt geht, etwa nach „Zurück zum Pflegegeld“ oder bei einem neuen Thema die neue passende Leistung; '
+    'sonst der bisherige aktive Fall. Andere Fälle werden eingeklappt angezeigt: behalte ihre Schritte mit id und '
+    'Status. Lösche keinen Fall; braucht die Person ihn laut Gespräch nicht, setze seine Schritte auf skipped. '
+    'Im aktiven Fall höchstens 6 Schritte. Behalte bestehende Schritte mit ihrer id. Eigene Schritte bekommen '
+    'id "neu". '
     'Arten: klaeren = eine offene Angabe, die die Person noch machen muss (etwa welcher Träger die Pension zahlt); '
     'leistung = eine Leistung, die passen könnte; unterlagen = Nachweise sammeln; antrag = ein Formular ausfüllen; '
     'erledigen = einreichen und eine Frist oder Erinnerung setzen. '
@@ -138,26 +161,91 @@ def referenced(sources, tool: str, key: str) -> list[str]:
     return found
 
 
+def _case(step_: dict) -> str:
+    return step_['ref'].get('benefit_id', '')
+
+
+def _cases(steps: list[dict]) -> list[str]:
+    """Benefit ids in order of first appearance."""
+    found = []
+    for s in steps:
+        if _case(s) and _case(s) not in found:
+            found.append(_case(s))
+    return found
+
+
+def active_case(plan: dict) -> str:
+    """The case the conversation is about; without a stored one, the newest case."""
+    cases = _cases(plan['steps'])
+    active = plan.get('active')
+    return active if active in cases else (cases[-1] if cases else '')
+
+
+def _progress(steps: list[dict]) -> bool:
+    return any(s['status'] in ('done', 'in_progress') for s in steps)
+
+
+def _limit_cases(steps: list[dict], active: str) -> list[dict]:
+    """At most MAX_CASES cases and MAX_WORKING steps: paused cases without progress go first, then the oldest."""
+    while True:
+        cases = _cases(steps)
+        if len(cases) <= MAX_CASES and len(steps) <= MAX_WORKING:
+            return steps
+        paused = [c for c in cases if c != active]
+        if not paused:
+            return steps[:MAX_WORKING]
+        idle = [c for c in paused if not _progress([s for s in steps if _case(s) == c])]
+        victim = (idle or paused)[0]
+        steps = [s for s in steps if _case(s) != victim]
+
+
+def _finish(plan: dict, steps: list[dict], active: str) -> dict:
+    active = active if active in _cases(steps) else (_cases(steps)[-1] if _cases(steps) else '')
+    changed = steps != plan['steps'] or active != plan.get('active', '')
+    result = {'version': plan['version'] + (1 if changed else 0), 'steps': steps}
+    return {**result, 'active': active} if active else result
+
+
 def merge(plan: dict, templates: list[dict]) -> dict:
-    """Deterministic fallback: keep the plan, append templates that are not in it yet."""
+    """Deterministic fallback: keep the plan, add the templates of the first new benefit only
+    (cited before looked up), because without the model nothing says which benefit fits."""
     known = {s['id'] for s in plan['steps']}
-    steps = plan['steps'] + [t for t in templates if t['id'] not in known]
-    return {'version': plan['version'] + (1 if len(steps) != len(plan['steps']) else 0), 'steps': steps[:MAX_STEPS]}
+    new = [t for t in templates if t['id'] not in known]
+    first = next((_case(t) for t in new if _case(t)), '')
+    if first:
+        new = [t for t in new if _case(t) == first]
+    active = first or active_case(plan)
+    return _finish(plan, _limit_cases(plan['steps'] + new, active), active)
 
 
 def validate(proposal, plan: dict, templates: list[dict]) -> dict:
-    """Accept the model's plan if its shape is valid; unknown references are dropped, not trusted."""
-    if not isinstance(proposal, dict) or set(proposal) != {'schritte'} or not isinstance(proposal['schritte'], list):
+    """Accept the model's plan if its shape is valid; unknown references are dropped, not trusted.
+
+    Templates of benefits the model does not name as fitting are rejected. Steps of other
+    cases than the active one that the model left out are put back unchanged.
+    """
+    if (not isinstance(proposal, dict) or not isinstance(proposal.get('schritte'), list)
+            or not set(proposal) <= {'schritte', 'passende_leistungen', 'aktiver_fall'}):
         raise ValueError('unexpected plan shape')
-    known = {s['id']: s for s in plan['steps']} | {t['id']: t for t in templates}
+    current = {s['id']: s for s in plan['steps']}
+    offered = [t for t in templates if t['id'] not in current]
+    named = proposal.get('passende_leistungen')
+    if not isinstance(named, list):
+        raise ValueError('no relevance decision')
+    fitting = {b for b in named if isinstance(b, str)}
+    fitting &= {_case(t) for t in offered}
+    rejected = {t['id'] for t in offered if _case(t) and _case(t) not in fitting}
+    known = current | {t['id']: t for t in offered if t['id'] not in rejected}
     benefits = {s['ref'].get('benefit_id') for s in known.values()} - {None}
     forms = {s['ref'].get('form_id') for s in known.values()} - {None}
     used, steps = set(), []
     counter = sum(1 for s in plan['steps'] if s['id'].startswith('agent-'))
     for item in proposal['schritte']:
-        if len(steps) >= MAX_STEPS:
+        if len(steps) >= MAX_WORKING:
             break
         if not isinstance(item, dict) or item.get('kind') not in KINDS or item.get('status') not in STATUSES:
+            continue
+        if item.get('id') in rejected:
             continue
         base = known.get(item.get('id'))
         if base is not None and (base['id'] in used or base['kind'] != item['kind']):
@@ -184,10 +272,62 @@ def validate(proposal, plan: dict, templates: list[dict]) -> dict:
             new = {**base, 'title': title, 'status': status, 'summary': summary}
         used.add(sid)
         steps.append(new)
+    if not steps and offered and not fitting:
+        return plan  # the answer ruled the offered benefits out; nothing else changed
     if not steps:
         raise ValueError('empty plan')
-    changed = steps != plan['steps']
-    return {'version': plan['version'] + (1 if changed else 0), 'steps': steps}
+    named_active = proposal.get('aktiver_fall')
+    if isinstance(named_active, str) and named_active in set(_cases(plan['steps'])) | fitting:
+        active = named_active
+    else:
+        active = next((c for c in _cases(steps) if c in fitting), '') or active_case(plan)
+    for old in plan['steps']:
+        if old['id'] in used or not _case(old) or _case(old) == active:
+            continue
+        last = max((i for i, s in enumerate(steps) if _case(s) == _case(old)), default=len(steps) - 1)
+        steps.insert(last + 1, old)
+        used.add(old['id'])
+    return _finish(plan, _limit_cases(steps, active), active)
+
+
+def _collapsed(bid: str, steps: list[dict]) -> dict:
+    """A paused case as one line: its benefit, how far it got and what comes next."""
+    head = next((s for s in steps if s['kind'] == 'leistung'), steps[0])
+    relevant = [s for s in steps if s['status'] != 'skipped']
+    done = sum(1 for s in relevant if s['status'] == 'done')
+    following = next((s['title'] for s in relevant if s['status'] != 'done' and s is not head), '')
+    if not relevant:
+        status, summary = 'skipped', 'Laut Gespräch nicht nötig.'
+    elif done == len(relevant):
+        status, summary = 'done', 'Pausiert: alle Schritte erledigt.'
+    else:
+        status = 'in_progress' if _progress(relevant) else 'open'
+        summary = f'Pausiert: {done} von {len(relevant)} Schritten erledigt.'
+        if following:
+            summary += f' Als Nächstes: {following}.'
+    return {'id': f'{CASE_PREFIX}{bid}', 'kind': 'leistung', 'title': head['title'], 'status': status,
+            'summary': _clean(summary, SUMMARY_CHARS), 'ref': {'benefit_id': bid}, 'source': head['source']}
+
+
+def view(plan: dict) -> dict:
+    """What the person sees: the active case and general steps in full, paused cases collapsed after
+    them, at most MAX_STEPS lines. Hidden lines stay in the stored plan."""
+    active = active_case(plan)
+    groups = {}
+    for s in plan['steps']:
+        groups.setdefault(_case(s), []).append(s)
+    shown = [s for s in plan['steps'] if not _case(s) or _case(s) == active]
+    paused = [_collapsed(c, groups[c]) for c in _cases(plan['steps']) if c != active]
+    while len(shown) + len(paused) > MAX_STEPS:
+        # Give way first: finished general steps, paused cases without progress, finished steps of the
+        # active case, other paused cases, then the last line.
+        finished = [s for s in shown if s['status'] in ('done', 'skipped')]
+        for pool in ([s for s in finished if not _case(s)], [p for p in paused if p['status'] in ('open', 'skipped')],
+                     finished, paused, shown[-1:]):
+            if pool:
+                (paused if pool[0] in paused else shown).remove(pool[0])
+                break
+    return {'version': plan['version'], 'steps': shown + paused}
 
 
 def _brief(step_: dict) -> dict:
@@ -252,10 +392,11 @@ async def revise_plan(assistant, plan: dict, templates: list[dict], *, messages:
             'messages': [{'role': 'system', 'content': SYSTEM},
                          {'role': 'user', 'content': json.dumps({
                              'aktueller_plan': [_brief(s) for s in plan['steps']],
+                             'aktiver_fall': active_case(plan),
                              'vorlagen': [_brief(t) for t in templates if t['id'] not in {s['id'] for s in plan['steps']}],
                              'nachrichten_der_person': messages[-3:],
                              'letzte_antwort': answer[:1500]}, ensure_ascii=False)}],
-            'max_completion_tokens': 1200, 'reasoning_effort': 'low', 'store': False,
+            'max_completion_tokens': 2000, 'reasoning_effort': 'low', 'store': False,
             'response_format': {'type': 'json_schema', 'json_schema': {
                 'name': SCHEMA_NAME, 'strict': True, 'schema': SCHEMA}}}
     try:
@@ -264,7 +405,7 @@ async def revise_plan(assistant, plan: dict, templates: list[dict], *, messages:
             raise ValueError('incomplete plan')
         proposal = json.loads(choice['message']['content'])
         if no_application and isinstance(proposal, dict) and isinstance(proposal.get('schritte'), list):
-            proposal = {'schritte': [i for i in proposal['schritte'] if not (isinstance(i, dict) and i.get('kind') == 'antrag')]}
+            proposal = {**proposal, 'schritte': [i for i in proposal['schritte'] if not (isinstance(i, dict) and i.get('kind') == 'antrag')]}
         revised = validate(proposal, plan, templates)
     except (HTTPException, KeyError, IndexError, TypeError, ValueError):
         revised = merge(plan, templates)
@@ -292,15 +433,15 @@ def add_clarification(plan: dict, question: str) -> dict:
         if same['status'] == 'in_progress':
             return plan
         steps = [{**s, 'status': 'in_progress', 'summary': ''} if s is same else s for s in plan['steps']]
-        return {'version': plan['version'] + 1, 'steps': steps}
-    if len(plan['steps']) >= MAX_STEPS:
+        return {**plan, 'version': plan['version'] + 1, 'steps': steps}
+    if len(plan['steps']) >= MAX_WORKING:
         return plan
     used = {s['id'] for s in plan['steps']}
     n = 1
     while f'{CLARIFY_PREFIX}{n}' in used:
         n += 1
     new = step(f'{CLARIFY_PREFIX}{n}', 'klaeren', title, status='in_progress', source='agent')
-    return {'version': plan['version'] + 1, 'steps': [*plan['steps'], new]}
+    return {**plan, 'version': plan['version'] + 1, 'steps': [*plan['steps'], new]}
 
 
 QUESTION_START = re.compile(r'^(wie|wo|wann|warum|wieso|weshalb|was|welche[rsmn]?|wer|wem|wen|woher|wohin|kann|'
@@ -335,7 +476,7 @@ def answer_clarifications(plan: dict, reply: str, options=()) -> dict:
         return plan
     ids = {s['id'] for s in open_steps}
     steps = [{**s, 'status': status, 'summary': summary} if s['id'] in ids else s for s in plan['steps']]
-    return {'version': plan['version'] + 1, 'steps': steps}
+    return {**plan, 'version': plan['version'] + 1, 'steps': steps}
 
 
 # Administrative progress the person reports ("Unterlagen habe ich alle", "Antrag abgeschickt",
@@ -422,7 +563,7 @@ def apply_progress(plan: dict, message: str) -> dict:
     case = cases.pop()
     steps = [{**s, 'status': changes[s['kind']][0], 'summary': changes[s['kind']][1]}
              if s in candidates and keys[s['id']] == case else s for s in plan['steps']]
-    return {'version': plan['version'] + 1, 'steps': steps} if steps != plan['steps'] else plan
+    return {**plan, 'version': plan['version'] + 1, 'steps': steps} if steps != plan['steps'] else plan
 
 
 FORM_PREFIX = 'formular-'
@@ -442,7 +583,7 @@ def form_progress(plan: dict, stage: str, *, form_id: str = '', title: str = '',
     if stage == 'abgebrochen':
         changed = [{**s, 'status': 'skipped', 'summary': 'Formularvorbereitung abgebrochen.'}
                    if s['id'].startswith(FORM_PREFIX) and s['status'] in ('open', 'in_progress') else s for s in steps]
-        return {'version': plan['version'] + 1, 'steps': changed} if changed != steps else plan
+        return {**plan, 'version': plan['version'] + 1, 'steps': changed} if changed != steps else plan
     chosen = bool(form_id)
     name = _clean(title, TITLE_CHARS - 9) if title else ''
     fill_id = f'antrag:{form_id}' if chosen else f'{FORM_PREFIX}ausfuellen'
@@ -476,14 +617,19 @@ def form_progress(plan: dict, stage: str, *, form_id: str = '', title: str = '',
                            title=current['title'] if current['source'] == 'catalog' and id_ == fill_id else _clean(title_, TITLE_CHARS))
             if fid:
                 current['ref'] = {**current['ref'], 'form_id': fid}
-        elif len(steps) < MAX_STEPS:
+        elif len(steps) < MAX_WORKING:
             new = step(id_, kind, title_, status=status, summary=summary, form_id=fid, source='agent')
             if id_ == fill_id and slot is not None:
                 steps.insert(slot, new)
             else:
                 steps.append(new)
             by_id[id_] = new
-    return {'version': plan['version'] + 1, 'steps': steps} if steps != plan['steps'] else plan
+    if steps == plan['steps']:
+        return plan
+    # Preparing a catalogue form makes its benefit the active case.
+    fill = by_id.get(fill_id)
+    active = _case(fill) if fill is not None and _case(fill) else plan.get('active', '')
+    return {**plan, 'version': plan['version'] + 1, 'steps': steps, **({'active': active} if active else {})}
 
 
 STATUS_QUESTION = re.compile(r'\b(wo stehe ich|wie weit bin ich|was ist (jetzt )?(noch )?offen|was fehlt (mir |jetzt )?noch|'
@@ -497,6 +643,7 @@ def status_reply(plan: dict, message: str) -> str | None:
     """'Wo stehe ich?' is answered from the session's own plan, not from the knowledge base."""
     if not plan['steps'] or not STATUS_QUESTION.search(_fold(message)):
         return None
+    plan = view(plan)
     pending = [s for s in plan['steps'] if s['status'] in ('in_progress', 'open')]
     done = [s for s in plan['steps'] if s['status'] == 'done']
     lines = ['So steht Ihr Plan (nach Ihren Angaben im Gespräch):', '']
@@ -513,6 +660,7 @@ def with_artifacts(plan: dict, artifacts: dict | None) -> dict:
     """Attach files that really exist in the session: drafts by form_id, documents to Unterlagen steps."""
     drafts = (artifacts or {}).get('drafts') or []
     documents = (artifacts or {}).get('documents') or []
+    plan = view(plan)
     steps = []
     for s in plan['steps']:
         files = []
@@ -534,4 +682,6 @@ def parse_stored(raw) -> dict:
         data = None
     if not isinstance(data, dict) or not isinstance(data.get('steps'), list) or type(data.get('version')) is not int:
         return empty_plan()
+    if not isinstance(data.get('active', ''), str):
+        data.pop('active')
     return data
