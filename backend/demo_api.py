@@ -13,6 +13,7 @@ from pydantic import ValidationError
 
 from backend.agent import PublicAgent, RetrievalFailure, evidence_from
 from backend.amounts import base_amount_note, with_base_amount_note
+from backend.tables import table_note, with_table_note, without_place_claims
 from backend.assistant import medical_request, unknown
 from backend.models import AnswerResponse, Clarification, QuestionRequest, Explanation
 from backend.planner import Plan, plan_turn
@@ -406,6 +407,8 @@ class DemoAPI:
                     answer.antwort=NOT_FOUND_REPLY
                 # A quoted base amount (§ 5 BPGG, or a law amount adjusted every year) gets a fixed note, independent of the model.
                 betragshinweis=base_amount_note(answer.quellen,answer.aussagen) if answer.status=='belegt' else None
+                # A quote from a flattened table of places is no offer of one place (backend.tables).
+                tabellenhinweis=table_note(answer.quellen,answer.aussagen) if answer.status=='belegt' else None
                 # A rule of another carrier (e.g. ÖGK-Satzung for an SVS insured person) is never theirs.
                 note=None if medizin else carrier_note(answer,carrier)
                 if note:
@@ -429,7 +432,7 @@ class DemoAPI:
                                     ueber_person=[m['text'] for m in memories],aus_dokumenten=document_notes,
                                     detailtiefe=plan.detail if plan else 'normal',
                                     betroffene_person=plan.person if plan else '',
-                                    betragshinweis=betragshinweis,ausgeschlossen=ctx['ausschluesse'],
+                                    betragshinweis=betragshinweis,tabellenhinweis=tabellenhinweis,ausgeschlossen=ctx['ausschluesse'],
                                     traeger=explanation_rule(carrier) if carrier or note else '',
                                     vorsorge=vorsorge.EXPLANATION_RULE if vorsorge.asked_before(history) else '')) as deltas:
                                 async for delta in deltas:
@@ -441,12 +444,14 @@ class DemoAPI:
                         # An unfinished paraphrase is discarded; the verified quotes remain the answer.
                         logging.getLogger(__name__).warning('Explanation exceeded the turn budget.')
                     else:
-                        # No questions or offers in the explanation: the planner would not see them.
-                        explanation.text=without_questions(explanation.text)
+                        # No questions or offers in the explanation (the planner would not see them), and no
+                        # offer of one place from a flattened table of places.
+                        explanation.text=without_place_claims(without_questions(explanation.text),
+                                                              answer.quellen,answer.aussagen)
                         if language!='de' and detect(explanation.text)=='de':
                             # The model ignored the language: label it honestly instead of claiming a translation.
                             explanation.sprache='de'
-                        checked=with_base_amount_note(explanation.text,betragshinweis)
+                        checked=with_table_note(with_base_amount_note(explanation.text,betragshinweis),tabellenhinweis)
                         if checked!=explanation.text:
                             yield event('explanation_delta',{'text':checked[len(explanation.text):]})
                             explanation.text=checked
