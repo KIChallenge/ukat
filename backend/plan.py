@@ -654,7 +654,7 @@ def appointment_progress(plan: dict, stage: str, flow: dict | None = None) -> di
         changed = [{**s, 'status': 'skipped', 'summary': 'Terminsuche abgebrochen.'}
                    if s['id'].startswith(APPOINTMENT_PREFIX) and s['status'] in ('open', 'in_progress') else s
                    for s in steps]
-        return {'version': plan['version'] + 1, 'steps': changed} if changed != steps else plan
+        return {**plan, 'version': plan['version'] + 1, 'steps': changed} if changed != steps else plan
     flow = flow or {}
     asking = flow.get('frage') if stage == 'fragen' else None
     kind_known = bool(flow.get('art')) and not (flow.get('art') == 'facharzt' and not flow.get('fach'))
@@ -662,6 +662,14 @@ def appointment_progress(plan: dict, stage: str, flow: dict | None = None) -> di
     when = flow.get('zeit') if flow.get('zeit') in ('vormittags', 'nachmittags') else ('egal wann' if flow.get('zeit') else '')
     place_time = ', '.join(p for p in (where, when) if p)
     task = short_task(flow)
+    # An appointment of the active case (art 'fall'): its steps belong to that case, the kind is not asked.
+    case = flow.get('fall') if flow.get('art') == 'fall' else ''
+    if case:
+        # The step already belongs to the case: its title keeps only facility, place and time.
+        task = task.removeprefix(f'{kind_text(flow)}, ')
+    if flow.get('einrichtung'):
+        where = flow['einrichtung']
+        place_time = ', '.join(p for p in (where, when) if p)
     wanted = [
         ('termin-art', 'klaeren', 'Art des Arzttermins klären', 'done' if kind_known else 'in_progress',
          f'Gewählt: {kind_text(flow)}.' if kind_known else ''),
@@ -673,18 +681,23 @@ def appointment_progress(plan: dict, stage: str, flow: dict | None = None) -> di
          'Den Termin vereinbaren Sie selbst bei der Ordination oder Einrichtung. Mit „Erinnerung im Kalender“ '
          'legen Sie sich eine Erinnerung an.' if stage == 'fertig' else ''),
     ]
+    if case:
+        wanted = [(id_, kind, title.replace('Arzttermin', 'Termin'), status, summary.replace('der Ordination oder ', ''))
+                  for id_, kind, title, status, summary in wanted[1:]]
     by_id = {s['id']: s for s in steps}
     for id_, kind, title, status, summary in wanted:
         current = by_id.get(id_)
         if current is not None:
             # A step the person already reported as done stays done.
             if not (id_ == 'termin-vereinbaren' and current['status'] == 'done'):
-                current.update(title=title, status=status, summary=_safe(_clean(summary, SUMMARY_CHARS)))
+                current.update(title=title, status=status, summary=_safe(_clean(summary, SUMMARY_CHARS)),
+                               ref={'benefit_id': case} if case else {})
         elif len(steps) < MAX_STEPS:
-            new = step(id_, kind, title, status=status, summary=summary, source='agent')
+            new = step(id_, kind, title, status=status, summary=summary, benefit_id=case, source='agent')
             steps.append(new)
             by_id[id_] = new
-    return {'version': plan['version'] + 1, 'steps': steps} if steps != plan['steps'] else plan
+    # The active case stays (an appointment of the case does not end it).
+    return {**plan, 'version': plan['version'] + 1, 'steps': steps} if steps != plan['steps'] else plan
 
 
 STATUS_QUESTION = re.compile(r'\b(wo stehe ich|wie weit bin ich|was ist (jetzt )?(noch )?offen|was fehlt (mir |jetzt )?noch|'
