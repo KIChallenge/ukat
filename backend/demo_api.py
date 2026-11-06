@@ -25,7 +25,7 @@ from backend.plan import (CONTEXT, add_clarification, add_exclusions, answer_cla
     apply_progress, appointment_progress, bundle_question, context, declined, describes_process, empty_plan,
     form_progress, load_templates, parse_stored, pending_for_planner, referenced, resolve_clarification,
     revise_plan, same_clarification, status_reply, unsure_reply, with_artifacts, with_context)
-from backend.traeger import carrier_note, explanation_rule, person_carrier
+from backend.traeger import explanation_note, explanation_rule, person_carrier
 from backend.language import (alarm, boundary, detect, initial, localize_answer, medical as medical_language,
     medical_part, translate)
 from backend.safety import DOCUMENT_UNREADABLE, MEDICAL_PART, MEDICAL_REPLY, MEDICAL_ROUTE, ROUTE, complaint
@@ -488,10 +488,9 @@ class DemoAPI:
                 betragshinweis=base_amount_note(answer.quellen,answer.aussagen) if answer.status=='belegt' else None
                 # A quote from a flattened table of places is no offer of one place (backend.tables).
                 tabellenhinweis=table_note(answer.quellen,answer.aussagen) if answer.status=='belegt' else None
-                # A rule of another carrier (e.g. ÖGK-Satzung for an SVS insured person) is never theirs.
-                note=None if medizin else carrier_note(answer,carrier)
-                if note:
-                    answer.wegweiser=' '.join(filter(None,[answer.wegweiser,note]))
+                # A rule of another carrier (e.g. ÖGK-Satzung for an SVS insured person) is never theirs:
+                # the explanation says so in its own words, not a fixed note above the answer.
+                note='' if medizin else explanation_note(answer,carrier)
                 # Fixed texts in the person's language; the verified quotes stay German originals.
                 answer=localize_answer(answer,language)
                 answer.sprache=language
@@ -514,7 +513,7 @@ class DemoAPI:
                                     detailtiefe=plan.detail if plan else 'normal',
                                     betroffene_person=plan.person if plan else '',
                                     betragshinweis=betragshinweis,tabellenhinweis=tabellenhinweis,ausgeschlossen=ctx['ausschluesse'],
-                                    traeger=explanation_rule(carrier) if carrier or note else '',
+                                    traeger=explanation_rule(carrier)+note if carrier or note else '',
                                     vorsorge=vorsorge.EXPLANATION_RULE if vorsorge.asked_before(history) else '')) as deltas:
                                 async for delta in deltas:
                                     if not self.store.is_active(principal) or await request.is_disconnected():

@@ -161,6 +161,28 @@ _CONDITIONAL = ('Wende eine Regel nie mit „Für Sie gilt“, „Sie bekommen�
                 'zutrifft. ')
 
 
+def explanation_note(answer, carrier):
+    """Demo chat: instruction to say in the explanation that a cited rule is another carrier's; '' if not needed.
+
+    Replaces the fixed carrier_note there: the Lotse says it in its own words, once, instead of a separate box.
+    """
+    foreign = foreign_carriers(answer, carrier)
+    if not foreign:
+        return ''
+    rule = f'Die ausgewählten Zitate enthalten eine Regel von {_join(foreign)}. '
+    say = ('Beruht die Antwort auf dieser Regel, sage das genau einmal in einem kurzen, freundlichen Satz im letzten '
+           'Absatz, ohne Überschrift und ohne Warnton: ')
+    if carrier is None:
+        others = ('bei der SVS, der BVAEB oder einer Krankenfürsorgeanstalt' if foreign == ['oegk']
+                  else 'bei einem anderen Träger')
+        return (rule + 'Der Träger der Person ist unbekannt. ' + say + f'Die Regel gilt für Versicherte '
+                f'{_join(foreign)}; wer {others} versichert ist, fragt dort nach, weil die Regeln abweichen können. '
+                'Nenne den Träger dabei mit Namen. ')
+    own = NAMES[carrier.id]
+    return (rule + say + f'Diese Regel ist für die Person nicht maßgeblich; Zuständigkeit, Voraussetzungen und Antrag '
+            f'klärt sie in der Regel direkt bei der {own}. ')
+
+
 def explanation_rule(carrier):
     """Instruction for the explanation stream about carriers, roles and responsibility."""
     if carrier is None:

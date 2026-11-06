@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 from backend.agent import PublicAgent
 from backend.main import create_app
 from backend.models import AnswerClaim, AnswerResponse, AnswerSource
-from backend.traeger import Carrier, carrier_note, explanation_rule, foreign_carriers, person_carrier
+from backend.traeger import Carrier, carrier_note, explanation_note, explanation_rule, foreign_carriers, person_carrier
 from tests.fixtures import FixtureExecutor
 from tests.test_agent import completion, tool
 from tests.test_assistant import configure, response
@@ -85,6 +85,15 @@ def test_own_carrier_and_neutral_rules_get_no_note():
 def test_unknown_carrier_keeps_an_oegk_rule_general():
     note = carrier_note(answer(FAHRT), None)
     assert 'gilt für ÖGK-Versicherte' in note and 'SVS' in note and 'BVAEB' in note
+
+
+def test_explanation_note_only_when_a_rule_is_another_carriers():
+    unknown = explanation_note(answer(FAHRT), None)
+    assert 'Regel von der ÖGK' in unknown and 'SVS, der BVAEB oder einer Krankenfürsorgeanstalt' in unknown
+    assert 'genau einmal' in unknown and 'Versicherte der ÖGK' in unknown
+    assert 'direkt bei der SVS' in explanation_note(answer(REHA), Carrier('svs', True))
+    assert explanation_note(answer(REHA), Carrier('oegk', True)) == ''
+    assert explanation_note(AnswerResponse(status='nicht_belegt', antwort='x', quellen=[], aussagen=[]), None) == ''
 
 
 def test_pension_insurer_rule_is_foreign_for_svs_but_not_for_oegk():
@@ -197,6 +206,8 @@ def test_demo_chat_uses_the_carrier_from_history_for_search_note_and_explanation
 
         first = turn('Ich bin selbständig und bei der SVS versichert. Was steht mir nach dem Spital zu?')
         second = turn('Wer ist bei mir für eine Reha zuständig?')
-    assert all('Ansprechstelle ist in der Regel die SVS' in t['wegweiser'] for t in (first, second))
+    # No fixed note above the answer: the explanation says it once, in its own words.
+    assert all(t['wegweiser'] is None for t in (first, second))
+    assert all('nicht maßgeblich' in e and 'direkt bei der SVS' in e for e in explanations)
     assert [args.get('insurer') for name, args, _ in executor.calls if name == 'search_knowledge'] == ['svs', 'svs']
     assert all('bei der SVS versichert' in e for e in explanations) and len(explanations) == 2
