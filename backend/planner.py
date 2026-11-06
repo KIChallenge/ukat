@@ -17,6 +17,7 @@ from fastapi import HTTPException
 from backend.conversation import history_messages
 from backend.style import DETAIL_LEVELS, clean_person, lasting_memory
 from backend.language import DONT_KNOW_ANY, LANGUAGES, detect, dont_know, text
+from backend import vorsorge
 
 MAX_CLARIFICATIONS_IN_A_ROW = 2
 DONT_KNOW = dont_know('de')
@@ -342,15 +343,19 @@ def _memory_changes(data, memory_ids):
 
 
 def parse_plan(content: str, question: str, allow_clarification: bool, memory_ids=(), *,
-               asked=(), offered=(), language: str | None = None, fallback: str = 'de') -> Plan:
+               asked=(), offered=(), language: str | None = None, fallback: str = 'de',
+               family_asked: bool = False) -> Plan:
     """asked: earlier questions of the person; offered: follow-ups already shown (both recent history).
-    language: a confident language (chosen or detected), else the planner's, else fallback."""
+    language: a confident language (chosen or detected), else the planner's, else fallback.
+    family_asked: the voluntary prevention question about the family was already asked (backend.vorsorge)."""
     data = json.loads(content)
     if (not isinstance(data, dict) or not CORE_FIELDS <= set(data)
             or not set(data) <= set(SCHEMA['required'])):
         raise ValueError('unexpected plan shape')
     planned = data.get('sprache') if data.get('sprache') in LANGUAGES else None
-    plan = _parse_navigation(data, question, allow_clarification, asked, offered, language or planned or fallback)
+    prevention = not family_asked and vorsorge.prevention_context(question, _clean(data['suchfrage'], 300))
+    plan = _parse_navigation(data, question, allow_clarification, asked, offered, language or planned or fallback,
+                             prevention)
     plan.person = clean_person(data.get('betroffene_person'))
     plan.detail = data.get('detailtiefe') if data.get('detailtiefe') in DETAIL_LEVELS else 'normal'
     plan.simple = data.get('leichte_sprache') is True
@@ -365,16 +370,27 @@ def parse_plan(content: str, question: str, allow_clarification: bool, memory_id
         plan.reply, plan.clarification, plan.follow_ups = reply, None, []
     # A lasting style wish ("immer kurz") is kept as an ordinary, user-visible memory fact.
     plan.remember = list(dict.fromkeys([*plan.remember, *lasting_memory(question)]))[:5]
+    if family_asked:
+        # Illnesses in the family stay in this chat only: never memory, never a suggested question.
+        plan.remember = vorsorge.without_health(plan.remember)
+        plan.follow_ups = vorsorge.without_personal(plan.follow_ups)
     return plan
 
 
-def _parse_navigation(data, question, allow_clarification, asked=(), offered=(), language='de') -> Plan:
+def _parse_navigation(data, question, allow_clarification, asked=(), offered=(), language='de',
+                      prevention=False) -> Plan:
     standalone = _clean(data['suchfrage'], 300)
     if not 2 <= len(standalone.encode('utf-8')) <= 500:
         standalone = question
     if data['aktion'] == 'rueckfrage' and allow_clarification:
         clarification = _clean(data['rueckfrage'], 300)
         why = _clean(data['warum'], 300)
+        # Family history only as the fixed, voluntary prevention question; own health never.
+        family = vorsorge.allowed(f'{clarification} {why}', prevention)
+        if family and not FORBIDDEN.search(vorsorge.ILLNESS_QUESTION.sub(' ', f'{clarification} {why}')):
+            return Plan(question=standalone, **vorsorge.family_clarification(language))
+        if family is not None:
+            clarification = ''
         options = _unique(data['optionen'], 80, max_items=3, keep=lambda o: not DONT_KNOW_LIKE.search(o))
         if clarification and len(options) >= 2 and not FORBIDDEN.search(f'{clarification} {why}'):
             options = _closed_options(clarification, options) or _with_other(clarification, options, language)
@@ -418,7 +434,8 @@ async def plan_turn(assistant, question: str, history: list[dict], meter, memori
     allow = clarifications_in_a_row(history) < MAX_CLARIFICATIONS_IN_A_ROW
     context = navigation_context(history)
     body = {'model': assistant.settings.openai_model,
-            'messages': [{'role': 'system', 'content': SYSTEM + (DOCUMENT_RULES if documents else '')},
+            'messages': [{'role': 'system', 'content': SYSTEM + vorsorge.PLANNER_RULES
+                          + (DOCUMENT_RULES if documents else '')},
                          {'role': 'user', 'content': json.dumps(
                              {'verlauf': context, 'nachricht': question, 'rueckfrage_erlaubt': allow,
                               'sprache_vorgabe': language, 'sprache_bisher': previous, 'leichte_sprache_vorgabe': leichte_sprache,
@@ -437,7 +454,8 @@ async def plan_turn(assistant, question: str, history: list[dict], meter, memori
             raise ValueError('incomplete plan')
         asked, offered = recent_questions(history)
         return parse_plan(choice['message']['content'], question, allow, [m['id'] for m in memories],
-                          asked=asked, offered=offered, language=language, fallback=fallback)
+                          asked=asked, offered=offered, language=language, fallback=fallback,
+                          family_asked=vorsorge.asked_before(history))
     except (HTTPException, KeyError, IndexError, TypeError, ValueError):
         # Planner is an optimisation; the turn continues as a plain search.
         return Plan(question=question, language=language or fallback)

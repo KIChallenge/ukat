@@ -16,6 +16,7 @@ from backend.amounts import base_amount_note, with_base_amount_note
 from backend.assistant import medical_request, unknown
 from backend.models import AnswerResponse, Clarification, QuestionRequest, Explanation
 from backend.planner import Plan, plan_turn
+from backend import vorsorge
 from backend.appointment import AppointmentChat, Search, with_found
 from backend.style import session_style
 from backend.plan import (CONTEXT, add_clarification, add_exclusions, answer_clarifications, apply_exclusions,
@@ -137,15 +138,21 @@ class DemoAPI:
         templates=await load_templates(self.scoped_service(),
             referenced(sources,'get_benefit','benefit_id'),referenced(sources,'get_form','form_id'),
             {s['id'] for s in plan['steps']})
-        messages=[t['frage'] for t in self.store.history(principal)]+[frage]
+        history=self.store.history(principal)
+        # Answers to the voluntary family question never reach the plan model.
+        messages=vorsorge.plan_messages(history,frage)
         text=(answer.erklaerung.text if answer.erklaerung else '') or answer.antwort
         # Only a procedural request starts a plan, even with catalogue templates („Was ist Pflegegeld?“ does not).
         # Without a catalogue entry a sourced answer to it may still start the plan from the answer.
         # (After a clarification the plan already holds its Klären step, so this gate does not apply.)
         procedural=describes_process(frage) or describes_process(question or '') or intent=='ablauf'
         bootstrap=answer.status=='belegt' and describes_process(frage)
-        return await revise_plan(self.assistant,plan,templates,messages=messages,answer=text,meter=meter,
+        revision=await revise_plan(self.assistant,plan,templates,messages=messages,answer=text,meter=meter,
             bootstrap=bootstrap,evidence=answer.antwort,language=language,procedural=procedural,excluded=excluded)
+        if vorsorge.asked_before(history):
+            revision.plan=vorsorge.scrub_plan(plan,revision.plan)
+            revision.changed=revision.plan!=plan
+        return revision
 
     def scoped_service(self):
         return ToolService(self.service.registry,DemoExecutor(self.executor,active=self.store.is_active),
@@ -216,8 +223,10 @@ class DemoAPI:
                 # Only the open clarification is settled, never older ones: here a short „weiß ich nicht“ or a
                 # quick reply to exactly that question; the planner decides about anything else (below).
                 asked=(last.get('rueckfrage') or {}) if last.get('status')=='rueckfrage' else {}
-                steps_plan=answer_clarifications(stored_plan,prompt.frage,asked.get('optionen') or (),language=language,
-                                                 asked=asked.get('frage') or '',free_text=False)
+                # The answer to the voluntary family question is never written into the plan.
+                family_answer=vorsorge.is_family_question((last.get('rueckfrage') or {}).get('frage') or '')
+                steps_plan=stored_plan if family_answer else answer_clarifications(stored_plan,prompt.frage,
+                    asked.get('optionen') or (),language=language,asked=asked.get('frage') or '',free_text=False)
                 ctx=context(steps_plan)
                 form_stage=None
                 found=alarm(prompt.frage)
@@ -322,6 +331,10 @@ class DemoAPI:
                         if plan.clarification and declined(steps_plan,plan.slot):
                             # The person already said they do not know this: search without it, never ask again.
                             plan.clarification,plan.why,plan.options=None,'',[]
+                    general=vorsorge.general_question(prompt.frage) if family_answer else None
+                    if general:
+                        # Declined or none known: the general prevention offers, never the question again.
+                        plan.question,plan.clarification,plan.reply=general,None,None
                     # Detail depth and plain language: this message, then lasting wishes of the session.
                     plan.detail,plan.simple=session_style(history,prompt.frage,memories,plan.detail,plan.simple)
                     language=plan.language
@@ -417,7 +430,8 @@ class DemoAPI:
                                     detailtiefe=plan.detail if plan else 'normal',
                                     betroffene_person=plan.person if plan else '',
                                     betragshinweis=betragshinweis,ausgeschlossen=ctx['ausschluesse'],
-                                    traeger=explanation_rule(carrier) if carrier or note else '')) as deltas:
+                                    traeger=explanation_rule(carrier) if carrier or note else '',
+                                    vorsorge=vorsorge.EXPLANATION_RULE if vorsorge.asked_before(history) else '')) as deltas:
                                 async for delta in deltas:
                                     if not self.store.is_active(principal) or await request.is_disconnected():
                                         raise HTTPException(401,'Demo-Sitzung wurde beendet.')
@@ -468,7 +482,8 @@ class DemoAPI:
                     steps_plan=form_progress(steps_plan,form_stage[0],**form_stage[1])
                 elif appointment is not None and appointment.stage is not None:
                     steps_plan=appointment_progress(steps_plan,appointment.stage,appointment.flow)
-                elif answer.status=='rueckfrage' and answer.rueckfrage is not None:
+                elif (answer.status=='rueckfrage' and answer.rueckfrage is not None
+                      and not vorsorge.is_family_question(answer.rueckfrage.frage)):
                     steps_plan=add_clarification(steps_plan,answer.rueckfrage.frage,plan.slot if plan is not None else '')
                 if not urgent:
                     # Again after the revision: new template steps, a model downgrade or a failed revision.

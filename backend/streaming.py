@@ -128,12 +128,13 @@ def without_questions(text: str) -> str:
 
 async def stream_explanation(assistant, question, answer, *, meter, sprache='de', leichte_sprache=False,
                              ueber_person=(), aus_dokumenten=(), detailtiefe='normal', betroffene_person='',
-                             betragshinweis=None, traeger='', nachricht=None, ausgeschlossen=()):
+                             betragshinweis=None, traeger='', nachricht=None, ausgeschlossen=(), vorsorge=''):
     """Paraphrase only validated claims, never general excerpts or model prose.
 
     question is the German search question; nachricht the person's own message (any language).
     traeger: fixed instruction about the person's insurance carrier (backend.traeger.explanation_rule).
     ausgeschlossen: benefits or help the person explicitly ruled out in this conversation.
+    vorsorge: fixed instruction after the voluntary family question (backend.vorsorge.EXPLANATION_RULE).
     """
     from backend.assistant import normalize, medical_request
     from backend.language import LANGUAGES
@@ -181,7 +182,7 @@ async def stream_explanation(assistant, question, answer, *, meter, sprache='de'
             'Voraussetzung und leite aus der Frage keine Stufe oder Zuständigkeit ab. '
             'Nenne eine Regel, einen Betrag oder eine Mindestgrenze nie ohne die Ausnahmen aus demselben Zitat '
             '(etwa „gilt nicht“, „außer“, „kein Mindestselbstbehalt für Personen, die …“). '
-            + (traeger if isinstance(traeger, str) else '') +
+            + (traeger if isinstance(traeger, str) else '') + (vorsorge if isinstance(vorsorge, str) else '') +
             'Antworte als Klartext mit höchstens 4000 Zeichen. '
             'Nenne die vorhandenen Quellenkennungen [Q1] usw. passend zu den Zitaten. '
             'Keine zusätzlichen Fakten, Anspruchszusagen, Diagnosen, Therapieempfehlungen, '
