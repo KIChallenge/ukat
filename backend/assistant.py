@@ -44,6 +44,9 @@ def medical_request(question: str) -> bool:
 
 
 class AzureAssistant:
+    # Minimum time left for a second quote selection after a failed source check.
+    RETRY_SECONDS = 5.0
+
     def __init__(self, transport: httpx.AsyncBaseTransport | None = None, settings: AzureSettings | None = None):
         self.settings = settings or AzureSettings()
         self.transport = transport
@@ -156,8 +159,13 @@ class AzureAssistant:
             raise HTTPException(502, 'Die KI-Antwort konnte nicht verarbeitet werden.') from None
 
     async def answer(self, question: str, hits: list[EvidenceHit], *, usage_meter:UsageMeter|None=None,
-                     sprache='de', leichte_sprache=False, medical_quotes=False) -> AnswerResponse:
-        """medical_quotes: the demo chat may show verified quotes for a medical question (no paraphrase)."""
+                     sprache='de', leichte_sprache=False, medical_quotes=False,
+                     deadline: float | None = None) -> AnswerResponse:
+        """medical_quotes: the demo chat may show verified quotes for a medical question (no paraphrase).
+
+        deadline: event-loop time by which the selection must be done; the second selection
+        attempt only starts with at least RETRY_SECONDS left.
+        """
         if not hits:
             return unknown()
         if medical_request(question) and not medical_quotes:
@@ -245,7 +253,8 @@ class AzureAssistant:
                 checked_claims.append(claim)
             else:
                 break  # Every claim passed; publish only this complete selection.
-            if attempt == 1:
+            if attempt == 1 or (deadline is not None
+                                and deadline - asyncio.get_running_loop().time() < self.RETRY_SECONDS):
                 return unknown('Die generierte Antwort konnte nicht vollständig mit den Quellen belegt werden.')
             # Re-select once from the original evidence. Never promote failed
             # model output into evidence/instructions or mutate the first request.

@@ -150,8 +150,13 @@ null until actual pricing is provided; Voyage/document processing are excluded.
 Server flag `SV_AGENT_ENABLED=false` by default: fixed search then answer,
 `modus: "suche"`, `ablauf: []`. With the flag enabled, Azure chooses among the
 nine public contract tools; private tools remain excluded even with a valid
-Bearer token. At most 24 tool attempts (including fallback), 20 planning
+Bearer token. At most 12 tool attempts (including fallback), 8 planning
 rounds and `SV_AGENT_TIMEOUT_SECONDS` (default 50) for the whole question.
+In the demo chat the turn budget is split: the agent stops planning once less
+than 45 % of it is left (`abbruch: "time_limit"`) and answers with the evidence
+found so far; a quote selection that runs past 85 % of the budget yields a
+stored `nicht_belegt` answer, an explanation that runs out is dropped (the
+verified quotes remain), and the plan revision only starts with 5 s left.
 Each planning round is one model call, so long searches also count against
 `AZURE_MAX_REQUESTS_PER_MINUTE`.
 Planning and final answer share the same model-call budget and usage meter.
@@ -161,7 +166,7 @@ search after planning supplied no evidence. `ablauf` is a list of
 `{tool_name, status, trefferzahl}`; blocked unknown/private names become null,
 not arbitrary model output. It contains no arguments, planner prose or source
 content. `abbruch` is null or a technical reason such as `tool_limit`,
-`round_limit`, `invalid_plan`, `planner_unavailable`, `no_evidence`.
+`round_limit`, `time_limit`, `invalid_plan`, `planner_unavailable`, `no_evidence`.
 Only evidence actually returned by validated tools can support final quotes;
 no raw tool JSON or free planning text appears in the answer. A partially
 completed run is not proof that every possible source was checked.
