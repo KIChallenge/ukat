@@ -148,7 +148,9 @@ test('failed deletion on owner change prevents replacement and private operation
   })
   await session.sitzungFuer('owner-a')
   calls.length = 0
-  await assert.rejects(session.sitzungFuer('owner-b'), (error) => error.status === 503)
+  // Not reported as an AI outage: the chat maps this code to its own message
+  await assert.rejects(session.sitzungFuer('owner-b'),
+    (error) => error.status === 503 && error.code === 'session_unavailable')
   assert.deepEqual(calls.map((call) => [call.method, call.url]), [['DELETE', sessionPath]])
   assert.equal(storage.get(ownerKey), 'owner-a')
 })

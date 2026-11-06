@@ -105,6 +105,7 @@ const TEXT_ZU_CODE = {
   deadline_exceeded: 'Die Quellensuche hat zu lange gebraucht. Ihre Eingabe bleibt erhalten, bitte erneut versuchen.',
   result_budget_exceeded: 'Das Ergebnis ist zu umfangreich und kann nicht angezeigt werden.',
   internal_error: 'Das Backend hat ein Problem. Bitte später erneut versuchen.',
+  session_unavailable: 'Der Chat konnte nicht gewechselt werden. Ihre Eingabe bleibt erhalten, bitte erneut versuchen.',
   // Streaming (eigene Codes der Oberfläche)
   gestoppt: 'Antwort gestoppt.',
   unterbrochen: 'Die Antwort wurde unterbrochen. Bitte erneut versuchen.',
