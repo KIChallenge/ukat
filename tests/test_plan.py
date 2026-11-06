@@ -165,8 +165,8 @@ def test_benefit_entry_is_quotable_catalogue_evidence_with_documents():
     from backend.catalog_evidence import benefit_evidence
     [hit] = evidence_from('get_benefit', {'benefit_id': 'medizinische_rehabilitation'}, REHA)
     assert hit.citation == 'Leistungskatalog: Medizinische Rehabilitation'
-    assert 'Benötigte Unterlagen: Aktuelle Befunde in Kopie' in hit.excerpt
-    assert 'So beantragen: Beim zuständigen Träger einreichen' in hit.excerpt
+    assert 'Benötigte Unterlage: Aktuelle Befunde in Kopie' in hit.excerpt
+    assert 'Zum Antrag: Beim zuständigen Träger einreichen' in hit.excerpt
     assert 'Voraussetzung: Antrag vor Beginn des Aufenthalts' in hit.excerpt
     assert 'Zuständig: Pensionsversicherungsanstalt (PVA)' in hit.excerpt
     assert hit.read == {'tool': 'get_benefit', 'args': {'benefit_id': 'medizinische_rehabilitation'}}
