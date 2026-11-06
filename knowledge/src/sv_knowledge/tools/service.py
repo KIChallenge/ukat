@@ -155,6 +155,9 @@ class KnowledgeService:
     def user_document_context(self, owner: str, attached: list[str], query: str) -> dict:
         return self._mine("context", owner, attached, query)
 
+    def user_document_text(self, owner: str, document_id: str) -> dict:
+        return self._mine("text", owner, document_id)
+
     def link_session_user(self, session: str, owner: str) -> None:
         self.private.link_user(session, owner)
 

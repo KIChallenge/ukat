@@ -58,6 +58,16 @@ class UserDocumentsAPI:
             return None
         return result
 
+    async def text(self, user, document_id):
+        """Redacted page text of one own document for an explanation, or None."""
+        if not user or not isinstance(self.executor, LibraryRuntime):
+            return None
+        try:
+            result = await run_in_threadpool(self.executor.user_document_text, user, document_id)
+        except Exception:
+            return None
+        return result if isinstance(result, dict) and 'error' not in result else None
+
     async def link(self, session, user):
         if user and session and isinstance(self.executor, LibraryRuntime):
             try:

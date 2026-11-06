@@ -160,6 +160,10 @@ export function normalisiereFrage(antwort) {
     formular: ausFormular(antwort?.formular),
     // Fester Wegweiser bei Beschwerden (Hausarzt → Facharzt, 1450, 144), kein KI-Text und keine Quelle
     wegweiser: typeof antwort?.wegweiser === 'string' ? antwort.wegweiser : '',
+    // Eigene hochgeladene Dokumente, die diese Antwort in einfachen Worten erklärt (status 'dokument')
+    erklaerteDokumente: alsListe(antwort?.erklaerte_dokumente)
+      .filter((d) => typeof d?.art === 'string')
+      .map((d) => ({ art: d.art, datei: typeof d.datei === 'string' ? d.datei : '', datum: typeof d.datum === 'string' ? d.datum : '' })),
     modell: antwort?.modell ?? null,
     hinweis: antwort?.hinweis ?? '',
   }

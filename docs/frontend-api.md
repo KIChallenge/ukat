@@ -463,6 +463,24 @@ const response = await fetch('/api/v1/chat/stream', {
 // Consume response.body with an incremental SSE parser; controller.abort() stops.
 ```
 
+### Explaining an own document (`status: "dokument"`)
+
+With a signed-in account (`X-SV-Nutzer`), a request such as „Kannst du mir den
+Befund erklären?“ or „Ich verstehe den Brief nicht“ is answered from the
+person's own uploaded document instead of the knowledge base (attached via
+`dokumente`, else the document explained in the last turns, else the newest
+upload). Events: `status` with `phase: "dokument_erklaerung"`, then
+`explanation_delta` chunks, then `result` with `status: "dokument"`; there is no
+`sources` event. The result has `antwort` = `erklaerung.text`, empty
+`quellen`/`aussagen`, no `wegweiser` and
+`erklaerte_dokumente` = `[{id, datei, art, datum?}]`. The UI labels the text
+„KI-Erklärung · bitte mit Ihrem Dokument vergleichen“. The model gets the page
+text with name, birth date, SV-Nummer, address and contact data blanked out; it
+restates the document only (no rating, prognosis, therapy or medication
+advice). A treatment decision („Soll ich laut Befund das Medikament
+absetzen?“) keeps the medical limit. An unreadable document gives
+`status: "direkt"` with an honest text.
+
 ### Clarifications and quick replies (`feat/rueckfragen`)
 
 Before each streamed turn, one bounded **planner** call decides whether the

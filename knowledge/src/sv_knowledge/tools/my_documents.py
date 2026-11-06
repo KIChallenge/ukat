@@ -1,13 +1,16 @@
 """A signed-in user's own documents: upload, list, and context for the chat.
 
 Documents are stored under the user's scope (see ``PrivateStore``) and kept
-without expiry. The chat model only ever sees metadata and the extracted
-administrative facts (recommendations, open tasks, support needs, dates);
-identity values, raw quotes and page text stay out of the model context. Page text is
-used for search only, always filtered to the same user.
+without expiry. For navigation the chat model only sees metadata and the extracted
+administrative facts (recommendations, open tasks, support needs, dates). When the
+person asks to have one of their own documents explained, ``text`` hands over its page
+text with identity values (name, birth date, SV-Nummer, address, contact data)
+blanked out. Search over page text is always filtered to the same user.
 """
 
 from __future__ import annotations
+
+import re
 
 from ..private_store import user_scope
 from . import personal
@@ -17,6 +20,8 @@ MAX_ATTACHED = 5
 MAX_RELATED = 2
 QUOTE_CHARS = 200
 FACT_LIMIT = 8
+TEXT_CHARS = 24000  # page text handed to the explanation, per document
+REDACTED = "[entfernt]"
 TYPE_LABELS = {"entlassungsbrief": "Entlassungsbrief", "arztbrief": "Arztbrief", "befund_bildgebung": "Bildgebungsbefund",
                "laborbefund": "Laborbefund", "impfpass": "Impfpass", "sonstiges": "Dokument"}
 
@@ -111,3 +116,69 @@ def context(svc, owner: str, attached: list[str], query: str) -> dict:
                  "art": TYPE_LABELS.get(d["document_type"] or "", "Dokument"),
                  **({"datum": d["issued_at"]} if d.get("issued_at") else {})} for d in reversed(listing)][:20]
     return {"dokumente": detailed, "uebersicht": overview}
+
+
+# Identity data stays out of the explanation even where the extracted facts missed it.
+_LABELLED = re.compile(r"(?im)^(name|patient(?:in)?|geburtsdatum|wohnadresse|adresse|anschrift|telefon|tel\.?|e-?mail)"
+                       r"[ \t]*:?[ \t]*\n[ \t]*[^\n]+")
+_INLINE = [
+    # "geb. 01.01.1990", "geb. 4. März 1986", "geboren am 02.05.1940"
+    re.compile(r"(?i)\b(?P<label>geb\.|geboren(?: am)?|geburtsdatum:?)\s*[^\n:]{0,25}?\b(19|20)\d{2}\b"),
+    # SV-Nummer with or without label, also "1234 010190"
+    re.compile(r"(?i)\b(?P<label>svnr|sv-?nr\.?|vsnr|sozialversicherungsnummer|versicherungsnummer)\s*:?\s*[\d /]{6,16}"),
+    re.compile(r"(?<!\d)\d{4}[ /]?(0[1-9]|[12]\d|3[01])(0[1-9]|1[0-2])\d{2}(?!\d)"),
+    re.compile(r"(?i)[\w.+-]+@[\w-]+\.[\w.-]+"),
+    re.compile(r"(?<![\w])\+?\d[\d /-]{7,}\d(?![\w])"),
+]
+
+
+def _blank(match: re.Match) -> str:
+    label = match.groupdict().get("label")
+    return f"{label} {REDACTED}" if label else REDACTED
+
+
+def redact(pages: list[str], facts: list[dict]) -> list[str]:
+    """Page text without the identity values of the document (blanked, so the structure stays readable)."""
+    values = []
+    for fact in facts:
+        if fact.get("type") != "identity" or not isinstance(fact.get("value"), str):
+            continue
+        if fact.get("key") in ("person.sex", "person.marital_status", "insurance.health_insurer"):
+            continue  # not identifying on their own; the explanation may need them ("Patientin")
+        values += fact["value"].split() if fact.get("key", "").startswith("person.") else [fact["value"]]
+    words = sorted({v for v in values if len(v) >= 2}, key=len, reverse=True)
+    out = []
+    for text in pages:
+        text = _LABELLED.sub(lambda m: m.group(0).split("\n")[0] + "\n" + REDACTED, text)
+        for pattern in _INLINE:
+            text = pattern.sub(_blank, text)
+        for word in words:
+            # Case-sensitive: the given name "Max" must not blank "max. 9 mm".
+            text = re.sub(rf"(?<!\w){re.escape(word)}(?!\w)", REDACTED, text)
+        out.append(text)
+    return out
+
+
+def text(svc, owner: str, document_id: str) -> dict:
+    """One own document for a plain-language explanation: metadata and redacted page text, never another user's."""
+    scope = user_scope(require_owner(owner))
+    doc = svc.private.document(scope, document_id) if isinstance(document_id, str) else None
+    if not doc:
+        raise ToolError("not_found", "Document not found.")
+    out = {"id": doc["document_id"], "datei": doc["filename"],
+           "art": TYPE_LABELS.get(doc["document_type"] or "", "Dokument"), "status": doc["status"], "seiten": []}
+    if doc.get("issued_at"):
+        out["datum"] = doc["issued_at"]
+    if doc["status"] != "ready":
+        return out
+    budget = TEXT_CHARS
+    for page in redact(doc.get("pages") or [], doc.get("facts") or []):
+        page = re.sub(r"[ \t]+\n", "\n", page).strip()
+        if budget <= 0:
+            out["gekuerzt"] = True
+            break
+        if len(page) > budget:
+            page, out["gekuerzt"] = page[:budget], True
+        out["seiten"].append(page)
+        budget -= len(page)
+    return out
