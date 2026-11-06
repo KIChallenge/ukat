@@ -62,12 +62,42 @@ class LibraryRuntime:
             raise RuntimeUnavailable()
         return self.service.private.get_pdf(account_id,ref)
 
+    def plan_artifacts(self,account_id):
+        """Which files exist for this session: draft and document ids only, no content."""
+        if self.service is None:
+            self.initialize()
+        if self.service is None:
+            raise RuntimeUnavailable()
+        private=self.service.private
+        return {'drafts':[{'draft_id':d['draft_id'],'form_id':d['form_id']} for d in private.drafts(account_id)],
+                'documents':[{'document_id':d['document_id'],'status':d['status']} for d in private.documents(account_id)]}
+
     def upload_document(self,account_id,filename,mime,data,person_id=None):
         if self.service is None:
             self.initialize()
         if self.service is None:
             raise RuntimeUnavailable()
         return self.service.upload_document(account_id,filename,mime,data,person_id)
+
+    def _knowledge(self):
+        if self.service is None:
+            self.initialize()
+        if self.service is None:
+            raise RuntimeUnavailable()
+        return self.service
+
+    # The signed-in user's own documents: kept per account, searchable only by that account.
+    def upload_user_document(self,user,filename,mime,data):
+        return self._knowledge().upload_user_document(user,filename,mime,data)
+
+    def user_documents(self,user):
+        return self._knowledge().user_documents(user)
+
+    def user_document_context(self,user,attached,query):
+        return self._knowledge().user_document_context(user,list(attached),query)
+
+    def link_session_user(self,session,user):
+        self._knowledge().link_session_user(session,user)
 
     def delete_session(self,account_id,*,revoke=None):
         if self.service is None:

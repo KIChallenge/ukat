@@ -125,14 +125,14 @@ export async function mitSitzungsToken(senden, { erneuernBei401 = true } = {}) {
 // Startet POST /api/v1/chat/stream und liefert die Ereignisse. Vor dem Streamen: 403 = CSRF veraltet (z. B. anderer
 // Tab hat neu geladen) -> Token neu holen; 401 = Sitzung abgelaufen -> neue Sitzung (ohne Gedächtnis). Je ein Versuch.
 // nutzer: Konto-id; damit liest und ergänzt der Lotse das Gedächtnis dieses Kontos.
-export async function streameFrage(frage, { signal, nutzer }) {
+export async function streameFrage(frage, { signal, nutzer, dokumente = [] }) {
   const senden = () =>
     fetch(`${API_BASE}/api/v1/chat/stream`, {
       method: 'POST',
       signal,
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf ?? '', ...nutzerKopf(nutzer) },
-      body: JSON.stringify({ frage }),
+      body: JSON.stringify(dokumente.length ? { frage, dokumente } : { frage }),
     })
 
   let response = await senden()
@@ -153,4 +153,18 @@ export async function streameFrage(frage, { signal, nutzer }) {
     throw fehler
   }
   return leseEreignisse(response.body)
+}
+
+// PDF-Entwurf eines Antrags (GET /api/v1/drafts/{ref}/pdf). Das Demo-Cookie weist die Sitzung aus; GET braucht kein
+// CSRF-Token. Liefert ein Blob oder wirft einen Fehler mit status.
+export async function ladeEntwurf(ref) {
+  const response = await fetch(`${API_BASE}/api/v1/drafts/${encodeURIComponent(ref)}/pdf`, {
+    credentials: 'same-origin',
+    signal: AbortSignal.timeout(20000),
+  })
+  if (!response.ok) {
+    const daten = await response.json().catch(() => null)
+    throw fehlerAusAntwort(response.status, daten, response.headers.get('Retry-After'))
+  }
+  return response.blob()
 }

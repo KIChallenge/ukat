@@ -62,7 +62,8 @@ def test_agent_selects_search_then_reader_and_keeps_trace_free_of_arguments(monk
         assert len(executor.calls)==2
 
 
-def test_agent_caps_a_large_tool_batch_and_never_exceeds_six_executions(monkeypatch):
+def test_agent_caps_a_large_tool_batch_and_never_exceeds_the_tool_limit(monkeypatch):
+    from backend.agent import PublicAgent
     configure(monkeypatch)
     monkeypatch.setenv('SV_AGENT_ENABLED','true')
     executor=FixtureExecutor()
@@ -71,11 +72,11 @@ def test_agent_caps_a_large_tool_batch_and_never_exceeds_six_executions(monkeypa
         if 'tools' not in body:
             return final_answer(body)
         return completion({'content':None,'tool_calls':[
-            tool('search_knowledge',{'query':'Rehabilitation','limit':1},i) for i in range(12)]},'tool_calls')
+            tool('search_knowledge',{'query':'Rehabilitation','limit':1},i) for i in range(PublicAgent.MAX_TOOLS+6)]},'tool_calls')
     with TestClient(create_app(executor,azure_transport=httpx.MockTransport(handle))) as client:
         body=client.post('/api/v1/frage',json={'frage':'Rehabilitation'}).json()
-        assert len(executor.calls)==6
-        assert len(body['ablauf'])==6 and body['abbruch']=='tool_limit'
+        assert len(executor.calls)==PublicAgent.MAX_TOOLS
+        assert len(body['ablauf'])==PublicAgent.MAX_TOOLS and body['abbruch']=='tool_limit'
         assert body['status']=='belegt'
 
 
@@ -212,6 +213,7 @@ def test_failed_fallback_is_a_technical_error_not_a_knowledge_gap(monkeypatch):
 
 
 def test_exhausted_tool_budget_with_all_searches_failed_propagates_failure(monkeypatch):
+    from backend.agent import PublicAgent
     configure(monkeypatch)
     monkeypatch.setenv('SV_AGENT_ENABLED','true')
     executions=[]
@@ -220,9 +222,9 @@ def test_exhausted_tool_budget_with_all_searches_failed_propagates_failure(monke
         raise RuntimeUnavailable()
     def handle(request):
         return completion({'content':None,'tool_calls':[
-            tool('search_knowledge',{'query':'Rehabilitation'},i) for i in range(6)]},'tool_calls')
+            tool('search_knowledge',{'query':'Rehabilitation'},i) for i in range(PublicAgent.MAX_TOOLS)]},'tool_calls')
     with TestClient(create_app(unavailable,azure_transport=httpx.MockTransport(handle))) as c:
         result=c.post('/api/v1/frage',json={'frage':'Rehabilitation'})
         assert result.status_code==503
         assert result.json()['error']['code']=='search_unavailable'
-        assert len(executions)==6
+        assert len(executions)==PublicAgent.MAX_TOOLS

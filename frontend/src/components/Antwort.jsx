@@ -1,5 +1,8 @@
-import { Brain, Check, Copy, CornerDownRight, FilePenLine, Info, RotateCcw } from 'lucide-react'
+import { Brain, Check, Copy, CornerDownRight, FileDown, FilePenLine, FileText, Info, LoaderCircle, RotateCcw } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { beschreibeFehler } from '../api.js'
+import { ladeEntwurf } from '../api/sitzung.js'
+import { herunterladen } from '../plan.js'
 import Markdown from './Markdown.jsx'
 import Quellen from './Quellen.jsx'
 import QuellenSuche from './QuellenSuche.jsx'
@@ -11,6 +14,9 @@ import './gedaechtnis.css'
 // statt den gleichen Inhalt als zweiten Textblock in der Unterhaltung zu wiederholen.
 export default function Antwort({ nachricht, gesperrt = false, onSchnellantwort, onFormularVorbereiten, onWiederholen }) {
   const { daten } = nachricht
+  if (daten.status === 'formular' && daten.formular) {
+    return <FormularAntwort daten={daten} gesperrt={gesperrt} onSchnellantwort={onSchnellantwort} />
+  }
   if (daten.status === 'formular') {
     return <article className="antwort" aria-label="Formularvorbereitung">
       <p>{daten.antwort}</p>
@@ -31,6 +37,49 @@ export default function Antwort({ nachricht, gesperrt = false, onSchnellantwort,
     )
   }
   return <BelegteAntwort nachricht={nachricht} gesperrt={gesperrt} onSchnellantwort={onSchnellantwort} onWiederholen={onWiederholen} />
+}
+
+// Ein im Chat vorbereiteter PDF-Entwurf: Text des Lotsen (was eingetragen ist, was fehlt) und die Datei zum Herunterladen.
+// Fehlende Angaben schreibt man einfach als nächste Nachricht.
+function FormularAntwort({ daten, gesperrt, onSchnellantwort }) {
+  const { formular } = daten
+  const [laedt, setLaedt] = useState(false)
+  const [fehler, setFehler] = useState('')
+
+  async function laden() {
+    setFehler('')
+    setLaedt(true)
+    try {
+      const name = `${formular.titel.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').toLowerCase() || 'antrag'}-entwurf.pdf`
+      herunterladen(await ladeEntwurf(formular.ref), name, 'application/pdf')
+    } catch (error) {
+      setFehler(error?.status === 404 ? 'Dieser Entwurf ist nicht mehr verfügbar (höchstens 24 Stunden).' : beschreibeFehler(error))
+    } finally {
+      setLaedt(false)
+    }
+  }
+
+  return (
+    <article className="antwort" aria-label="Formularentwurf">
+      <Markdown text={daten.antwort} quellenIds={[]} />
+      <div className={`formular-karte${formular.vollstaendig ? ' formular-karte--fertig' : ''}`}>
+        <span className="formular-karte__symbol" aria-hidden="true"><FileText /></span>
+        <span className="formular-karte__text">
+          <span className="formular-karte__titel">{formular.titel}</span>
+          <span className="formular-karte__info">
+            {formular.vollstaendig ? 'PDF-Entwurf · vollständig' : `PDF-Entwurf · ${formular.ausgefuellt} eingetragen${formular.fehlend ? ` · ${formular.fehlend} fehlen` : ''}`}
+          </span>
+        </span>
+        <button type="button" className="knopf knopf--rahmen" disabled={laedt} onClick={laden}>
+          {laedt ? <LoaderCircle aria-hidden="true" className="dreht" /> : <FileDown aria-hidden="true" />} Herunterladen
+        </button>
+      </div>
+      {fehler && <p className="formular-karte__fehler" role="alert">{fehler}</p>}
+      {onSchnellantwort && daten.vorschlaege.length > 0 && (
+        <Schnellantworten antworten={daten.vorschlaege} gesperrt={gesperrt} onWahl={onSchnellantwort} label="Antworten zur Auswahl" />
+      )}
+    </article>
+  )
 }
 
 // Rückfrage des Lotsen wie in einem Gespräch: eine Frage, ein Satz dazu, warum er fragt, und Antwortknöpfe.

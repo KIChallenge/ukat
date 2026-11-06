@@ -1,14 +1,16 @@
-import { CircleAlert } from 'lucide-react'
+import { CircleAlert, FileText } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import Antwort from './Antwort.jsx'
 import Markdown from './Markdown.jsx'
 
 // Eigene Texte je Phase des Streams (die Servertexte richten sich teils an Entwickler)
 const PHASEN = {
+  dokumente: 'Lese Ihre Dokumente …',
   verstehen: 'Verstehe Ihr Anliegen …',
   suche: 'Suche passende Quellen …',
   belege: 'Prüfe die Zitate …',
   erklaerung: 'Formuliere die Antwort …',
+  plan: 'Aktualisiere Ihren Plan …',
 }
 
 // Der Verlauf eines Chats. Neue Nachrichten scrollen nach unten. Während eine Antwort hereinströmt, folgt die Ansicht
@@ -41,6 +43,19 @@ export default function ChatVerlauf({ chat, lauf, laeuft, onFrage, onFormularVor
         {chat.nachrichten.map((nachricht) =>
           nachricht.rolle === 'nutzer' ? (
             <div key={nachricht.id} className="nachricht nachricht--nutzer">
+              {nachricht.anhaenge?.length > 0 && (
+                <ul className="anhaenge" aria-label="Angehängte Dokumente">
+                  {nachricht.anhaenge.map((anhang) => (
+                    <li key={anhang.id} className="anhang anhang--bereit" title={anhang.name}>
+                      <span className="anhang__symbol" aria-hidden="true"><FileText /></span>
+                      <span className="anhang__text">
+                        <span className="anhang__name">{anhang.name}</span>
+                        <span className="anhang__info">{anhang.art}</span>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
               <p className="blase">{nachricht.text}</p>
             </div>
           ) : (

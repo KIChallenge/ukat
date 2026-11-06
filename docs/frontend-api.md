@@ -150,8 +150,10 @@ null until actual pricing is provided; Voyage/document processing are excluded.
 Server flag `SV_AGENT_ENABLED=false` by default: fixed search then answer,
 `modus: "suche"`, `ablauf: []`. With the flag enabled, Azure chooses among the
 nine public contract tools; private tools remain excluded even with a valid
-Bearer token. At most six tool attempts (including fallback), four planning
+Bearer token. At most 24 tool attempts (including fallback), 20 planning
 rounds and `SV_AGENT_TIMEOUT_SECONDS` (default 50) for the whole question.
+Each planning round is one model call, so long searches also count against
+`AZURE_MAX_REQUESTS_PER_MINUTE`.
 Planning and final answer share the same model-call budget and usage meter.
 
 `modus: "agent"` identifies the autonomous path; `"rueckfall"` identifies fixed
@@ -441,6 +443,50 @@ The stream starts with `status` phase `verstehen`.
 - `/api/v1/frage` stays stateless and never returns a clarification; its
   response simply includes `rueckfrage: null` and `vorschlaege: []`.
 
+### Step plan (`feat/plan-steps`)
+
+Each demo session has a **step plan** that the UI shows next to the chat. The
+catalogue decides which kinds of steps exist and seeds default steps; the
+Lotse (model) decides which steps apply, their order, their status and a short
+summary. Code: `backend/plan.py`.
+
+- After an answer (`belegt` or `nicht_belegt`, never after a clarification or
+  a medical refusal) the server collects the benefits and forms the answer's
+  own sources point at (`read.tool` `get_benefit` / `get_form`), loads their
+  catalogue entries (public tools, no model) and builds templates:
+  `leistung`, `klaeren` (several responsible authorities), `unterlagen`
+  (required documents), `antrag` (first form), `erledigen`.
+- Then one bounded model call (`json_schema` `lotse_schritte`) returns the
+  whole new plan. It runs only when a plan or a template exists. The server
+  checks shape only: known `kind`/`status`, ids from the plan or the templates
+  (new steps get `agent-N`), `benefit_id`/`form_id` only from the catalogue,
+  at most 8 steps, bounded text, no health or identity data in titles or
+  summaries, `done` needs a summary. If the call fails, the old plan plus the
+  new templates is used. A plan problem never fails the turn.
+- When the plan changed, the stream sends `plan` after `sources`/explanation
+  and **before** `result`. Treat it like `result`: apply it only after `done`
+  with `ok: true`.
+- `GET /api/v1/chat/plan` returns the current plan (cookie, no CSRF). Clearing
+  the demo session deletes it.
+
+```json
+{ "version": 3, "steps": [
+  { "id": "antrag:pva_pflegegeld", "kind": "antrag", "title": "Antrag: Pflegegeld",
+    "status": "in_progress", "summary": "…", "ref": { "form_id": "pva_pflegegeld" },
+    "source": "catalog", "artifacts": [{ "type": "draft_pdf", "ref": "d_…", "label": "PDF-Entwurf" }] } ] }
+```
+
+`kind`: `klaeren | leistung | unterlagen | antrag | erledigen`.
+`status`: `open | in_progress | done | skipped`. `source`: `catalog | agent`.
+`artifacts` are attached when the plan is sent, from the session's private
+store: the newest draft of the step's form (`draft_pdf`, download via
+`/api/v1/drafts/{ref}/pdf`) and up to three uploaded documents on `unterlagen`
+steps. They are never part of the stored plan or the model input.
+
+Quick actions are **not** part of the contract: the frontend derives them from
+`kind`, `status` and `artifacts` (`frontend/src/plan.js`). Every chat action
+sends a visible sentence the user could also type.
+
 ### Uploads and forms in this demo
 
 The browser cookie plus CSRF replaces the shared Bearer token for **REST only**.
@@ -463,6 +509,41 @@ write tools. No signing or submission exists. Session search is intentionally
 keyword-only, including cookie-authenticated REST search and `/frage`; Voyage
 continues to embed only the normal public, non-session search flow. `/frage`
 remains a stateless JSON endpoint; use `/chat/stream` for conversation memory.
+
+### Account documents in the chat (`feat/chat-documents`)
+
+Documents attached with the paperclip in the chat input belong to the signed-in
+account (`X-SV-Nutzer`, URL-encoded, like the memory API), not to one chat. They
+are kept without expiry (prototype), embedded with Voyage into a separate Qdrant
+collection (`sv_user_documents`, every point carries its owner) and only ever
+searched for that account. No other account can list, search or reference them.
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| `GET` | `/api/v1/documents/mine` | `{documents:[{document_id, filename, document_type, type_label, issued_at?, issuer?, page_count, extraction_status, uploaded_at, facts}]}` newest first |
+| `POST` | `/api/v1/documents/mine` | multipart, exactly one `file` (PDF/JPEG/PNG, ≤ 15 MiB); `Origin` must be an allowed dashboard origin; processes synchronously and returns the entry plus `indexed` |
+
+`POST /api/v1/chat/stream` accepts `dokumente: ["doc_…"]` (≤ 5) for the
+attached documents. With an account header the backend then emits a `status`
+event with phase `dokumente`, gives the planner the attached documents (and up
+to two related ones found by search) with their administrative facts — never
+identity values or raw page text — plus a short overview of all uploads, and
+lets the explanation mention those hints. A chat session that sends the account
+header on private tool calls also sees the account's documents in
+`list_documents`/`extract_document_facts`, so form evidence keeps working.
+
+### Forms in the chat (no form window)
+
+"Kannst du mir ein Formular vorbereiten?" (or naming a form) starts a guided flow
+in `/chat/stream`, kept per demo session: `rueckfrage` "Welches Formular …?"
+(options = available forms) → `rueckfrage` "Mit welchen Angaben …?" (`Aus meinen
+Dokumenten` if the account has documents, `Ich schreibe die Angaben hier`) →
+answers with status `formular`: Markdown text listing filled and missing fields,
+`formular: {form_id, titel, draft_id, file_ref, vollstaendig, ausgefuellt, fehlend}`
+for the PDF download (`GET /api/v1/drafts/{file_ref}/pdf`) and `vorschlaege`
+(options of the next choice field, or `Fertig – Entwurf so lassen`). Values the
+user writes are mapped onto the open fields and sent to `prefill_form` as
+`user_stated`; `abbrechen` ends the flow, a new question leaves it.
 
 ### Frontend workspace handoff — publicly deployed and accepted
 

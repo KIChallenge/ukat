@@ -104,7 +104,7 @@ async def azure_text_deltas(response, meter=None, usage_index=None):
 
 
 async def stream_explanation(assistant, question, answer, *, meter, sprache='de', leichte_sprache=False,
-                             ueber_person=()):
+                             ueber_person=(), aus_dokumenten=()):
     """Paraphrase only validated claims, never general excerpts or model prose."""
     from backend.assistant import normalize, medical_request
     if answer.status != 'belegt' or not 1 <= len(answer.aussagen) <= 3 or medical_request(question):
@@ -156,9 +156,15 @@ async def stream_explanation(assistant, question, answer, *, meter, sprache='de'
             + ('ueber_person enthält, was du dir über die Person gemerkt hast. Nutze es, um die Antwort '
                'persönlich zuzuschneiden (zum Beispiel ihr Bundesland oder ihre Angehörigen ansprechen und nicht '
                'erneut danach fragen), aber leite daraus keine zusätzlichen Fakten oder Ansprüche ab. '
-               if ueber_person else ''))},
+               if ueber_person else '')
+            + ('aus_dokumenten enthält administrative Hinweise aus Unterlagen, die die Person hochgeladen hat '
+               '(etwa eine empfohlene Rehabilitation). Du darfst kurz darauf Bezug nehmen („In Ihrem Entlassungsbrief '
+               'wird … empfohlen“), wenn es zur Frage passt; nenne keine Diagnosen, Befundinhalte oder persönlichen '
+               'Daten daraus, und belege Wege und Bedingungen nur mit den geprüften Zitaten. '
+               if aus_dokumenten else ''))},
         {'role': 'user', 'content': json.dumps({'frage': question, 'belegte_aussagen': evidence,
-            **({'ueber_person': list(ueber_person)} if ueber_person else {})}, ensure_ascii=False)}],
+            **({'ueber_person': list(ueber_person)} if ueber_person else {}),
+            **({'aus_dokumenten': list(aus_dokumenten)} if aus_dokumenten else {})}, ensure_ascii=False)}],
         'max_completion_tokens': 2048, 'reasoning_effort': 'low', 'store': False}
     async with aclosing(assistant.stream_complete(body, meter)) as stream:
         async for text in stream:

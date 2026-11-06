@@ -1,17 +1,21 @@
-import { FilePenLine, Paperclip, PanelLeftOpen, SquarePen } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { PanelLeftOpen, SquarePen } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { dateiProblem, ladeDokumentHoch } from '../api/dokumente.js'
 import BegleiterKnopf from '../begleiter/BegleiterKnopf.jsx'
+import { neueId } from '../chats.js'
 import { personaZu } from '../konto.js'
 import { istPraesentation } from '../praesentation.js'
 import { leseSpeicher, schreibeSpeicher } from '../storage.js'
 import { useChats } from '../useChats.js'
 import ChatVerlauf from './ChatVerlauf.jsx'
 import Eingabe from './Eingabe.jsx'
+import PlanLeiste from './PlanLeiste.jsx'
+import DokumenteDialog from './DokumenteDialog.jsx'
 import GedaechtnisDialog from './GedaechtnisDialog.jsx'
 import Seitenleiste from './Seitenleiste.jsx'
 import Willkommen from './Willkommen.jsx'
-import PrivatBereich from './privat/PrivatBereich.jsx'
 import './privat/toolbar.css'
+import './dokumente.css'
 
 const SCHMAL = '(max-width: 767px)'
 const istSchmal = () => window.matchMedia?.(SCHMAL).matches ?? false
@@ -21,18 +25,21 @@ const istSchmal = () => window.matchMedia?.(SCHMAL).matches ?? false
 export default function ChatApp({ konto, onAbmelden, grosseSchrift, onSchriftUmschalten, demo, onDemoChange }) {
   const persona = personaZu(konto)
   const praesentation = istPraesentation()
-  const [arbeitsbereich, setArbeitsbereich] = useState(null)
-  const formularAnfordern = useCallback((chatId) => {
-    setArbeitsbereich({ owner: `${konto.id}|${chatId}`, tab: 'forms' })
-  }, [konto.id])
-  const chats = useChats(konto.id, { demo, onFormRequest: formularAnfordern })
+  const chats = useChats(konto.id, { demo })
   const { aktiv } = chats
   const [eingeklappt, setEingeklappt] = useState(() => leseSpeicher('sv.leiste') === 'zu')
   const [schublade, setSchublade] = useState(false)
   const [gedaechtnisOffen, setGedaechtnisOffen] = useState(false)
+  const [dokumenteOffen, setDokumenteOffen] = useState(false)
+  // Angehängte Dokumente für die nächste Nachricht: { lokalId, name, status: 'laedt'|'bereit'|'fehler', id?, art?, hinweise?, fehler? }
+  const [anhaenge, setAnhaenge] = useState([])
   const feldRef = useRef(null)
+  const dateiRef = useRef(null)
 
   const { laeuft } = chats
+  const plan = aktiv?.plan ?? null
+  // Die Plan-Spalte gibt es, sobald ein Chat offen ist; vor der ersten Antwort zeigt sie, dass der Plan noch entsteht
+  const mitPlan = aktiv !== null
 
   // Nach Chatwechsel oder „Neuer Chat“ gleich weiterschreiben können (nicht auf Touch-Geräten: dort öffnet das die Tastatur)
   useEffect(() => {
@@ -55,6 +62,19 @@ export default function ChatApp({ konto, onAbmelden, grosseSchrift, onSchriftUms
     }
   }
 
+  // Mit Plan-Spalte steht der Knopf oben in der Spalte (ganz links), sonst in der Kopfleiste
+  const leisteKnopf = (
+    <button
+      type="button"
+      className="icon-knopf kopfleiste__leiste"
+      aria-label="Seitenleiste öffnen"
+      title="Seitenleiste öffnen"
+      onClick={leisteOeffnen}
+    >
+      <PanelLeftOpen aria-hidden="true" />
+    </button>
+  )
+
   function leisteSchliessen() {
     if (istSchmal()) {
       setSchublade(false)
@@ -75,36 +95,62 @@ export default function ChatApp({ konto, onAbmelden, grosseSchrift, onSchriftUms
     setSchublade(false)
   }
 
-  function werkzeugOeffnen(tab) {
-    if (laeuft || demo) return
-    const chatId = chats.bereitstellen()
-    setArbeitsbereich({ owner: `${konto.id}|${chatId}`, tab })
+  function aendereAnhang(lokalId, werte) {
+    setAnhaenge((alle) => alle.map((a) => (a.lokalId === lokalId ? { ...a, ...werte } : a)))
+  }
+
+  // Jede Datei wird sofort hochgeladen, beim Konto gespeichert und ausgewertet.
+  function dateienAnhaengen(dateien) {
+    for (const datei of dateien.slice(0, 5)) {
+      const lokalId = neueId()
+      const problem = dateiProblem(datei)
+      setAnhaenge((alle) => [...alle, { lokalId, name: datei.name, status: problem ? 'fehler' : 'laedt', fehler: problem }])
+      if (problem) continue
+      ladeDokumentHoch(konto.id, datei)
+        .then((dokument) => aendereAnhang(lokalId, dokument.status === 'bereit'
+          ? { status: 'bereit', id: dokument.id, art: dokument.art, hinweise: dokument.hinweise }
+          : { status: 'fehler', fehler: 'Konnte nicht ausgewertet werden.' }))
+        .catch((error) => aendereAnhang(lokalId, { status: 'fehler',
+          fehler: error?.code === 'datei' ? error.message : 'Hochladen fehlgeschlagen.' }))
+    }
+    if (!istSchmal()) feldRef.current?.focus()
+  }
+
+  function dokumentVerwenden(dokument) {
+    setDokumenteOffen(false)
+    setAnhaenge((alle) => alle.some((a) => a.id === dokument.id) ? alle
+      : [...alle, { lokalId: neueId(), name: dokument.name, status: 'bereit', id: dokument.id, art: dokument.art,
+                    hinweise: dokument.hinweise }])
+    if (!istSchmal()) feldRef.current?.focus()
+  }
+
+  function senden(text, bereit) {
+    chats.frage(text, bereit)
+    // Gesendete Anhänge verlassen das Feld; fehlgeschlagene bleiben sichtbar, bis man sie entfernt
+    setAnhaenge((alle) => alle.filter((a) => a.status === 'fehler'))
   }
 
   const eingabe = (
     <div className="chat-eingabe">
-      <div className="arbeitsleiste" role="group" aria-label="Dokumente und Formulare">
-        <button type="button" className="arbeitsleiste__knopf" disabled={laeuft || demo}
-          onClick={() => werkzeugOeffnen('documents')}>
-          <Paperclip aria-hidden="true" /> Dokument hochladen
-        </button>
-        <button type="button" className="arbeitsleiste__knopf" disabled={laeuft || demo}
-          onClick={() => werkzeugOeffnen('forms')}>
-          <FilePenLine aria-hidden="true" /> Formular vorbereiten
-        </button>
-      </div>
-      {demo && <p className="arbeitsleiste__hinweis">Uploads und Formulare sind im Live-Modus verfügbar.</p>}
-    <Eingabe
-      feldRef={feldRef}
-      laeuft={laeuft}
-      onSenden={chats.frage}
-      onStopp={chats.kannStoppen ? chats.stoppen : undefined}
-    />
+      {demo && <p className="arbeitsleiste__hinweis">Dokumente und Formulare sind im Live-Modus verfügbar.</p>}
+      <Eingabe
+        feldRef={feldRef}
+        dateiRef={dateiRef}
+        laeuft={laeuft}
+        onSenden={senden}
+        onStopp={chats.kannStoppen ? chats.stoppen : undefined}
+        anhaenge={anhaenge}
+        onDateien={dateienAnhaengen}
+        onEntfernen={(lokalId) => setAnhaenge((alle) => alle.filter((a) => a.lokalId !== lokalId))}
+        anhangGesperrt={demo}
+      />
     </div>
   )
 
   return (
-    <div className={`app${eingeklappt ? ' app--eingeklappt' : ''}${schublade ? ' app--schublade' : ''}`}>
+    <div
+      className={`app${eingeklappt ? ' app--eingeklappt' : ''}${schublade ? ' app--schublade' : ''}${mitPlan ? ' app--plan' : ''}`}
+    >
       <a className="skip" href="#frage">
         Zur Eingabe springen
       </a>
@@ -128,23 +174,29 @@ export default function ChatApp({ konto, onAbmelden, grosseSchrift, onSchriftUms
           setSchublade(false)
           setGedaechtnisOffen(true)
         }}
+        onDokumente={() => {
+          setSchublade(false)
+          setDokumenteOffen(true)
+        }}
         onAbmelden={onAbmelden}
       />
       {gedaechtnisOffen && <GedaechtnisDialog konto={konto} onClose={() => setGedaechtnisOffen(false)} />}
+      {dokumenteOffen && (
+        <DokumenteDialog konto={konto} gesperrt={demo} onClose={() => setDokumenteOffen(false)}
+          onVerwenden={dokumentVerwenden}
+          onHochladen={() => {
+            setDokumenteOffen(false)
+            dateiRef.current?.click()
+          }} />
+      )}
       {schublade && <div className="schleier" aria-hidden="true" onClick={() => setSchublade(false)} />}
+
+      {mitPlan && <PlanLeiste plan={plan}>{leisteKnopf}</PlanLeiste>}
 
       <main className="haupt" id="inhalt">
         <header className="kopfleiste">
           <div className="kopfleiste__links">
-            <button
-              type="button"
-              className="icon-knopf kopfleiste__leiste"
-              aria-label="Seitenleiste öffnen"
-              title="Seitenleiste öffnen"
-              onClick={leisteOeffnen}
-            >
-              <PanelLeftOpen aria-hidden="true" />
-            </button>
+            {!mitPlan && leisteKnopf}
             <button
               type="button"
               className="icon-knopf kopfleiste__neu"
@@ -166,7 +218,7 @@ export default function ChatApp({ konto, onAbmelden, grosseSchrift, onSchriftUms
               lauf={chats.lauf}
               laeuft={laeuft}
               onFrage={chats.frage}
-              onFormularVorbereiten={demo ? undefined : () => werkzeugOeffnen('forms')}
+              onFormularVorbereiten={demo ? undefined : () => chats.frage('Kannst du mir ein Formular vorbereiten?')}
               onWiederholen={(nachrichtId, optionen) => chats.wiederholen(aktiv.id, nachrichtId, optionen)}
               onDemoEinschalten={(nachrichtId) => {
                 onDemoChange(true)
@@ -181,10 +233,6 @@ export default function ChatApp({ konto, onAbmelden, grosseSchrift, onSchriftUms
           </Willkommen>
         )}
       </main>
-      {arbeitsbereich && arbeitsbereich.owner === `${konto.id}|${aktiv?.id}` && (
-        <PrivatBereich key={arbeitsbereich.owner} owner={arbeitsbereich.owner}
-          initialTab={arbeitsbereich.tab} onClose={() => setArbeitsbereich(null)} />
-      )}
     </div>
   )
 }

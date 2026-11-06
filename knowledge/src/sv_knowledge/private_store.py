@@ -5,6 +5,11 @@ read is scoped to the caller's session; another session's draft behaves like
 an unknown one. Drafts expire after `ttl_hours` (default 24) and are purged on
 every access. This is a hackathon stand-in until real sign-in exists: the
 session id comes from the calling backend, never from the model.
+
+User documents are the exception: they live under the scope ``user:<account>``
+and are kept without expiry (prototype). A session linked to an account (see
+``link_user``) also sees that account's documents, so list/extract tools and
+form-evidence checks work across chats. Other accounts never see them.
 """
 
 from __future__ import annotations
@@ -37,7 +42,16 @@ CREATE TABLE IF NOT EXISTS documents (
   pages TEXT, facts TEXT, extractor TEXT, error TEXT, uploaded_at TEXT NOT NULL, updated_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS documents_session ON documents(session);
+CREATE TABLE IF NOT EXISTS session_users (
+  session TEXT PRIMARY KEY, owner TEXT NOT NULL, updated_at TEXT NOT NULL
+);
 """
+
+USER_PREFIX = "user:"
+
+
+def user_scope(owner: str) -> str:
+    return USER_PREFIX + owner
 
 
 def _now() -> dt.datetime:
@@ -55,8 +69,25 @@ class PrivateStore:
 
     def _purge(self) -> None:
         cutoff = (_now() - self.ttl).isoformat()
-        for table in ("drafts", "persons", "profile_values", "documents"):
+        for table in ("drafts", "persons", "profile_values", "session_users"):
             self.conn.execute(f"DELETE FROM {table} WHERE updated_at < ?", (cutoff,))
+        # User documents are kept; only session-scoped uploads expire.
+        self.conn.execute("DELETE FROM documents WHERE updated_at < ? AND session NOT LIKE ?",
+                          (cutoff, USER_PREFIX + "%"))
+        # Never leave a write transaction open on a read path (other connections would see "database is locked").
+        self.conn.commit()
+
+    def _scopes(self, session: str) -> tuple[str, ...]:
+        row = self.conn.execute("SELECT owner FROM session_users WHERE session=?", (session,)).fetchone()
+        return (session, user_scope(row["owner"])) if row else (session,)
+
+    def link_user(self, session: str, owner: str) -> None:
+        """Let a chat session see the documents of its signed-in account."""
+        if not session or not owner or session.startswith(USER_PREFIX):
+            return
+        with self.lock:
+            self.conn.execute("INSERT OR REPLACE INTO session_users VALUES (?,?,?)", (session, owner, _now().isoformat()))
+            self.conn.commit()
 
     def get_draft(self, session: str, draft_id: str) -> dict | None:
         with self.lock:
@@ -99,7 +130,7 @@ class PrivateStore:
         """Remove every private record of a session (drafts, persons, profile, documents)."""
         with self.lock:
             n = 0
-            for table in ("drafts", "persons", "profile_values", "documents"):
+            for table in ("drafts", "persons", "profile_values", "documents", "session_users"):
                 n += self.conn.execute(f"DELETE FROM {table} WHERE session=?", (session,)).rowcount
             self.conn.commit()
             return n
@@ -178,18 +209,28 @@ class PrivateStore:
                      result["extractor"], now, document_id))
             self.conn.commit()
 
-    def documents(self, session: str) -> list[dict]:
+    def drafts(self, session: str) -> list[dict]:
+        """Draft metadata only (no inputs, no PDF bytes), oldest first."""
         with self.lock:
             self._purge()
             return [dict(r) for r in self.conn.execute(
+                "SELECT draft_id, form_id, revision, updated_at FROM drafts WHERE session=? ORDER BY updated_at",
+                (session,))]
+
+    def documents(self, session: str) -> list[dict]:
+        with self.lock:
+            self._purge()
+            scopes = self._scopes(session)
+            return [dict(r) for r in self.conn.execute(
                 "SELECT document_id, filename, document_type, issued_at, issuer, person_id, page_count, status, uploaded_at"
-                " FROM documents WHERE session=? ORDER BY uploaded_at", (session,))]
+                f" FROM documents WHERE session IN ({','.join('?' * len(scopes))}) ORDER BY uploaded_at", scopes)]
 
     def document(self, session: str, document_id: str) -> dict | None:
         with self.lock:
             self._purge()
-            row = self.conn.execute("SELECT * FROM documents WHERE session=? AND document_id=?",
-                                    (session, document_id)).fetchone()
+            scopes = self._scopes(session)
+            row = self.conn.execute(f"SELECT * FROM documents WHERE session IN ({','.join('?' * len(scopes))})"
+                                    " AND document_id=?", (*scopes, document_id)).fetchone()
             if row is None:
                 return None
             d = dict(row)

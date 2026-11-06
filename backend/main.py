@@ -103,7 +103,9 @@ def create_app(executor=None,*,azure_transport:httpx.AsyncBaseTransport|None=Non
     assistant=AzureAssistant(transport=azure_transport)
     from backend.memory import MemoryAPI
     memory=MemoryAPI(settings,assistant,telemetry)
-    demo=DemoAPI(settings,executor,service,assistant,telemetry,memory=memory)
+    from backend.user_documents import UserDocumentsAPI
+    documents=UserDocumentsAPI(settings,executor)
+    demo=DemoAPI(settings,executor,service,assistant,telemetry,memory=memory,documents=documents)
 
     def rest_account(request):
         # A browser that started a demo must never silently fall back to the
@@ -164,7 +166,12 @@ def create_app(executor=None,*,azure_transport:httpx.AsyncBaseTransport|None=Non
                 except (ValueError,UnicodeError):
                     result=failure('invalid_arguments')
                 else:
-                    result=await rest_service(request).execute(name,arguments,account_id=rest_account(request))
+                    account=rest_account(request)
+                    if registry.tools[name]['privacy']=='private' and request.cookies.get(COOKIE):
+                        # A signed-in demo chat sees the account's own documents (forms, evidence checks).
+                        from backend.memory import user_from
+                        await documents.link(account,user_from(request,required=False))
+                    result=await rest_service(request).execute(name,arguments,account_id=account)
             return JSONResponse(result.payload,status_code=result.status,
                 headers={'Cache-Control':'no-store'} if registry.tools[name]['privacy']=='private' else None)
         return endpoint
@@ -309,6 +316,7 @@ def create_app(executor=None,*,azure_transport:httpx.AsyncBaseTransport|None=Non
 
     demo.register(app)
     memory.register(app)
+    documents.register(app)
     app.mount('/',mcp_app)
     return app
 
