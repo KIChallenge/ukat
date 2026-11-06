@@ -15,7 +15,7 @@ import re
 
 # Category → keyword that must appear in the quote (case-insensitive). Order = priority.
 CATEGORY_PATTERNS: list[tuple[str, re.Pattern[str]]] = [(c, re.compile(p, re.I)) for c, p in [
-    ("rehabilitation", r"\breha|rehabilitation"),
+    ("rehabilitation", r"\breha|rehabilitation|anschlussheilverfahren|\bahv\b"),
     ("kur", r"\bkur(aufenthalt|heilverfahren)?\b"),
     ("pflegegeld", r"pflegegeld"),
     ("hauskrankenpflege", r"medizinische[nr]? hauskrankenpflege"),
@@ -70,7 +70,7 @@ TEMPLATES = {
     "ernaehrungsberatung": "Ernährungsberatung einbinden.",
     "behandlungstermine": "Behandlungstermine organisieren und koordinieren.",
     "hausarzt_kontrolle": "Termin zur hausärztlichen Kontrolle vereinbaren.",
-    "facharzt_kontrolle": "Regelmäßige Termine in der Fachambulanz wahrnehmen.",
+    "facharzt_kontrolle": "Kontrolltermin in der Fachambulanz wahrnehmen.",
     "heilbehelf_hilfsmittel": "Hilfsmittel bzw. Heilbehelfe klären.",
     "wohnraum_sicherheit": "Wohnung auf Sturzgefahren überprüfen.",
     "psychosoziale_unterstuetzung": "Psychosoziale Unterstützung organisieren.",
@@ -132,6 +132,33 @@ def setting_of(quote: str) -> str:
     return next((s for s, p in SETTINGS if p.search(quote)), "unbestimmt")
 
 
+# An explicit "not needed" is no recommendation: "Ernährungsberatung ist derzeit nicht erforderlich",
+# "keine Reha notwendig", "nicht empfohlen", "entfällt".
+_NEGATION = re.compile(
+    r"\b(nicht|kein\w*)\b[^.;:]{0,40}?\b(erforderlich|notwendig|nötig|indiziert|empfohlen|vorgesehen|geplant|"
+    r"möglich|sinnvoll|gewünscht)\b|\bentfällt\b|\bkein(e|en)? (bedarf|notwendigkeit|indikation)\b",
+    re.I,
+)
+_AHV = re.compile(r"anschlussheilverfahren|\bahv\b", re.I)
+_INTERVAL = re.compile(r"\b(?:in|nach|binnen|innerhalb von) (?:\d+|einer|einem|zwei|drei|vier|fünf|sechs|acht|zwölf)"
+                       r"(?:\s*(?:-|–|bis)\s*\d+)? (?:Tag|Woche|Monat|Jahr)\w*", re.I)
+
+
+def negated(quote: str, category: str | None = None) -> bool:
+    """True if the statement says the category is not needed. Clauses are checked separately, so
+    "Mobile Pflege wird empfohlen, eine Ernährungsberatung ist nicht erforderlich" keeps the first."""
+    for clause in re.split(r"[,;]", quote):
+        if _NEGATION.search(clause) and (category is None or category_of(clause) in (None, category)):
+            return True
+    return False
+
+
+def interval_of(quote: str) -> str | None:
+    """A written time span such as "in 6 Wochen", copied as is (never turned into a frequency)."""
+    m = _INTERVAL.search(quote or "")
+    return m.group(0) if m else None
+
+
 def status_of(quote: str) -> str:
     return next((s for s, p in STATUS if p.search(quote)), "empfohlen")
 
@@ -151,7 +178,7 @@ class MedicalFilter:
         return not (words & self.substances)
 
 
-def summary_for(fact: dict) -> str:
+def summary_for(fact: dict, quote: str = "") -> str:
     if fact["type"] == "support_need":
         return SUPPORT_TEXT[fact.get("area", "sonstiges")]
     if fact["type"] == "vaccination_entry":
@@ -159,6 +186,10 @@ def summary_for(fact: dict) -> str:
     category = fact.get("category", "sonstiges")
     status = fact.get("status", "empfohlen")
     text = TEMPLATES[category].format(status=STATUS_TEXT[status], setting=SETTING_TEXT.get(fact.get("setting", ""), ""))
+    if category == "rehabilitation" and _AHV.search(quote):
+        text = text.replace("Rehabilitation", "Rehabilitation (Anschlussheilverfahren)", 1)
+    if category in ("hausarzt_kontrolle", "facharzt_kontrolle") and (span := interval_of(quote)):
+        text = f"{text[:-1]} ({span})."
     return text[0].upper() + text[1:]
 
 

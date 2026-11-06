@@ -21,9 +21,16 @@ MONTHS = {"jän": 1, "jan": 1, "feb": 2, "mär": 3, "mar": 3, "apr": 4, "mai": 5
 _DATE_NUM = re.compile(r"\b(\d{1,2})\.(\d{1,2})\.(\d{4})\b")
 _DATE_TXT = re.compile(r"\b(\d{1,2})\.\s*([A-Za-zÄÖÜäöü]{3})[a-zäöü]*\.?\s+(\d{4})\b")
 _HEADING = re.compile(r"^(\d{1,2})(?:\.(\d{1,2}))?\.?\s+([A-ZÄÖÜ].{2,80})$")
+# Unnumbered headings ("Empfehlungen:", "WEITERES PROCEDERE", "**Therapieempfehlung(en):**"): recommendation
+# headings, and the excluded sections, so that a following "Medikation:" closes the recommendations again.
+_PLAIN_HEADING = re.compile(
+    r"^[*_#\s]*((?:weiteres |weitere )?(?:procedere|vorgehen)|(?:therapie)?empfehlung(?:en|\(en\))?"
+    r"(?: (?:und|&) (?:weiteres )?(?:procedere|vorgehen))?|nachsorge|"
+    r"(?:\w+)?(?:diagnosen?|befunde?|medikation|verlauf|anamnese|beurteilung|vorgeschichte|therapie))"
+    r"[*_\s]*:?[*_\s]*$", re.I)
 _EXCLUDED = re.compile(r"diagnos|vorgeschichte|anlass|verlauf|befund|medikation|beurteilung|patient|anamnese|"
                        r"indikation|zusammenfassung|ergebnis", re.I)
-_RECOMMENDING = re.compile(r"empfehl|hinweis|betreuung|pflege|aufgabe|nachsorge|weiter|soziale", re.I)
+_RECOMMENDING = re.compile(r"empfehl|hinweis|betreuung|pflege|aufgabe|nachsorge|weiter|soziale|procedere|vorgehen", re.I)
 _TASK_VERB = re.compile(r"(vereinbaren|koordinieren|abstimmen|organisieren|vorbereiten|prüfen|klären|beantragen|einholen)\s*$", re.I)
 _SUPPORT = re.compile(r"unterstützung (bei|beim|im)|hilfe (bei|beim)", re.I)
 _BULLET = re.compile(r"^[•▪\-–]\s*$")
@@ -135,7 +142,8 @@ def _statements(pages: list[str]):
         joined = verify.norm(" ".join(buf))
         buf.clear()
         parts = [x.strip() for x in re.split(r"(?<=[.!?])\s+(?=[A-ZÄÖÜ])", joined) if x.strip()]
-        return [x for x in parts if len(x.split()) >= 4]
+        # short statements count only if they name a category ("Empfohlen: Anschlussheilverfahren orthopädisch.")
+        return [x for x in parts if len(x.split()) >= 4 or (len(x.split()) >= 2 and verify.category_of(x))]
 
     for pno, text in enumerate(pages, start=1):
         for raw in text.split("\n"):
@@ -147,6 +155,11 @@ def _statements(pages: list[str]):
                 for x in flush():
                     yield buf_page, section, x
                 section = ln if not h.group(2) else f"{section.split(' » ')[0]} » {ln}"
+                continue
+            if p := _PLAIN_HEADING.match(ln):
+                for x in flush():
+                    yield buf_page, section, x
+                section = p.group(1)
                 continue
             if _BULLET.match(ln):
                 for x in flush():
@@ -178,7 +191,7 @@ def _recommendations(pages: list[str]) -> tuple[list[dict], list[dict], list[dic
         if not top or _EXCLUDED.search(top) or not _RECOMMENDING.search(top) or re.search(r"aufgabe", top, re.I):
             continue
         category = verify.category_of(stmt)
-        if not category or category in seen_recs:
+        if not category or category in seen_recs or verify.negated(stmt, category):
             continue
         seen_recs.add(category)
         fact = {"type": "recommendation", "category": category, "status": verify.status_of(stmt),

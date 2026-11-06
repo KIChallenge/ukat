@@ -88,7 +88,7 @@ def finalize(document_id: str, pages: list[str], candidates: list[dict], medical
             dedupe = (t, c["key"])
         elif t in ("recommendation", "open_task"):
             category = c.get("category")
-            if not category or not verify.category_supported(category, quote):
+            if not category or not verify.category_supported(category, quote) or verify.negated(quote, category):
                 continue
             f.update(category=category, status=verify.status_of(quote))
             if t == "recommendation" and category in ("rehabilitation", "kur"):
@@ -119,7 +119,7 @@ def finalize(document_id: str, pages: list[str], candidates: list[dict], medical
         if dedupe in seen:
             continue
         seen.add(dedupe)
-        f["summary"] = verify.summary_for(f) if t != "vaccination_entry" else f["summary"]
+        f["summary"] = verify.summary_for(f, quote) if t != "vaccination_entry" else f["summary"]
         f["sensitivity"] = ("identity" if t == "identity" else "administrative" if t == "open_task" and "rehab_field" not in f
                             else "health")
         f["evidence"] = {"document_id": document_id, "page": page, "quote": verify.norm(quote)[:400]}

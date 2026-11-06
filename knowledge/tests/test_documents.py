@@ -90,6 +90,70 @@ def test_finalize_verifies_quotes_categories_and_rewrites_summaries():
     assert all(med.clean(f["summary"]) for f in facts)
 
 
+LETTER_UNNUMBERED = """Entlassungsbrief
+Landesklinikum Beispielort, Abteilung für Orthopädie
+Diagnosen:
+M16.1 Koxarthrose rechts, Hüft-TEP rechts. Eine Rehabilitation ist derzeit nicht möglich.
+Laborwerte: CRP 80 mg/l, Hb 10,1 g/dl.
+Medikation:
+Ramipril 5 mg, Enoxaparin 40 mg. Kontrolle beim Hausarzt in 3 Tagen wegen Ramipril.
+{heading}
+Empfohlen: Anschlussheilverfahren orthopädisch.
+Mobile Hauskrankenpflege wird empfohlen.
+Kontrolle in der orthopädischen Ambulanz in 6 Wochen.
+Eine Ernährungsberatung ist derzeit nicht erforderlich."""
+
+
+@pytest.mark.parametrize("heading", ["Empfehlungen:", "Empfehlung", "EMPFEHLUNGEN:", "**Empfehlungen:**", "Weiteres Procedere:",
+                                     "Procedere", "Therapieempfehlung(en):", "THERAPIEEMPFEHLUNGEN", "4. Empfehlungen"])
+def test_unnumbered_recommendation_heading_is_a_section(heading):
+    page = LETTER_UNNUMBERED.format(heading=heading)
+    facts = extract.finalize("d", [page], rules.extract("d", [page])["facts"], verify.MedicalFilter({"Ramipril", "Enoxaparin"}))
+    recs = {f["category"]: f for f in facts if f["type"] == "recommendation"}
+    assert set(recs) == {"rehabilitation", "mobile_pflege", "facharzt_kontrolle"}  # no "nicht erforderlich", nothing from Medikation
+    assert recs["rehabilitation"]["rehab_field"] == "bewegungs_stuetzapparat"
+    assert recs["rehabilitation"]["summary"] == "Rehabilitation (Anschlussheilverfahren) wird empfohlen."
+    assert recs["mobile_pflege"]["evidence"]["quote"] == "Mobile Hauskrankenpflege wird empfohlen."
+    # the letter's own time span, no invented frequency ("regelmäßig")
+    assert recs["facharzt_kontrolle"]["summary"] == "Kontrolltermin in der Fachambulanz wahrnehmen (in 6 Wochen)."
+    text = " ".join(f["summary"] + f["evidence"]["quote"] for f in facts)
+    assert not any(w in text for w in ("CRP", "Ramipril", "Enoxaparin", "M16", "Koxarthrose", "regelmäßig"))
+
+
+@pytest.mark.parametrize("sentence,category", [
+    ("Anschlussheilverfahren (AHV) in einer Rehabilitationseinrichtung beantragen.", "rehabilitation"),
+    ("Ein AHV wird empfohlen.", "rehabilitation"),
+])
+def test_anschlussheilverfahren_is_rehabilitation(sentence, category):
+    assert verify.category_of(sentence) == category
+
+
+@pytest.mark.parametrize("sentence", [
+    "Eine Ernährungsberatung ist derzeit nicht erforderlich.",
+    "Keine Reha notwendig.",
+    "Eine Rehabilitation wird nicht empfohlen.",
+    "Mobile Pflege entfällt.",
+    "Kein Bedarf an mobiler Pflege.",
+])
+def test_negated_recommendations_are_not_taken_over(sentence):
+    page = f"Entlassungsbrief\nKlinik Test\nEmpfehlungen:\n{sentence}"
+    assert [f for f in rules.extract("d", [page])["facts"] if f["type"] == "recommendation"] == []
+    candidate = {"type": "recommendation", "category": verify.category_of(sentence), "page": 1, "quote": sentence}
+    assert extract.finalize("d", [page], [candidate], verify.MedicalFilter()) == []  # LLM path as well
+
+
+def test_negation_in_one_clause_keeps_the_other_recommendation():
+    stmt = "Mobile Hauskrankenpflege wird empfohlen, eine Ernährungsberatung ist nicht erforderlich."
+    assert not verify.negated(stmt, "mobile_pflege") and verify.negated(stmt, "ernaehrungsberatung")
+
+
+def test_control_summary_copies_written_interval_only():
+    fact = {"type": "recommendation", "category": "hausarzt_kontrolle", "status": "empfohlen"}
+    assert verify.summary_for(fact, "Kontrolle beim Hausarzt in 1 Woche.") == "Termin zur hausärztlichen Kontrolle vereinbaren (in 1 Woche)."
+    fact["category"] = "facharzt_kontrolle"
+    assert verify.summary_for(fact, "Vorstellung in der Ambulanz bei Bedarf.") == "Kontrolltermin in der Fachambulanz wahrnehmen."
+
+
 def test_medical_filter():
     med = verify.MedicalFilter({"Amlodipin"})
     assert not med.clean("Kontrolle der Nierenfunktion") and not med.clean("C20 Rektum") and not med.clean("Amlodipin 5 mg")
