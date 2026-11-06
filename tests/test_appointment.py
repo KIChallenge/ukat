@@ -6,8 +6,10 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from backend.appointment import (AppointmentChat, absorb, free_place, is_appointment_request, is_booking_request,
-    memory_place, route_text, search_question)
+from backend.appointment import (AppointmentChat, absorb, facilities, free_place, is_appointment_request,
+    is_booking_request, memory_place, route_text, rules, search_question, with_found)
+from backend.assistant import unknown
+from backend.models import AnswerClaim, AnswerResponse, AnswerSource, EvidenceHit
 from backend.main import create_app
 from backend.plan import appointment_progress, empty_plan, with_artifacts
 from tests.fixtures import FixtureExecutor
@@ -24,7 +26,10 @@ def new_flow(message=''):
 @pytest.mark.parametrize('message', [
     'Ich möchte einen Arzttermin.', 'Ich brauche einen Termin beim Hautarzt in Wien Favoriten, am besten nachmittags.',
     'Wo finde ich Kassenärzte in meiner Nähe?', 'Ich suche einen Augenarzt', 'Termin für die Vorsorgeuntersuchung',
-    'Ich brauche einen Termin bei der Frauenärztin'])
+    'Ich brauche einen Termin bei der Frauenärztin',
+    # Short but complete doctor searches (QA r2 c02/c03/c14): kind of doctor plus place, time or a search word.
+    'Hausärztin Graz vormittags', 'Hautarzt in Favoriten nachmittags', 'Hautarzt Wien', 'Hausarzt finden',
+    'Augenarzt suchen', 'Wo gibt es einen Augenarzt in Linz?', 'Zahnarzt Wien nachmittags'])
 def test_appointment_wishes_start_the_flow(message):
     assert is_appointment_request(message)
 
@@ -32,7 +37,11 @@ def test_appointment_wishes_start_the_flow(message):
 @pytest.mark.parametrize('message', [
     'Brauche ich eine Überweisung zum Hautarzt?', 'Was zahlt die Kasse beim Wahlarzt?', 'Wie beantrage ich Pflegegeld?',
     'Ich möchte keinen Arzttermin', 'Wie finde ich heraus, ob mein Arzt einen Kassenvertrag hat?',
-    'Soll ich Metformin absetzen?', 'Wann hat der Arzt Ordination?'])
+    'Soll ich Metformin absetzen?', 'Wann hat der Arzt Ordination?',
+    # Questions about doctors stay questions, even with a kind of doctor and a place.
+    'Zahlt die Kasse den Hautarzt?', 'Was kostet ein Hautarzt in Wien?', 'Hautarzt',
+    'Brauche ich in Wien eine Überweisung zum Hautarzt?', 'Hat der Hautarzt in Wien einen Kassenvertrag?',
+    'Gesundheitszentrum Graz Öffnungszeiten', 'Pensionsvorsorge Wien'])
 def test_questions_about_doctors_are_normal_questions(message):
     assert not is_appointment_request(message)
 
@@ -225,3 +234,127 @@ def test_booking_request_and_cancel(monkeypatch, tmp_path):
         assert stopped['status'] == 'direkt' and 'Terminsuche beendet' in stopped['antwort']
         assert {s['status'] for s in client.get('/api/v1/chat/plan').json()['steps']} == {'skipped'}
         assert calls == []
+
+
+ADDRESSES = """WIEN
+Mein Zahngesundheitszentrum Innere Stadt 1010 Wien, Renngasse 15 Tel. +43 5 0766-1140400
+Kundenservice Leopoldstadt 1020 Wien, Lassallestraße 9b Tel. +43 5 0766-118000
+Mein Gesundheitszentrum Landstraße 1030 Wien, Strohgasse 28 Tel. +43 5 0766-1140300
+Mein Gesundheitszentrum für Physikalische Medizin Neubau 1070 Wien, Andreasgasse 3 Tel. +43 5 0766-1115070
+Mein Gesundheitszentrum Favoriten 1100 Wien, Wienerbergstraße 13 Tel. +43 5 0766-111722
+Mein Zahngesundheitszentrum Favoriten 1100 Wien, Wienerbergstraße 13 Tel. +43 5 0766-114291
+OBERÖSTERREICH
+Mein Gesundheitszentrum Linz 4020 Linz, Garnisonstraße 1a Tel. +43 5 0766-14103141
+Mein Gesundheitszentrum Linzerheim Bad Schallerbach 4701 Bad Schallerbach, Grieskirchner Straße 6 Tel. +43 5 0766-14425500
+STEIERMARK
+Mein Gesundheitszentrum Graz 8010 Graz, Friedrichgasse 18 Tel. +43 5 0766-158901"""
+RULE_PAGE = ('Ärztliche Hilfe\nIm Erkrankungsfall haben Sie grundsätzlich freie Arztwahl. Ärztliche Hilfe können Sie durch '
+             'Vertragsärztinnen und Vertragsärzte oder Wahlärztinnen und Wahlärzte in Anspruch nehmen.\nDie '
+             'Gesundheitseinrichtungen der ÖGK stehen Versicherten aller Kassen zur Verfügung.')
+
+
+def _hit(text, page):
+    return EvidenceHit(title='ÖGK Serviceratgeber', excerpt=text, citation=f'Testquelle, S. {page}',
+                       read={'tool': 'read_source_page', 'args': {'source_id': 'x', 'page': page}})
+
+
+HITS = [_hit(RULE_PAGE, 1), _hit(ADDRESSES, 2)]
+
+
+def _found(message):
+    claims, where = facilities(new_flow(message), HITS)
+    return [c.beleg.split(' 1')[0].split(' 4')[0].split(' 8')[0] for c in claims], where, claims
+
+
+def test_health_centres_of_the_place_are_quoted_verbatim():
+    names, where, claims = _found('Hautarzt in Favoriten nachmittags')
+    assert names == ['Mein Gesundheitszentrum Favoriten'] and where == 'ort'
+    assert claims[0].quellen_id == 'Q2' and claims[0].beleg in ADDRESSES and claims[0].text == claims[0].beleg
+    # A district without a centre: the centres elsewhere in Vienna, said as such.
+    names, where, _ = _found('Hautarzt Penzing')
+    assert names == ['Mein Gesundheitszentrum Landstraße', 'Mein Gesundheitszentrum Favoriten'] and where == 'region'
+    assert _found('Zahnarzt Favoriten')[0] == ['Mein Zahngesundheitszentrum Favoriten']
+    assert _found('Hausärztin Graz vormittags')[0] == ['Mein Gesundheitszentrum Graz']
+    # A Kur house („Linzerheim Bad Schallerbach“) is no place for a doctor's appointment.
+    assert _found('Augenarzt Oberösterreich')[0] == ['Mein Gesundheitszentrum Linz']
+    assert _found('Hausarzt Innsbruck')[:2] == ([], 'keine')
+    assert facilities(new_flow('Hautarzt'), HITS) == ([], None)
+    assert [c.quellen_id for c in rules(HITS)] == ['Q1', 'Q1']
+    assert rules([_hit(ADDRESSES, 2)]) == []
+
+
+def test_route_says_what_the_sources_name_for_the_place():
+    flow = new_flow('Hautarzt in Favoriten nachmittags')
+    assert 'Gesundheitszentrum der ÖGK in Wien-Favoriten' in route_text(flow, 'ort')
+    assert 'telefonisch nach' in route_text(flow, 'ort') and 'buchen kann ich nicht' in route_text(flow, 'ort')
+    assert 'Für Wien-Penzing selbst finde ich' in route_text(new_flow('Hautarzt Penzing'), 'region')
+    none = route_text(new_flow('Hausarzt Innsbruck'), 'keine')
+    assert 'Für Innsbruck habe ich in meinen Quellen keine Einrichtung' in none and 'nicht nennen' in none
+    assert route_text(flow) == route_text(flow, None) and 'Gesundheitszentrum' not in route_text(flow)
+
+
+def test_found_lines_make_the_answer_verified_with_or_without_the_model():
+    claims = [*facilities(new_flow('Hautarzt in Favoriten'), HITS)[0], *rules(HITS)]
+    alone = with_found(unknown(), HITS, claims, 'gpt-test')
+    assert alone.status == 'belegt' and alone.modell == 'gpt-test'
+    assert [q.id for q in alone.quellen] == ['Q2', 'Q1'] and len(alone.aussagen) == 3
+    assert alone.antwort.startswith('In den Unterlagen steht:') and '[Q2]' in alone.antwort
+    model = AnswerResponse(status='belegt', antwort='x', quellen=[AnswerSource(id='Q1', **HITS[0].model_dump())],
+        aussagen=[AnswerClaim(text='a', quellen_id='Q1', beleg='Im Erkrankungsfall haben Sie grundsätzlich freie Arztwahl.'),
+                  AnswerClaim(text='b', quellen_id='Q2', beleg='Kundenservice Leopoldstadt 1020 Wien')], modell='m')
+    merged = with_found(model, HITS, claims, 'gpt-test')
+    # The model's quote inside a found rule is not repeated; its other quotes stay.
+    assert [c.beleg for c in merged.aussagen][-1] == 'Kundenservice Leopoldstadt 1020 Wien' and len(merged.aussagen) == 4
+    assert merged.modell == 'm' and [q.id for q in merged.quellen] == ['Q2', 'Q1']
+    assert with_found(unknown(), HITS, [], 'gpt-test').status == 'nicht_belegt'
+
+
+class _AddressExecutor(FixtureExecutor):
+    """Search passages from the middle of the address page; the whole page holds the health centres."""
+    def __call__(self, name, arguments, *, account_id=None):
+        result = super().__call__(name, arguments, account_id=account_id)
+        if name == 'search_knowledge' and result['results']:
+            passage = result['results'][0]
+            text = ADDRESSES[500:] if 'Gesundheitszentrum' in arguments['query'] else RULE_PAGE[:40]
+            passage['read']['args']['offset'] = 500
+            passage.update(content=text, offset=500, total_chars=500 + len(text) + 1, next_offset=500 + len(text),
+                           content_complete=False)
+        if name == 'read_source_page':
+            text = RULE_PAGE + '\n' + ADDRESSES if 'offset' not in arguments else ADDRESSES[arguments['offset']:]
+            result.update(content=text, offset=0, next_offset=None, total_chars=len(text), content_complete=True)
+        return result
+
+
+def test_r2_short_complete_request_searches_and_names_the_health_centre(monkeypatch, tmp_path):
+    executor = _AddressExecutor()
+    client, calls = _client(monkeypatch, tmp_path, executor, evidence=False)
+    with client:
+        headers = start(client)
+        # No planner call (the handler fails on lotse_plan), no false either/or: all three details are taken.
+        result = _turn(client, headers, 'Hausärztin Graz vormittags')
+        assert result['status'] == 'belegt'
+        belege = [a['beleg'] for a in result['aussagen']]
+        assert 'Mein Gesundheitszentrum Graz 8010 Graz, Friedrichgasse 18 Tel. +43 5 0766-158901' in belege
+        assert any('freie Arztwahl' in b for b in belege)
+        assert 'Gesundheitszentrum der ÖGK in Graz' in result['wegweiser']
+        assert 'buchen kann ich nicht' in result['wegweiser'] and 'am Vormittag' in result['wegweiser']
+        # The whole page is read, not from the passage's offset on.
+        reads = [args for name, args, _ in executor.calls if name == 'read_source_page']
+        assert reads and all('offset' not in args for args in reads)
+        plan = client.get('/api/v1/chat/plan').json()
+        assert plan['steps'][-1]['title'] == 'Arzttermin vereinbaren (Hausärztin/Hausarzt, Graz, vormittags)'
+
+        # Only kind and place: the flow asks the missing time, never symptoms.
+        second = _turn(client, headers, 'Hautarzt Wien')
+        assert second['status'] == 'rueckfrage'
+        assert second['rueckfrage']['frage'] == 'Welche Zeiten passen Ihnen – vormittags oder nachmittags?'
+
+
+def test_r2_no_regional_data_is_said_plainly(monkeypatch, tmp_path):
+    client, _ = _client(monkeypatch, tmp_path, FixtureExecutor(), evidence=False)
+    with client:
+        headers = start(client)
+        result = _turn(client, headers, 'Hausarzt in Innsbruck nachmittags')
+        assert result['status'] == 'direkt' and result['quellen'] == []
+        assert 'Für Innsbruck habe ich in meinen Quellen keine Einrichtung' in result['antwort']
+        assert 'Tel.' not in result['antwort']

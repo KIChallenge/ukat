@@ -7,9 +7,13 @@ Flow (state per demo chat session, see DemoStore.appointment_flow), like the in-
 3. Which time of day – vormittags or nachmittags?
 Then one search turn: the public tools gather sources (Vertrags-/Wahlärzte, ÖGK health
 centres in the region, Vorsorgeuntersuchung, Gesundheitsberatung 1450) and the normal
-verified-quote answer runs on them. A fixed route text says honestly what the Lotse can
-and cannot do: there is no booking interface and no directory of doctors or free slots in
-the knowledge base, so nothing of that is ever invented. The step plan gets an open
+verified-quote answer runs on them. The address lines of the health centres for the chosen
+place and the basic rules for doctors are also quoted word for word from those pages, without
+a model. A fixed route text says honestly what the Lotse can and cannot do: there is no
+booking interface and no directory of single doctors or free slots in the knowledge base, so
+nothing of that is ever invented; a place without a health centre in the sources is said as such.
+A short request that names the kind of doctor and a place or time („Hautarzt Wien“) starts the
+flow like „Ich möchte einen Arzttermin“. The step plan gets an open
 „Arzttermin vereinbaren“ step, which offers the calendar reminder (.ics) in the frontend.
 
 Answers in the flow are read with fixed patterns (no model call). The flow state holds only
@@ -18,13 +22,13 @@ the kind of appointment, a place name and the time of day.
 from dataclasses import dataclass, field
 import re
 
-from backend.models import AnswerResponse, Clarification, EvidenceHit
+from backend.models import AnswerClaim, AnswerResponse, AnswerSource, Clarification, EvidenceHit
 from backend.safety import complaint, medical_decision
 
 DONT_KNOW = 'Das weiß ich nicht'
 OTHER_PLACE = 'Anderer Ort'
 ANYWHERE = 'Egal wo'
-MAX_HITS = 6
+MAX_HITS = 7
 
 _FOLD = str.maketrans({'ä': 'ae', 'ö': 'oe', 'ü': 'ue', 'ß': 'ss'})
 
@@ -66,6 +70,10 @@ ABOUT = re.compile(r'kosten|zahl|erstatt|ersetz|honorar|rezept|krankmeldung|kran
                    r'\bob\b|was (ist|sind|bedeutet)|unterschied|selbstbehalt')
 SEARCH = re.compile(r'\b(ich suche|suche ich|such(e|en)? (mir )?(einen|eine|ein)|wo finde ich|wie finde ich|finde(n)? (ich )?'
                     r'(einen|eine)|brauche (einen|eine|ein)|benoetige (einen|eine))\b')
+# A doctor search without „Termin“ or a search verb: „Hautarzt Wien“, „Hausärztin Graz vormittags“, „Hautarzt suchen“.
+FIND = re.compile(r'\b(such\w*|find\w*|gesucht|wo gibt es|gibt es (in|im|bei)\b)')
+INFO = re.compile(r'kost|preis|oeffnungszeit|telefonnummer|adresse|kontakt|kassenvertrag|vertrag\b|wahlarzt|warum|wieso|'
+                  r'muss ich|darf ich|brauche ich|bekomme ich|kann ich|soll ich|wie lange|wie viel')
 BOOK = re.compile(r'\b(vereinbar\w*|buch(en|st|e)?|ausmach\w*|reservier\w*|organisier\w*)\b')
 
 
@@ -80,7 +88,13 @@ def is_appointment_request(message: str) -> bool:
         return False
     if re.search(r'\btermin', text):
         return True
-    return bool(SEARCH.search(text)) and not ABOUT.search(text)
+    if ABOUT.search(text):
+        return False
+    if SEARCH.search(text):
+        return True
+    # A named kind of doctor plus a place, a time of day or „suchen/finden“ is a search, not a question about doctors.
+    kind, _ = parse_kind(text)
+    return bool(kind and not INFO.search(text) and (parse_place(text) or parse_time(text) or FIND.search(text)))
 
 
 def is_booking_request(message: str) -> bool:
@@ -124,6 +138,16 @@ PLACES = [
     ('Dornbirn', 'Dornbirn'), ('Feldkirch', 'Feldkirch'), ('Baden', 'Baden'), ('Krems', 'Krems'),
     ('Steiermark', 'Steiermark'), ('Kärnten', 'Kärnten'), ('Tirol', 'Tirol'), ('Vorarlberg', 'Vorarlberg'),
     ('Burgenland', 'Burgenland')]
+
+
+# Bundesland of each searched region: the address pages of the sources are grouped under these headings.
+LAND = {'Wien': 'Wien', 'Niederösterreich': 'Niederösterreich', 'Oberösterreich': 'Oberösterreich',
+        'Graz': 'Steiermark', 'Linz': 'Oberösterreich', 'Klagenfurt': 'Kärnten', 'Salzburg': 'Salzburg',
+        'Innsbruck': 'Tirol', 'Bregenz': 'Vorarlberg', 'Eisenstadt': 'Burgenland', 'Villach': 'Kärnten',
+        'Wels': 'Oberösterreich', 'Steyr': 'Oberösterreich', 'Leoben': 'Steiermark', 'Dornbirn': 'Vorarlberg',
+        'Feldkirch': 'Vorarlberg', 'Baden': 'Niederösterreich', 'Krems': 'Niederösterreich',
+        'Steiermark': 'Steiermark', 'Kärnten': 'Kärnten', 'Tirol': 'Tirol', 'Vorarlberg': 'Vorarlberg',
+        'Burgenland': 'Burgenland'}
 
 
 def _place(name: str, region: str) -> dict:
@@ -261,16 +285,36 @@ class Search:
     hits: list[EvidenceHit]
     route: str
     follow_ups: list[str] = field(default_factory=list)
+    # Verbatim lines from the hits (health centres of the region, rules for doctors), selected without a model.
+    claims: list[AnswerClaim] = field(default_factory=list)
 
 
-def route_text(flow: dict) -> str:
-    """Fixed text: the concrete task and what the Lotse can and cannot do. Never a fact about doctors."""
+def _centre(flow: dict) -> str:
+    return 'Zahngesundheitszentrum' if flow.get('fach') == 'Zahnmedizin' else 'Gesundheitszentrum'
+
+
+def route_text(flow: dict, found: str | None = None) -> str:
+    """Fixed text: the concrete task and what the Lotse can and cannot do. Never a fact about doctors.
+
+    found: what the sources name for the chosen place – 'ort' (a health centre there), 'region' (only elsewhere
+    in Vienna), 'keine' (nothing for this place); None says nothing about the region.
+    """
     lines = [f'Ihr Auftrag: Termin – {short_task(flow)}.',
              'Einen Termin buchen kann ich nicht, und freie Termine oder einzelne Ordinationen kenne ich nicht. '
              'Vereinbaren Sie den Termin direkt bei der Ordination oder Einrichtung'
              + (f' und fragen Sie nach einem Termin {"am Vormittag" if flow["zeit"] == "vormittags" else "am Nachmittag"}'
                 if flow.get('zeit') in ('vormittags', 'nachmittags') else '')
              + (' und ob Sie dafür eine Überweisung brauchen' if flow.get('art') == 'facharzt' else '') + '.']
+    place, centre = (flow.get('ort') or {}).get('name'), _centre(flow)
+    if place and found in ('ort', 'region'):
+        where = (f'Laut meinen Quellen gibt es ein {centre} der ÖGK in {place}' if found == 'ort' else
+                 f'Für {place} selbst finde ich in meinen Quellen kein {centre} der ÖGK, aber in '
+                 f'{flow["ort"]["region"]}')
+        lines.append(f'{where} – Adresse und Telefonnummer stehen in den Belegen. '
+                     'Ob man Ihnen dort weiterhilft und wann es Termine gibt, fragen Sie bitte telefonisch nach.')
+    elif place and found == 'keine':
+        lines.append(f'Für {place} habe ich in meinen Quellen keine Einrichtung der Sozialversicherung gefunden; '
+                     'konkrete Ordinationen oder Adressen in Ihrer Region kann ich Ihnen daher nicht nennen.')
     if flow.get('art') == 'unklar' or flow.get('fach') == 'unklar':
         lines.append('Wenn Sie nicht wissen, wohin: Erste Anlaufstelle ist in der Regel Ihre Hausärztin oder Ihr '
                      'Hausarzt; bei Unsicherheit hilft die Gesundheitsberatung 1450.')
@@ -293,6 +337,77 @@ def search_question(flow: dict) -> str:
     if flow.get('art') == 'unklar' or flow.get('fach') == 'unklar':
         question += ' Wer hilft, wenn ich nicht weiß, wohin?'
     return question
+
+
+# One address line of the sources: „Mein Gesundheitszentrum Favoriten 1100 Wien, Wienerbergstraße 13 Tel. …“.
+# „… für Physikalische Medizin …“ is a therapy centre, not a place for a doctor's appointment.
+FACILITY = re.compile(r'^Mein (?P<zahn>Zahng|G)esundheitszentrum (?!für )(?P<name>[^\n]+?) (?P<plz>\d{4}) '
+                      r'(?P<ort>[^,\n]+),[^\n]*\bTel\.[^\n]*$', re.M)
+# Rules for doctors' appointments, quoted only where a hit contains them word for word.
+RULES = [re.compile(r'Im Erkrankungsfall haben Sie grundsätzlich freie Arztwahl\.[^.\n]*Vertragsärzt[^.\n]*\.'),
+         re.compile(r'Die Gesundheitseinrichtungen der ÖGK stehen Versicherten aller Kassen zur Verfügung\.')]
+MAX_FACILITIES = 4
+
+
+def facilities(flow: dict, hits) -> tuple[list[AnswerClaim], str | None]:
+    """Address lines of health centres for the chosen place, quoted verbatim from the hits, and where they are."""
+    place = flow.get('ort')
+    if not place:
+        return [], None
+    zahn = flow.get('fach') == 'Zahnmedizin'
+    lines = []
+    for number, hit in enumerate(hits, 1):
+        for match in FACILITY.finditer(hit.excerpt):
+            if (match['zahn'] == 'Zahng') != zahn:
+                continue
+            # Kur and Reha houses carry a name of their own („Linzerheim Bad Schallerbach“); ambulatory centres are
+            # named after their town or Vienna district.
+            if not zahn and match['ort'] != 'Wien' and not fold(match['ort']).startswith(fold(match['name'])):
+                continue
+            line = match.group(0).strip()
+            if line not in [l for l, *_ in lines]:
+                lines.append((line, f'Q{number}', match['plz'], fold(match['ort'])))
+    name = place['name']
+    found = 'ort'
+    if name.startswith('Wien-') and name[5:] in VIENNA:
+        plz = f'1{VIENNA.index(name[5:]) + 1:02d}0'
+        chosen = [l for l in lines if l[2] == plz]
+        if not chosen:
+            chosen, found = [l for l in lines if l[3] == 'wien'], 'region'
+    elif name in LAND.values() and name != 'Wien':
+        towns = [fold(town) for town, land in LAND.items() if land == name and town != land]
+        chosen = [l for l in lines if any(l[3].startswith(town) for town in towns)]
+    else:
+        chosen = [l for l in lines if l[3].startswith(fold(name))]
+    claims = [AnswerClaim(text=line, quellen_id=sid, beleg=line) for line, sid, *_ in chosen[:MAX_FACILITIES]]
+    return claims, found if claims else 'keine'
+
+
+def rules(hits) -> list[AnswerClaim]:
+    claims = []
+    for pattern in RULES:
+        for number, hit in enumerate(hits, 1):
+            match = pattern.search(hit.excerpt)
+            if match:
+                claims.append(AnswerClaim(text=match.group(0), quellen_id=f'Q{number}', beleg=match.group(0)))
+                break
+    return claims
+
+
+def with_found(answer: AnswerResponse, hits, claims, model) -> AnswerResponse:
+    """The model's verified answer plus the verbatim facility and rule lines; those alone if the model found none."""
+    if not claims:
+        return answer
+    from backend.assistant import normalize
+    own = list(claims)
+    if answer.status == 'belegt':
+        known = [normalize(c.beleg) for c in own]
+        own += [c for c in answer.aussagen if not any(normalize(c.beleg) in k or k in normalize(c.beleg) for k in known)]
+    sources = {f'Q{i}': hit for i, hit in enumerate(hits, 1)}
+    quellen = [AnswerSource(id=sid, **sources[sid].model_dump()) for sid in dict.fromkeys(c.quellen_id for c in own)]
+    antwort = 'In den Unterlagen steht:\n\n' + '\n\n'.join(f'„{c.beleg}“ [{c.quellen_id}]' for c in own)
+    return answer.model_copy(update={'status': 'belegt', 'antwort': antwort, 'quellen': quellen, 'aussagen': own,
+                                     'modell': answer.modell or model})
 
 
 class AppointmentChat:
@@ -352,10 +467,12 @@ class AppointmentChat:
         return hits
 
     async def _whole_page(self, hit):
-        """Search passages start at the top of a page; the matching text may come later on it."""
+        """The whole page of a search passage: the matching text may stand before or after the passage."""
         if hit.read.get('tool') != 'read_source_page':
             return hit
-        outcome = await self.service().execute('read_source_page', hit.read.get('args') or {})
+        # The passage's offset would read on from the middle of the page and miss the lines above it.
+        arguments = {k: v for k, v in (hit.read.get('args') or {}).items() if k != 'offset'}
+        outcome = await self.service().execute('read_source_page', arguments)
         content = outcome.payload.get('content') if outcome.status == 200 else None
         if not isinstance(content, str) or len(content) <= len(hit.excerpt) or len(content) > 8000:
             return hit
@@ -368,10 +485,10 @@ class AppointmentChat:
                                        'limit': 2, 'source_types': ['guide']})]
         if flow.get('ort'):
             place = flow['ort']
-            query = f'Mein Gesundheitszentrum {place["region"]} Tel.'
-            if place['name'] != place['region']:
-                query += f' {place["name"]}'
-            calls.append(('search_knowledge', {'query': query, 'limit': 2, 'source_types': ['guide']}))
+            # The address pages list each Bundesland under its heading („STEIERMARK Mein Gesundheitszentrum Graz …“).
+            land = LAND.get(place['region'])
+            query = f'{land.upper() + " " if land else ""}Mein {_centre(flow)} {place["name"]} Tel.'
+            calls.append(('search_knowledge', {'query': query, 'limit': 3, 'source_types': ['guide']}))
         if flow.get('art') in ('facharzt', 'gesundheitszentrum'):
             calls.append(('search_knowledge', {'query': 'Meine Gesundheitszentren Fachrichtungen Wien Linz Klagenfurt Graz',
                                                'limit': 1, 'source_types': ['guide']}))
@@ -390,8 +507,10 @@ class AppointmentChat:
 
     async def finish(self, principal, flow):
         self.store.save_appointment_flow(principal, None)
-        return Search(question=search_question(flow), hits=await self.evidence(flow), route=route_text(flow),
-                      follow_ups=['Brauche ich eine Überweisung?', 'Was zahlt die Kasse beim Wahlarzt?',
+        hits = await self.evidence(flow)
+        found, where = facilities(flow, hits)
+        return Search(question=search_question(flow), hits=hits, route=route_text(flow, where),
+                      claims=[*found, *rules(hits)], follow_ups=['Brauche ich eine Überweisung?', 'Was zahlt die Kasse beim Wahlarzt?',
                                   'Wann hilft die Gesundheitsberatung 1450?'])
 
     async def turn(self, principal, message, memories=(), plan=None) -> Turn:

@@ -16,7 +16,7 @@ from backend.amounts import base_amount_note, with_base_amount_note
 from backend.assistant import medical_request, unknown
 from backend.models import AnswerResponse, Clarification, QuestionRequest, Explanation
 from backend.planner import Plan, plan_turn
-from backend.appointment import AppointmentChat, Search
+from backend.appointment import AppointmentChat, Search, with_found
 from backend.style import session_style
 from backend.plan import (add_clarification, answer_clarifications, apply_progress, appointment_progress,
     describes_process, empty_plan, form_progress, load_templates, parse_stored, referenced, revise_plan,
@@ -260,6 +260,8 @@ class DemoAPI:
                     yield event('status',{'phase':'suche','text':'Ich suche passende Originalquellen.'})
                     yield event('status',{'phase':'belege','text':'Ich prüfe die Zitate.'})
                     answer=await self.assistant.answer(question,search.hits,usage_meter=meter)
+                    # Health centres of the region and rules, quoted verbatim from the same hits.
+                    answer=with_found(answer,search.hits,search.claims,self.assistant.settings.openai_model)
                     # Beschwerden in the first message keep the safety route (141, 1450, 144) in front.
                     route=f'{ROUTE} {search.route}' if beschwerden else search.route
                     beschwerden=False
