@@ -160,15 +160,15 @@ class DemoAPI:
         return ToolService(self.service.registry,DemoExecutor(self.executor,active=self.store.is_active),
             self.telemetry,output_bytes=self.service.output_bytes,timeout_seconds=self.service.timeout_seconds)
 
-    async def form_turn(self,principal,user,message,meter):
+    async def form_turn(self,principal,user,message,meter,memories=()):
         """Form preparation in the chat: start, continue, or None for a normal turn."""
         from backend.form_chat import is_form_request
         flow=self.store.form_flow(principal)
         try:
             if flow is not None:
-                return await self.forms.continue_flow(principal,user,flow,message,meter)
+                return await self.forms.continue_flow(principal,user,flow,message,meter,memories)
             if is_form_request(message):
-                return await self.forms.start(principal,user,message,meter)
+                return await self.forms.start(principal,user,message,meter,memories)
         except HTTPException:
             raise
         except Exception:
@@ -254,7 +254,7 @@ class DemoAPI:
                 flow_before=None if urgent else self.store.form_flow(principal)
                 appointment_before=None if urgent else self.store.appointment_flow(principal)
                 progress=None if urgent or flow_before is not None else status_reply(steps_plan,prompt.frage)
-                form_answer=None if urgent or progress else await self.form_turn(principal,user,prompt.frage,meter)
+                form_answer=None if urgent or progress else await self.form_turn(principal,user,prompt.frage,meter,[m['text'] for m in memories])
                 if form_answer is not None:
                     form_stage=self.form_stage(flow_before,self.store.form_flow(principal),form_answer,prompt.frage)
                     # A form request ends an appointment search that is still open.

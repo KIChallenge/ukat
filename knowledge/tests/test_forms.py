@@ -180,3 +180,12 @@ def test_real_form_registry_loads_and_prefills():
     template = settings.data_dir / form["file"]
     if template.exists():
         assert pdf.read_values(pdf.fill(template, r.pdf_values))["Personenstand"] == "03"
+
+
+def test_eltern_kind_pass_is_found_under_its_old_name():
+    """„Mutter-Kind-Pass“ is what many people still call it; the entry must be found under that name."""
+    from pathlib import Path
+    from sv_knowledge.catalog import load_yaml
+    raw = next(b for b in load_yaml(Path(__file__).resolve().parents[1] / "catalog" / "benefits.yaml")
+               if b["benefit_id"] == "eltern_kind_pass")
+    assert any("Mutter-Kind-Pass" in s for s in raw["search_phrases"])
