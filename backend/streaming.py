@@ -178,6 +178,8 @@ async def stream_explanation(assistant, question, answer, *, meter, sprache='de'
             'Erhalte alle Bedingungen und '
             'Einschränkungen; mache aus einer besonderen Pflegegeldstufe keine allgemeine '
             'Voraussetzung und leite aus der Frage keine Stufe oder Zuständigkeit ab. '
+            'Nenne eine Regel, einen Betrag oder eine Mindestgrenze nie ohne die Ausnahmen aus demselben Zitat '
+            '(etwa „gilt nicht“, „außer“, „kein Mindestselbstbehalt für Personen, die …“). '
             + (traeger if isinstance(traeger, str) else '') +
             'Antworte als Klartext mit höchstens 4000 Zeichen. '
             'Nenne die vorhandenen Quellenkennungen [Q1] usw. passend zu den Zitaten. '

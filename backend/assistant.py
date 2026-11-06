@@ -79,6 +79,48 @@ def with_announced_list(quote: str, excerpt: str, limit: int = 1200) -> str:
     return extended if normalize(extended) in normalize(excerpt) else quote
 
 
+# A sentence that limits or lifts the rule right before it.
+EXCEPTION = re.compile(
+    r'\bgilt\b[^.;]{0,60}\bnicht\b|\bgelten\b[^.;]{0,60}\bnicht\b|\bausgenommen\b|\bausnahme|\baußer\b'
+    r'|\bjedoch\b|\ballerdings\b|\bentfällt\b|\bkeine?[nrs]?\b[^.;]{0,80}\bfür\s+(?:personen|versicherte|kinder)\b'
+    r'|\bfür\s+(?:personen|versicherte|kinder)\b[^.;]{0,120}\bkeine?[nrs]?\b'
+    r'|\bmindest\w*\b[^.;]{0,80}\bnicht\b|\bnicht\b[^.;]{0,60}\bmindest', re.I)
+# Sentence end: a stop followed by a capital, "(" or a digit, or the end of the text.
+# Ordinals („1. Jänner“) and abbreviations („Abs. 3“, „z. B. Die“, „Nr. 53“) are no sentence ends.
+SENTENCE_END = re.compile(
+    r'(?:(?<!\d)(?<!\bAbs)(?<!\bNr)(?<!\bArt)(?<!\bZ)(?<!\blit)(?<!\bS)(?<!\bbzw)(?<!\bvgl)(?<!\bB)(?<!\bz)\.'
+    r'|[;!?])(?=\s+[A-ZÄÖÜ(\d]|\s*$)')
+
+
+def with_following_exception(quote: str, excerpt: str, limit: int = 1200, sentences: int = 3) -> str:
+    """Extend a quoted rule by the exception sentences that directly follow it in the same excerpt.
+
+    „… mindestens jedoch 46,20 Euro.“ is followed by „Für Personen, die ständig Versorgungsmittel
+    benötigen, gibt es keinen Mindestselbstbehalt.“ – the rule alone states a minimum that does not
+    apply to everyone. Up to `sentences` directly following sentences are added while each one is an
+    exception or condition (EXCEPTION); the first other sentence ends it. Returns the quote unchanged
+    if it does not end a sentence, nothing qualifies or the result is not a verbatim excerpt.
+    """
+    if not quote.rstrip().endswith(('.', ';', '!')):
+        return quote
+    match = re.search(r'\s+'.join(re.escape(part) for part in quote.split()), excerpt)
+    if match is None:
+        return quote
+    rest, extended = excerpt[match.end():], quote.rstrip()
+    for _ in range(sentences):
+        end = SENTENCE_END.search(rest)
+        if end is None:
+            break
+        sentence = rest[:end.end()].strip()
+        if not sentence or BULLET.match(sentence) or not EXCEPTION.search(sentence):
+            break
+        if len(extended) + 1 + len(sentence) > limit:
+            break
+        extended += ' ' + sentence
+        rest = rest[end.end():]
+    return extended if normalize(extended) in normalize(excerpt) else quote
+
+
 def medical_request(question: str) -> bool:
     """Diagnosis, findings, risk, medication, dosage or therapy decisions in any supported language."""
     from backend.language import medical
@@ -217,8 +259,11 @@ class AzureAssistant:
             'sofern die ausgewählten Aussagen solche enthalten. Nenne regionale '
             'Einschränkungen ausdrücklich und behaupte bei unbekanntem Wohnort keine '
             'individuelle Zuständigkeit. Stelle keine Fragen und biete keine weiteren Auskünfte an. '
-            'Beträge aus § 5 BPGG sind gesetzliche Grundbeträge, nicht die aktuell ausbezahlten Beträge; '
-            'nenne sie nur so. '
+            'Beträge aus § 5 BPGG und Gesetzesbeträge, die laut Quelle jährlich angepasst werden '
+            '(Aufwertungszahl, Anpassungsfaktor, „ab 1. Jänner … vervielfacht“), sind gesetzliche Grundbeträge, '
+            'nicht die heute geltenden Beträge; nenne sie nur so und nenne keinen anderen aktuellen Betrag. '
+            'Gib eine Regel nie ohne die belegte Ausnahme wieder (etwa „gilt nicht“, „kein Mindestbetrag für '
+            'Personen, die …“); nenne die Ausnahme oder bezeichne die Aussage ausdrücklich als allgemeine Regel. '
             'Originalbelege weder übersetzen noch ändern. Bei fehlenden Belegen erklaerung leer lassen. '
             'Behaupte nie, eine Quelle nenne etwas nicht, wenn es im excerpt steht. '
             + (PLAIN_LANGUAGE if leichte_sprache else '')
@@ -245,6 +290,8 @@ class AzureAssistant:
                     'Kündigt ein Satz eine '
                     'Aufzählung an (endet mit Doppelpunkt), übernimm die folgenden Aufzählungspunkte in '
                     'denselben Beleg; die Ankündigung allein beantwortet die Frage nicht. '
+                    'Folgt auf den Satz eine Ausnahme oder Bedingung („gilt nicht“, „ausgenommen“, „außer“, '
+                    '„jedoch“, „kein … für Personen, die …“), übernimm sie in denselben Beleg. '
                     'EKO-Angaben zu Bereich, Bewilligung oder Einschränkung eines Medikaments sind '
                     'administrative Erstattungsauskünfte und dürfen belegt werden. Verallgemeinere keine '
                     'Spezialvoraussetzung. Fehlen diese Informationen, erfinde sie nicht. '
@@ -314,9 +361,15 @@ class AzureAssistant:
         # Eine echte Quellen-ID neben einem echten Zitat beweist noch nicht,
         # dass eine freie Modell-Paraphrase inhaltlich stimmt. Daher veröffentlichen
         # wir in diesem Meilenstein nur die geprüften Originalbelege als Aussagen.
-        # A quote that stops at an announced list is completed with its items.
-        checked_claims = [c.model_copy(update={'beleg': with_announced_list(c.beleg, sources[c.quellen_id].excerpt)})
+        # A quote that stops at an announced list is completed with its items, a rule with the
+        # exception sentences directly after it („… mindestens jedoch 46,20 Euro. Für Personen, … keinen …“).
+        checked_claims = [c.model_copy(update={'beleg': with_following_exception(
+            with_announced_list(c.beleg, sources[c.quellen_id].excerpt), sources[c.quellen_id].excerpt)})
                           for c in checked_claims]
+        # The extension may now contain another selected quote of the same source: show that text once.
+        checked_claims = [c for c in checked_claims if not any(
+            o.quellen_id == c.quellen_id and normalize(c.beleg) != normalize(o.beleg)
+            and normalize(c.beleg) in normalize(o.beleg) for o in checked_claims)]
         verified = [c.model_copy(update={'text': c.beleg}) for c in checked_claims]
         used = dict.fromkeys(c.quellen_id for c in checked_claims)
         quellen = [AnswerSource(id=sid, **sources[sid].model_dump()) for sid in used]
