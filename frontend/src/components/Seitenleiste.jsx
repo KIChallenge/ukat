@@ -1,7 +1,8 @@
-import { ALargeSmall, Brain, Check, ChevronsUpDown, FileText, FolderOpen, LogOut, PanelLeftClose, Pencil, Send, SquarePen, Trash2 } from 'lucide-react'
+import { ALargeSmall, BookOpenText, Brain, Check, ChevronsUpDown, FileText, FolderOpen, Languages, LogOut, PanelLeftClose, Pencil, Send, SquarePen, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { gruppiereNachDatum } from '../chats.js'
 import { initialen } from '../konto.js'
+import { SPRACHEN } from '../sprache.js'
 import BackendStatus from './BackendStatus.jsx'
 import Markenzeichen from './Markenzeichen.jsx'
 
@@ -18,6 +19,8 @@ export default function Seitenleiste({
   onSchliessen,
   grosseSchrift,
   onSchriftUmschalten,
+  sprachwahl,
+  onSprachwahl,
   demo,
   onDemoChange,
   praesentation,
@@ -82,6 +85,8 @@ export default function Seitenleiste({
           hatChats={chats.length > 0}
           grosseSchrift={grosseSchrift}
           onSchriftUmschalten={onSchriftUmschalten}
+          sprachwahl={sprachwahl}
+          onSprachwahl={onSprachwahl}
           demo={demo}
           onDemoChange={onDemoChange}
           praesentation={praesentation}
@@ -187,6 +192,8 @@ function KontoMenue({
   hatChats,
   grosseSchrift,
   onSchriftUmschalten,
+  sprachwahl,
+  onSprachwahl,
   demo,
   onDemoChange,
   praesentation,
@@ -259,6 +266,28 @@ function KontoMenue({
             Größere Schrift
             {grosseSchrift && <Check aria-hidden="true" className="menue-eintrag__haken" />}
           </button>
+          {sprachwahl && onSprachwahl && (
+            <>
+              <label className="menue-eintrag menue-eintrag--auswahl"
+                title="Automatisch: Der Lotse antwortet in der Sprache, in der Sie schreiben. Zitate bleiben deutsche Originale.">
+                <Languages aria-hidden="true" />
+                Antwortsprache
+                <select value={sprachwahl.sprache}
+                  onChange={(event) => onSprachwahl({ ...sprachwahl, sprache: event.target.value })}>
+                  {SPRACHEN.map(({ code, label }) => (
+                    <option key={code} value={code} lang={code === 'auto' ? 'de' : code}>{label}</option>
+                  ))}
+                </select>
+              </label>
+              <button type="button" className="menue-eintrag" aria-pressed={sprachwahl.leicht}
+                title="Kurze Sätze, einfache Wörter, Fachwörter erklärt"
+                onClick={() => onSprachwahl({ ...sprachwahl, leicht: !sprachwahl.leicht })}>
+                <BookOpenText aria-hidden="true" />
+                Leichte Sprache
+                {sprachwahl.leicht && <Check aria-hidden="true" className="menue-eintrag__haken" />}
+              </button>
+            </>
+          )}
           {praesentation && (
             <button type="button" className="menue-eintrag" aria-pressed={demo} onClick={() => onDemoChange(!demo)}>
               <FileText aria-hidden="true" />

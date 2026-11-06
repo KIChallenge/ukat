@@ -155,8 +155,6 @@ export default function ChatApp({ konto, onAbmelden, grosseSchrift, onSchriftUms
         onDateien={dateienAnhaengen}
         onEntfernen={(lokalId) => setAnhaenge((alle) => alle.filter((a) => a.lokalId !== lokalId))}
         anhangGesperrt={demo}
-        sprachwahl={sprachwahl}
-        onSprachwahl={sprachwahlAendern}
       />
     </div>
   )
@@ -181,6 +179,8 @@ export default function ChatApp({ konto, onAbmelden, grosseSchrift, onSchriftUms
         onSchliessen={leisteSchliessen}
         grosseSchrift={grosseSchrift}
         onSchriftUmschalten={onSchriftUmschalten}
+        sprachwahl={sprachwahl}
+        onSprachwahl={sprachwahlAendern}
         demo={demo}
         onDemoChange={onDemoChange}
         praesentation={praesentation}
