@@ -1,4 +1,4 @@
-import { Brain, Check, Copy, CornerDownRight, FileDown, FilePenLine, FileText, Info, LoaderCircle, RotateCcw, Signpost, Sparkles } from 'lucide-react'
+import { Brain, Check, Copy, CornerDownRight, FileDown, FilePenLine, FileText, Info, LoaderCircle, RotateCcw, Sparkles } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { beschreibeFehler } from '../api.js'
 import { ladeEntwurf } from '../api/sitzung.js'
@@ -162,10 +162,7 @@ function BelegteAntwort({ nachricht, gesperrt, onSchnellantwort, onWiederholen }
       )}
 
       {daten.wegweiser && (
-        <p className="antwort__wegweiser" role="note">
-          <Signpost aria-hidden="true" />
-          <span>{daten.wegweiser}</span>
-        </p>
+        <p className="antwort__wegweiser" role="note">{daten.wegweiser}</p>
       )}
       {dokument && daten.erklaerteDokumente?.length > 0 && (
         <p className="antwort__dokumente">
