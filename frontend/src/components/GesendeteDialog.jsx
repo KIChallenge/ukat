@@ -37,7 +37,6 @@ export default function GesendeteDialog({ konto, demo, onClose }) {
         </button>
       </header>
       <div className="gedaechtnis-inhalt" aria-busy={dokumente === null && !fehler}>
-        <p className="gedaechtnis-erklaerung">Demo: In diesem Prototyp wird nichts wirklich an die Stelle übermittelt.</p>
         {dokumente === null && !fehler && (
           <p className="gedaechtnis-laden" role="status"><LoaderCircle aria-hidden="true" className="dreht" /> Dokumente werden geladen …</p>
         )}
