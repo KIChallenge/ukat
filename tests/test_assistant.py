@@ -259,3 +259,24 @@ def test_line_break_in_number_range_never_changes_claimed_deadline(tmp_path, mon
         assert body['status']=='nicht_belegt'
         assert body['quellen']==[]
 
+
+
+CARD = ('Leistung „Pflegegeld“\nMonatliche Geldleistung, wenn jemand ständig Betreuung und Hilfe braucht.\n'
+        'Voraussetzung: Der Bedarf dauert voraussichtlich mindestens sechs Monate.\n'
+        'Zum Antrag: Antrag beim zuständigen Träger stellen (in der Regel jener, der die Pension auszahlt).')
+
+
+def test_quote_joined_from_separate_lines_is_split_into_exact_quotes():
+    from backend.assistant import stitched_parts
+    joined = ('Monatliche Geldleistung, wenn jemand ständig Betreuung und Hilfe braucht. '
+              'Zum Antrag: Antrag beim zuständigen Träger stellen (in der Regel jener, der die Pension auszahlt).')
+    assert stitched_parts(joined, CARD) == [
+        'Monatliche Geldleistung, wenn jemand ständig Betreuung und Hilfe braucht.',
+        'Zum Antrag: Antrag beim zuständigen Träger stellen (in der Regel jener, der die Pension auszahlt).']
+    # Every part must be an exact quote; one invented part rejects the whole quote.
+    assert stitched_parts(joined.replace('Träger', 'Amt'), CARD) is None
+    assert stitched_parts('Monatliche Geldleistung, wenn jemand ständig Hilfe braucht.', CARD) is None
+    # Whole card lines, an abbreviation (z. B.) does not split a sentence, the heading is no statement.
+    card = 'Leistung „Hauskrankenpflege“\nPflege zu Hause, z. B. Wundversorgung.\nVoraussetzung: Nur auf Anordnung.\nZum Antrag: Die Ärztin ordnet sie an.'
+    assert stitched_parts('Leistung „Hauskrankenpflege“\nPflege zu Hause, z. B. Wundversorgung.\nZum Antrag: Die Ärztin ordnet sie an.',
+                          card) == ['Pflege zu Hause, z. B. Wundversorgung.', 'Zum Antrag: Die Ärztin ordnet sie an.']

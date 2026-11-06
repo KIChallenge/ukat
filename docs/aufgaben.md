@@ -528,7 +528,7 @@ Neuindexierung oder API-/Umgebungsänderung. Rückweg für Backend, Frontend und
 geschützte Konfiguration:
 `/etc/svagent/backups/20261105T213558Z-forms-upload-release`.
 
-## Offen: Leistungswahl bei „Hilfe im Alltag“ (Prompt-Tuning, Branch `feat/plan-steps`)
+## Erledigt: Leistungswahl und nächster Schritt bei „Hilfe im Alltag“ (6. November)
 
 Gefunden beim lokalen Test des Schrittplans (5. November). Verlauf: „Meine
 Mutter braucht Hilfe im Alltag“ → Rückfrage „Hilfe zu Hause“ → Bundesland
@@ -542,7 +542,21 @@ und keine Haushaltshilfe umfasst. Für Hilfe im Alltag passt meist das
   ausrichten; Hauskrankenpflege nur, wenn medizinische Pflege gemeint ist.
 - Erst mit mehreren echten Testgesprächen abnehmen (gleicher Verlauf,
   Varianten mit Spital-Entlassung und mit Bundesland).
-- Status: **offen**, nicht umgesetzt.
+- Status: **umgesetzt** (6. November), mit echten Testgesprächen abgenommen:
+  gleicher Verlauf mit „Hilfe zu Hause“ und „Steiermark“ → Pflegegeld mit
+  Antragsweg und Schrittplan, kein Wiener Angebot für die Steiermark;
+  „Wundversorgung nach dem Spital“ → weiterhin Hauskrankenpflege mit
+  „Die Ärztin bzw. der Arzt ordnet … an“.
+- Umsetzung: Planer-Optionen und suchfrage trennen Alltagshilfe von
+  medizinischer Pflege, eine geschilderte Hilfslage gilt als `ablauf`; der
+  Agent liest die Leistungskarte hinter dem ersten Katalog-Suchtreffer
+  (`get_benefit`, ohne Modellaufruf), damit „Zum Antrag“ als Beleg vorliegt;
+  Auswahl und Erklärung nennen den belegten nächsten Schritt; ein aus
+  mehreren Kartenzeilen zusammengesetztes Zitat wird in exakte Einzelzitate
+  geteilt statt verworfen (spart die zweite Auswahl unter dem Aufruflimit).
+- Offen: Für die Steiermark (und alle Länder außer Wien) gibt es keine
+  regionale Quelle zu mobilen Diensten; das braucht einen neuen
+  Katalogeintrag mit Quelle.
 
 Im selben Branch umgesetzt (noch nicht deployed): Leistungskatalog-Einträge
 sind vollständig zitierbar (Voraussetzungen, Zuständigkeit, Antragsweg,

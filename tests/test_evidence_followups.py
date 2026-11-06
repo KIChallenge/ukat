@@ -210,3 +210,26 @@ def test_with_announced_list_only_extends_verbatim_lists():
     assert with_announced_list('Meine Pflichtversicherung Es ist:', 'Meine Pflichtversicherung Es ist: kein Punkt') \
         == 'Meine Pflichtversicherung Es ist:'
     assert len(with_announced_list(intro, OEGK_PAGE, limit=100)) <= 100
+
+
+def test_benefit_found_by_search_reads_its_card_with_the_application_path(monkeypatch):
+    """„Hilfe im Alltag“: a search excerpt of a card names the benefit; the card says how to get it."""
+    def search(arguments):
+        payload = search_result(content='Pflegegeld: Monatliche Geldleistung, wenn jemand ständig Hilfe braucht.')
+        payload['results'][0].update(source_type='benefit', title='Pflegegeld', citation='Leistungskatalog: Pflegegeld',
+                                     read={'tool': 'get_benefit', 'args': {'benefit_id': 'pflegegeld'}})
+        payload['results'].append({**copy.deepcopy(payload['results'][0]), 'citation': 'Leistungskatalog: Andere',
+                                   'read': {'tool': 'get_benefit', 'args': {'benefit_id': 'andere'}}})
+        return payload
+    benefit = example('get_benefit')
+    benefit.update(name='Pflegegeld', legal_basis=[],
+                   how_to_apply=['Antrag beim zuständigen Träger stellen (in der Regel jener, der die Pension auszahlt).'])
+    executor = Executor({'search_knowledge': search, 'get_benefit': lambda a: copy.deepcopy(benefit)})
+    body, sources = run(monkeypatch, executor,
+        planner(('search_knowledge', {'query': 'Hilfe im Alltag zu Hause', 'limit': 3})),
+        lambda s: quote(s, 'Zum Antrag: Antrag beim zuständigen Träger stellen'),
+        'Meine Mutter braucht Hilfe im Alltag. Wie bekommt sie Unterstützung?')
+    # Only the first benefit card, placed right after the search excerpt that found it.
+    assert [c for c in executor.calls if c[0] == 'get_benefit'] == [('get_benefit', {'benefit_id': 'pflegegeld'}, None)]
+    assert sources[1]['excerpt'].startswith('Leistung „Pflegegeld“')
+    assert body['status'] == 'belegt' and 'Antrag beim zuständigen Träger' in body['aussagen'][0]['beleg']
