@@ -12,7 +12,7 @@ import pymupdf
 import pytest
 
 from backend.plan import step
-from backend.form_chat import CONFIRM, FROM_DOCUMENTS, FormChat, is_confirm, names_form
+from backend.form_chat import CONFIRM, FROM_DOCUMENTS, FormChat, is_confirm, is_rejection, names_form
 from backend.runtime import LibraryRuntime
 from backend.tool_service import ToolOutcome
 from tests.test_form_chat import FORMS, Assistant, Service, Store
@@ -117,6 +117,8 @@ def test_names_form_and_negated_confirmation():
     assert names_form('Pflegegeldantrag', pflege) and not names_form('Kannst du mir den Antrag ausfüllen?', pflege)
     assert is_confirm(CONFIRM) and is_confirm('Ja, passt') and is_confirm('stimmt so')
     assert not is_confirm('Stimmt nicht') and not is_confirm('Ja, aber das Geburtsdatum ist falsch')
+    assert is_rejection('Stimmt nicht') and is_rejection('Nein') and is_rejection('Das Geburtsdatum ist falsch')
+    assert not is_rejection(CONFIRM) and not is_rejection('Ich heiße Anna Muster')
 
 
 # -- end to end with the real knowledge service ------------------------------------------------
@@ -240,5 +242,91 @@ def test_correction_of_a_proposed_document_value(knowledge):
     run(chat.continue_flow(session, user, store.flow, 'Nimm die Daten aus meinem Entlassungsbrief', None))
     assert 'Vorname' in [f['label'] for f in store.flow['open']]
     corrected = run(chat.continue_flow(session, user, store.flow, 'Nein, der Vorname ist Marianne', None))
-    assert 'Vorname: Maria' not in corrected.antwort and 'Familienname: Muster' in corrected.antwort
-    assert 'Eingetragen: Vorname' in corrected.antwort
+    assert '- Vorname: Maria\n' not in corrected.antwort and 'Familienname: Muster' in corrected.antwort
+    assert 'Eingetragen: Vorname' in corrected.antwort and '- Vorname: Maria → Marianne' in corrected.antwort
+
+
+def chat_for(knowledge, choices, documents=None):
+    store = ContextStore()
+    assistant = Assistant(choices)
+    return FormChat(assistant, lambda: store, lambda: KnowledgeTools(knowledge), documents), store, assistant
+
+
+def test_corrections_of_filled_values_replace_them_and_show_old_and_new(knowledge):
+    from sv_knowledge.forms.pdf import read_values
+
+    session = 'demo-session-form-context-03'
+    chat, store, assistant = chat_for(knowledge, [
+        {'form_id': 'sv_reha_kur_antrag'},
+        {'werte': [{'id': 'person.family_name', 'wert': 'Muster'}, {'id': 'person.given_name', 'wert': 'Maria'},
+                   {'id': 'person.birth_date', 'wert': '1940-05-02'}]},
+        {'werte': []},  # "Stimmt nicht" names no value
+        {'werte': [{'id': 'person.given_name', 'wert': 'Anna'}]},
+        {'werte': [{'id': 'person.given_name', 'wert': 'Annemarie'}]}])
+    run(chat.start(session, None, 'Bitte füll mir den Reha-Antrag aus', None))
+    run(chat.continue_flow(session, None, store.flow, 'Ich schreibe die Angaben hier', None))
+    filled = run(chat.continue_flow(session, None, store.flow, 'Ich heiße Maria Muster, geboren am 02.05.1940.', None))
+    assert 'Eingetragen: Familienname, Vorname, Geburtsdatum' in filled.antwort
+    # Filled values stay correctable; the composed name follows its parts and is not offered.
+    assert [f['label'] for f in store.flow['ausgefuellt']] == ['Familienname', 'Vorname', 'Geburtsdatum']
+    assert 'Maria' not in json.dumps(store.flow, ensure_ascii=False)  # the flow state holds no values
+
+    which = run(chat.continue_flow(session, None, store.flow, 'Stimmt nicht', None))
+    assert which.status == 'rueckfrage' and which.antwort == 'Welche Angabe stimmt nicht?'
+    assert which.rueckfrage.optionen == ['Familienname', 'Vorname', 'Geburtsdatum']
+    calls = len(assistant.inputs)
+    value = run(chat.continue_flow(session, None, store.flow, 'Vorname', None))
+    assert value.status == 'rueckfrage' and 'Bisher steht im Entwurf: Maria.' in value.antwort
+    assert len(assistant.inputs) == calls  # picking the field needs no model call
+
+    corrected = run(chat.continue_flow(session, None, store.flow, 'Anna', None))
+    name, payload = assistant.inputs[-1]
+    assert name == 'form_values' and payload['gefragtes_feld'] == 'Vorname' and payload['felder'][0]['label'] == 'Vorname'
+    assert 'ich habe Ihre Korrektur übernommen' in corrected.antwort and '- Vorname: Maria → Anna' in corrected.antwort
+    _, data = knowledge.private.get_pdf(session, corrected.formular['file_ref'])
+    assert read_values(data)['Vorname'] == 'Anna' and read_values(data)['Name komplett'] == 'Muster Anna'
+
+    # A direct correction without the "Stimmt nicht" detour.
+    direct = run(chat.continue_flow(session, None, store.flow, 'Mein Vorname ist Annemarie.', None))
+    assert '- Vorname: Anna → Annemarie' in direct.antwort
+    _, data = knowledge.private.get_pdf(session, direct.formular['file_ref'])
+    assert read_values(data)['Vorname'] == 'Annemarie'
+    # The model saw field labels only, never the values in the draft.
+    seen = json.dumps([p for n, p in assistant.inputs if n == 'form_values'][1:], ensure_ascii=False)
+    assert 'Maria' not in seen and '1940' not in seen and 'Muster' not in seen
+
+
+def test_documents_uploaded_in_the_chat_session_are_proposed(knowledge):
+    session = 'demo-session-form-context-04'
+    upload = knowledge.upload_document(session, 'entlassungsbrief.pdf', 'application/pdf', pdf_with(LETTER.split('\n')), None)
+    assert upload['extraction_status'] == 'ready'
+    # No account: only the chat session's own upload exists.
+    chat, store, assistant = chat_for(knowledge, [{'form_id': 'sv_reha_kur_antrag'}],
+                                      SimpleNamespace(executor=LibraryRuntime(knowledge)))
+    first = run(chat.start(session, None, 'Bitte füll mir den Reha-Antrag aus', None))
+    assert first.rueckfrage.optionen[0] == FROM_DOCUMENTS
+    proposed = run(chat.continue_flow(session, None, store.flow, FROM_DOCUMENTS, None))
+    assert 'aus Ihren Unterlagen vorgeschlagen' in proposed.antwort and 'Vorname: Maria' in proposed.antwort
+    assert proposed.formular['zu_bestaetigen'] == 4 and proposed.vorschlaege == [CONFIRM]
+    assert 'Eingetragen' not in proposed.antwort  # proposals only, until the person confirms
+
+    # Another session never sees this upload.
+    other, other_store, _ = chat_for(knowledge, [{'form_id': 'sv_reha_kur_antrag'}])
+    assert run(other.start('demo-session-form-context-05', None, 'Bitte füll mir den Reha-Antrag aus', None)) \
+        .rueckfrage.optionen == ['Ich schreibe die Angaben hier']
+
+
+def test_documents_requested_without_usable_documents_are_explained(knowledge):
+    session = 'demo-session-form-context-06'
+    chat, store, _ = chat_for(knowledge, [{'form_id': 'sv_reha_kur_antrag'}])
+    run(chat.start(session, None, 'Bitte füll mir den Reha-Antrag aus', None))
+    none = run(chat.continue_flow(session, None, store.flow, FROM_DOCUMENTS, None))
+    assert 'Ich finde kein fertig verarbeitetes Dokument' in none.antwort and none.formular['ausgefuellt'] == 0
+
+    # A ready document without matching facts: say so instead of an empty draft without comment.
+    session = 'demo-session-form-context-07'
+    knowledge.upload_document(session, 'notiz.pdf', 'application/pdf', pdf_with(['Einkaufsliste', 'Brot und Milch']), None)
+    chat, store, _ = chat_for(knowledge, [{'form_id': 'sv_reha_kur_antrag'}])
+    run(chat.start(session, None, 'Bitte füll mir den Reha-Antrag aus', None))
+    empty = run(chat.continue_flow(session, None, store.flow, FROM_DOCUMENTS, None))
+    assert 'In Ihrem Dokument habe ich keine Angaben gefunden' in empty.antwort
