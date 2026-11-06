@@ -31,8 +31,8 @@ flowchart TD
   tool argument strings so rejected/malformed JSON is not silently reparsed.
 - `backend/agent.py`: a real compiled StateGraph controls plan/tools/fallback/
   finish transitions. StructuredTool invokes ToolService with unchanged raw args.
-  The public tool allowlist, 24 attempts including fallback, 20 planning rounds
-  and the endpoint's total deadline remain application policy.
+  The public tool allowlist, 12 attempts including fallback, 8 planning rounds
+  and a gather deadline (demo chat: 55 % of the turn budget) remain application policy.
 - `backend/conversation.py`: HumanMessage/AIMessage history, last six completed
   pairs, trimmed by LangChain to 6000 content characters. Prior AI explanations
   and intermediate tool output are excluded. DemoStore owns durable history and

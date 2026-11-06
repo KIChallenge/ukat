@@ -12,7 +12,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import ValidationError
 
 from backend.agent import PublicAgent, RetrievalFailure, evidence_from
-from backend.assistant import medical_request
+from backend.assistant import medical_request, unknown
 from backend.models import AnswerResponse, Clarification, QuestionRequest, Explanation
 from backend.planner import Plan, plan_turn
 from backend.plan import (add_clarification, answer_clarifications, apply_progress, describes_process, empty_plan,
@@ -43,6 +43,17 @@ class DemoStreamResponse(StreamingResponse):
 
 
 class DemoAPI:
+    # Turn budget (SV_AGENT_TIMEOUT_SECONDS) per phase, as the share of the budget that must
+    # still be left when the phase ends: the navigation planner, the evidence agent and the
+    # quote selection stop early so that the later phases still fit, instead of the whole
+    # turn failing with 504. The explanation runs until FINISH_SECONDS before the end.
+    PLANNER_LEFT=0.7
+    GATHER_LEFT=0.45
+    ANSWER_LEFT=0.15
+    FINISH_SECONDS=2.0
+    # The plan revision is navigation; it only starts with this much time left.
+    REVISION_SECONDS=5.0
+
     def __init__(self,settings,executor,service,assistant,telemetry,memory=None,documents=None):
         self.settings,self.executor,self.service=settings,executor,service
         self.memory=memory
@@ -166,11 +177,18 @@ class DemoAPI:
         from backend.streaming import stream_explanation, without_questions
         meter=UsageMeter()
         status='fehler'
+        loop=asyncio.get_running_loop()
+        started=loop.time()
+        total=self.settings.agent_timeout_seconds
+        deadline=started+total
+        timings={}
+        gathered=None
+        def mark(phase):
+            timings[phase]=round(loop.time()-started,1)
         def event(name,data):
             return 'event: '+name+'\ndata: '+json.dumps(data,ensure_ascii=False,separators=(',',':'))+'\n\n'
         try:
-            async with asyncio.timeout(self.settings.agent_timeout_seconds) as budget:
-                gathered=None
+            async with asyncio.timeout_at(deadline):
                 plan=None
                 planbar=False
                 # This message answers any clarification step still open from the last turn.
@@ -213,8 +231,15 @@ class DemoAPI:
                     # One planner call: ask one clarification with quick replies, or a standalone question.
                     yield event('status',{'phase':'verstehen','text':'Ich ordne Ihr Anliegen ein.'})
                     # A medical decision is never rewritten or clarified: search its own wording for quotes.
-                    plan=(Plan(question=prompt.frage) if medizin else
-                          await plan_turn(self.assistant,prompt.frage,history,meter,memories,documents))
+                    plan=Plan(question=prompt.frage)
+                    if not medizin:
+                        try:
+                            async with asyncio.timeout_at(deadline-self.PLANNER_LEFT*total):
+                                plan=await plan_turn(self.assistant,prompt.frage,history,meter,memories,documents)
+                        except TimeoutError:
+                            # Same as an unavailable planner: search the question as asked.
+                            logging.getLogger(__name__).warning('Navigation planner exceeded its time share.')
+                    mark('planer')
                     if beschwerden:
                         # Complaints are always searched: the route to the right place, never a model refusal.
                         plan.reply,plan.clarification=None,None
@@ -240,16 +265,27 @@ class DemoAPI:
                         yield event('status',{'phase':'suche','text':'Ich suche passende Originalquellen.'})
                         service=self.scoped_service()
                         if self.settings.agent_enabled:
-                            gathered=await PublicAgent(self.assistant,service).gather(question,meter)
+                            gathered=await PublicAgent(self.assistant,service).gather(question,meter,
+                                deadline=deadline-self.GATHER_LEFT*total)
                             hits=gathered.hits
                         else:
                             outcome=await service.execute('search_knowledge',{'query':question,'limit':5})
                             if outcome.status!=200:
                                 raise RetrievalFailure(outcome)
                             hits=evidence_from('search_knowledge',{},outcome.payload)
+                        mark('suche')
                         yield event('status',{'phase':'belege','text':'Ich prüfe die Zitate.'})
                         # Quote validation first. Streaming explanation is a separate model call.
-                        answer=await self.assistant.answer(question,hits,usage_meter=meter,medical_quotes=medizin)
+                        try:
+                            async with asyncio.timeout_at(deadline-self.ANSWER_LEFT*total) as selection:
+                                answer=await self.assistant.answer(question,hits,usage_meter=meter,
+                                    medical_quotes=medizin,deadline=selection.when())
+                        except TimeoutError:
+                            # Stored like any answer, so the next turn keeps the context of this question.
+                            answer=unknown('Die Prüfung der Belege hat zu lange gedauert. '
+                                           'Bitte stellen Sie die Frage gleich noch einmal.')
+                            answer.modell=self.assistant.settings.openai_model
+                        mark('auswahl')
                 if gathered is not None:
                     answer.modus,answer.ablauf,answer.abbruch=gathered.mode,gathered.steps,gathered.reason
                 if medizin and answer.status=='nicht_belegt':
@@ -269,23 +305,30 @@ class DemoAPI:
                     yield event('status',{'phase':'erklaerung','text':'KI-Erklärung – bitte mit den Originalquellen vergleichen.',
                         'hinweis':explanation.hinweis})
                     # The planner's standalone question carries answers to earlier clarifications.
-                    async with aclosing(stream_explanation(self.assistant,question,answer,meter=meter,
-                            sprache=prompt.sprache,leichte_sprache=prompt.leichte_sprache,
-                            ueber_person=[m['text'] for m in memories],aus_dokumenten=document_notes)) as deltas:
-                        async for delta in deltas:
-                            if not self.store.is_active(principal) or await request.is_disconnected():
-                                raise HTTPException(401,'Demo-Sitzung wurde beendet.')
-                            explanation.text+=delta
-                            yield event('explanation_delta',{'text':delta})
-                    # No questions or offers in the explanation: the planner would not see them.
-                    explanation.text=without_questions(explanation.text)
-                    answer.erklaerung=explanation
+                    try:
+                        async with asyncio.timeout_at(deadline-self.FINISH_SECONDS):
+                            async with aclosing(stream_explanation(self.assistant,question,answer,meter=meter,
+                                    sprache=prompt.sprache,leichte_sprache=prompt.leichte_sprache,
+                                    ueber_person=[m['text'] for m in memories],aus_dokumenten=document_notes)) as deltas:
+                                async for delta in deltas:
+                                    if not self.store.is_active(principal) or await request.is_disconnected():
+                                        raise HTTPException(401,'Demo-Sitzung wurde beendet.')
+                                    explanation.text+=delta
+                                    yield event('explanation_delta',{'text':delta})
+                    except TimeoutError:
+                        # An unfinished paraphrase is discarded; the verified quotes remain the answer.
+                        logging.getLogger(__name__).warning('Explanation exceeded the turn budget.')
+                    else:
+                        # No questions or offers in the explanation: the planner would not see them.
+                        explanation.text=without_questions(explanation.text)
+                        answer.erklaerung=explanation
+                    mark('erklaerung')
                 if plan is not None and answer.status!='rueckfrage':
                     answer.vorschlaege=plan.follow_ups
                 revision=None
-                # Leave two seconds of the turn budget for saving and sending the answer.
-                left=budget.when()-asyncio.get_running_loop().time()-2
-                if planbar and answer.status in ('belegt','nicht_belegt') and left>=1:
+                # Leave FINISH_SECONDS of the turn budget for saving and sending the answer.
+                left=deadline-loop.time()-self.FINISH_SECONDS
+                if planbar and answer.status in ('belegt','nicht_belegt') and left>=self.REVISION_SECONDS:
                     yield event('status',{'phase':'plan','text':'Ich aktualisiere Ihren Plan.'})
                     try:
                         async with asyncio.timeout(min(left,15)):
@@ -294,6 +337,7 @@ class DemoAPI:
                     except Exception:
                         # The plan is navigation; its failure never fails the answer.
                         logging.getLogger(__name__).warning('Plan revision failed.')
+                    mark('plan')
                 answer.gedaechtnis=memory_update
                 answer.usage=meter.summary()
                 if await request.is_disconnected():
@@ -327,6 +371,10 @@ class DemoAPI:
             yield event('error',{'code':500,'message':'Die Demo-Antwort konnte nicht fertiggestellt werden.'})
             yield event('done',{'ok':False})
         finally:
+            mark('ende')
+            # Seconds since the turn started, per finished phase: where the turn budget went.
+            logging.getLogger(__name__).info('Turn %s: %s, Modellaufrufe %s, Werkzeuge %s',status,timings,
+                meter.summary().model_calls,len(gathered.steps) if gathered is not None else 0)
             if release is not None:
                 release()
             else:

@@ -1,4 +1,5 @@
 """Bounded public-tool planner. Never receives an authenticated account."""
+import asyncio
 import json
 import re
 from dataclasses import dataclass, field
@@ -47,6 +48,8 @@ class AgentState(TypedDict):
     # Deterministic follow-up reads ({'tool','args','parent'}) and executed calls.
     followups: list[dict]
     executed: set[str]
+    # Event-loop time by which gathering must end (None: only the round/tool limits apply).
+    deadline: float | None
 
 
 class _UntracedStructuredTool(StructuredTool):
@@ -123,11 +126,14 @@ def followups_for(name,arguments,payload,hits):
 
 
 class PublicAgent:
-    # One planning round usually yields one tool call. The turn deadline
-    # (SV_AGENT_TIMEOUT_SECONDS) and the Azure per-minute cap still bound a turn.
-    MAX_TOOLS=24
-    MAX_ROUNDS=20
-    # Local reads after planning, no model call: legal basis / continuation.
+    # One planning round usually yields one tool call and costs one sequential model call.
+    # Most turns need 2-6 tools; long gathers used up the turn budget (SV_AGENT_TIMEOUT_SECONDS)
+    # before the answer was selected. The gather deadline and the Azure per-minute cap bound it further.
+    MAX_TOOLS=12
+    MAX_ROUNDS=8
+    # A planning round is only started with at least this much time left before the gather deadline.
+    MIN_ROUND_SECONDS=3.0
+    # Local reads after planning, no model call: legal basis / continuation. They count toward MAX_TOOLS.
     MAX_FOLLOWUPS=2
 
     def __init__(self,assistant,service):
@@ -221,13 +227,22 @@ class PublicAgent:
         if not state['definitions']:
             result.reason='no_tools'
             return self._after_plan(state)
+        deadline=state['deadline']
+        if deadline is not None and deadline-asyncio.get_running_loop().time()<self.MIN_ROUND_SECONDS:
+            # Answer with the evidence found so far instead of running out of the turn budget.
+            result.reason='time_limit'
+            return self._after_plan(state)
         state['rounds']+=1
         try:
-            with tracing_context(enabled=False):
-                choice=await self.assistant.complete({'model':self.assistant.settings.openai_model,
-                    'messages':state['messages'],'tools':state['definitions'],'tool_choice':'auto',
-                    'parallel_tool_calls':False,'max_completion_tokens':2048,
-                    'reasoning_effort':'low','store':False},state['meter'])
+            async with asyncio.timeout_at(deadline):
+                with tracing_context(enabled=False):
+                    choice=await self.assistant.complete({'model':self.assistant.settings.openai_model,
+                        'messages':state['messages'],'tools':state['definitions'],'tool_choice':'auto',
+                        'parallel_tool_calls':False,'max_completion_tokens':2048,
+                        'reasoning_effort':'low','store':False},state['meter'])
+        except TimeoutError:
+            result.reason='time_limit'
+            return self._after_plan(state)
         except HTTPException as exc:
             if exc.status_code in (429,503):
                 raise
@@ -371,7 +386,8 @@ class PublicAgent:
         result.hits=list(unique.values())[:12]
         return state
 
-    async def gather(self,question,meter):
+    async def gather(self,question,meter,deadline=None):
+        """deadline: event-loop time by which planning stops; later answers use the evidence found so far."""
         definitions=self.definitions()
         messages=[{'role':'system','content':(
             'Du sammelst öffentliche Belege für einen österreichischen SV-Lotsen. '
@@ -408,7 +424,7 @@ class PublicAgent:
         initial=AgentState(question=question,meter=meter,definitions=definitions,
             tools=self.structured_tools(definitions),result=AgentResult(),messages=messages,
             seen=set(),attempts=0,rounds=0,pending=[],retrieval_failure=None,
-            successful_retrieval=False,next_step='plan',followups=[],executed=set())
+            successful_retrieval=False,next_step='plan',followups=[],executed=set(),deadline=deadline)
         with tracing_context(enabled=False):
             completed=await self.graph.ainvoke(initial,config={'callbacks':[],'recursion_limit':2*self.MAX_ROUNDS+9})
         return completed['result']
