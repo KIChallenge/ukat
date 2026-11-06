@@ -274,12 +274,15 @@ QUESTION_START = re.compile(r'^(wie|wo|wann|warum|wieso|weshalb|was|welche[rsmn]
 
 def answers_clarification(reply: str, options=()) -> bool:
     """Does this message answer the open question? A chosen option or a short statement does;
-    a new question or a longer, unrelated message does not (the step then stays open)."""
+    a new question, a progress report ("Antrag abgeschickt") or a longer, unrelated message
+    does not (the step then stays open)."""
     text = _fold(reply).strip(' .!')
     if not text:
         return False
     if any(_fold(o).strip(' .!') == text for o in options):
         return True
+    if reported_progress(reply):
+        return False
     return not text.endswith('?') and not QUESTION_START.match(text) and len(text.split()) <= 8
 
 
@@ -298,6 +301,93 @@ def answer_clarifications(plan: dict, reply: str, options=()) -> dict:
     ids = {s['id'] for s in open_steps}
     steps = [{**s, 'status': status, 'summary': summary} if s['id'] in ids else s for s in plan['steps']]
     return {'version': plan['version'] + 1, 'steps': steps}
+
+
+# Administrative progress the person reports ("Unterlagen habe ich alle", "Antrag abgeschickt",
+# "Den Antrag brauche ich nicht"). Matched deterministically and conservatively: questions,
+# negations, plans and hedges change nothing; the model revision may still add more.
+_DOCS = re.compile(r'\b(unterlagen|nachweise|dokumente|belege)\b')
+_FORM = re.compile(r'\b(antrag\w*|formular\w*)')
+_HAVE = re.compile(r'\b(hab|habe|haben|hat|ist|sind|wurde|wurden|liegen)\b')
+_COLLECTED = re.compile(r'\b(beisammen|zusammengesammelt|zusammengestellt|gesammelt|vollständig|vollstaendig|komplett)\b')
+_ALL = re.compile(r'\balle\b')
+_OTHER_DONE = re.compile(r'\bge(?!sammelt\b)\w+(t|en)\b')  # "alle Unterlagen gelesen" is not "gesammelt"
+_FILLED = re.compile(r'\b(ausgefüllt|ausgefuellt|unterschrieben)\b')
+_SUBMITTED = re.compile(r'\b(abgeschickt|eingereicht|abgegeben|eingeschickt|verschickt|weggeschickt|versendet|'
+                        r'versandt|eingeworfen|zur post gebracht)\b')
+_NOT_NEEDED = re.compile(r'\b(brauch\w*|benötig\w*|benoetig\w*)\b.*\b(nicht|kein\w*)\b|'
+                         r'\bnicht (mehr )?(nötig|noetig|notwendig|erforderlich)\b')
+_NEGATED = re.compile(r'\b(nicht|nie|kein\w*)\b')
+_HEDGED = re.compile(r'\b(will|wollte|werde|würde|wuerde|soll|sollte|muss|müsste|muesste|möchte|moechte|kann|'
+                     r'könnte|koennte|bevor|wenn|falls|ob|glaube|vielleicht|eventuell|wohl|hätte|haette|morgen|'
+                     r'bald|später|spaeter)\b')
+
+_PROGRESS = {
+    'gesammelt': {'unterlagen': ('done', 'Sie haben die Unterlagen nach Ihren Angaben beisammen.')},
+    'ausgefuellt': {'antrag': ('done', 'Sie haben den Antrag nach Ihren Angaben ausgefüllt.')},
+    'eingereicht': {'antrag': ('done', 'Sie haben den Antrag nach Ihren Angaben ausgefüllt und eingereicht.'),
+                    'erledigen': ('done', 'Sie haben den Antrag nach Ihren Angaben eingereicht. '
+                                          'Die Entscheidung steht noch aus.')},
+    'unterlagen_eingereicht': {'unterlagen': ('done', 'Sie haben die Unterlagen nach Ihren Angaben eingereicht.')},
+    'unterlagen_unnoetig': {'unterlagen': ('skipped', 'Nach Ihren Angaben nicht nötig.')},
+    'antrag_unnoetig': {'antrag': ('skipped', 'Nach Ihren Angaben nicht nötig.')},
+}
+
+
+def reported_progress(message: str) -> list[str]:
+    """Which administrative progress does this message report? Empty for anything unclear."""
+    text = _fold(message).strip(' .!')
+    if not text or '?' in text or QUESTION_START.match(text) or _HEDGED.search(text):
+        return []
+    docs, form = bool(_DOCS.search(text)), bool(_FORM.search(text))
+    if _NOT_NEEDED.search(text):
+        return [k for k, hit in (('unterlagen_unnoetig', docs), ('antrag_unnoetig', form)) if hit]
+    if _NEGATED.search(text) or not _HAVE.search(text):
+        return []
+    found = []
+    if _SUBMITTED.search(text):
+        found.append('unterlagen_eingereicht' if docs and not form else 'eingereicht')
+    elif form and _FILLED.search(text):
+        found.append('ausgefuellt')
+    if docs and (_COLLECTED.search(text) or _ALL.search(text) and not _OTHER_DONE.search(text)):
+        found.append('gesammelt')
+    return found
+
+
+def _case_keys(steps: list[dict]) -> dict[str, str]:
+    """Which case (benefit, else form) each step belongs to; form-only steps join their benefit."""
+    by_form = {s['ref']['form_id']: s['ref']['benefit_id'] for s in steps
+               if s['ref'].get('form_id') and s['ref'].get('benefit_id')}
+    keys = {}
+    for s in steps:
+        fid = s['ref'].get('form_id', '')
+        keys[s['id']] = s['ref'].get('benefit_id') or by_form.get(fid) or (f'form:{fid}' if fid else '')
+    return keys
+
+
+def apply_progress(plan: dict, message: str) -> dict:
+    """Mark the steps the person reports as done (or not needed), without a model call.
+
+    Only open or in-progress steps of the matching kind change, and only for one case: the
+    benefit named in the message, or else the only case with such a step. Ambiguity changes nothing.
+    """
+    changes = {}
+    for key in reported_progress(message):
+        changes.update(_PROGRESS[key])
+    if not changes:
+        return plan
+    keys = _case_keys(plan['steps'])
+    candidates = [s for s in plan['steps'] if s['kind'] in changes and s['status'] in ('open', 'in_progress')]
+    text = _fold(message)
+    named = {keys[s['id']] for s in plan['steps']
+             if s['kind'] == 'leistung' and keys[s['id']] and _fold(s['title']) in text}
+    cases = {keys[s['id']] for s in candidates} & named if named else {keys[s['id']] for s in candidates}
+    if len(cases) != 1:
+        return plan
+    case = cases.pop()
+    steps = [{**s, 'status': changes[s['kind']][0], 'summary': changes[s['kind']][1]}
+             if s in candidates and keys[s['id']] == case else s for s in plan['steps']]
+    return {'version': plan['version'] + 1, 'steps': steps} if steps != plan['steps'] else plan
 
 
 FORM_PREFIX = 'formular-'
