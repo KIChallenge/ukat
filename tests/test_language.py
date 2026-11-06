@@ -18,7 +18,7 @@ from tests.test_demo_api import enable, parse_events, plan, start
 
 NUMBERS = ('142', '144', '1450', '141', '01 406 43 43')
 SAFETY_TEXTS = (safety.CRISIS_REPLY, safety.EMERGENCY_REPLY, safety.POISONING_REPLY, safety.MEDICAL_REPLY,
-                safety.ROUTE, safety.MEDICAL_ROUTE)
+                safety.ROUTE, safety.MEDICAL_ROUTE, safety.MEDICAL_PART)
 QUOTE = 'Zuständiger Sozialversicherungsträger: ÖGK.'
 
 

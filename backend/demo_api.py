@@ -26,8 +26,9 @@ from backend.plan import (CONTEXT, add_clarification, add_exclusions, answer_cla
     form_progress, load_templates, parse_stored, pending_for_planner, referenced, resolve_clarification,
     revise_plan, same_clarification, status_reply, unsure_reply, with_artifacts, with_context)
 from backend.traeger import carrier_note, explanation_rule, person_carrier
-from backend.language import alarm, detect, initial, localize_answer, medical as medical_language
-from backend.safety import MEDICAL_REPLY, MEDICAL_ROUTE, ROUTE, complaint
+from backend.language import (alarm, boundary, detect, initial, localize_answer, medical as medical_language,
+    medical_part, translate)
+from backend.safety import MEDICAL_PART, MEDICAL_REPLY, MEDICAL_ROUTE, ROUTE, complaint
 from backend.scope import NOT_FOUND_REPLY, SUGGESTIONS, scope_reply
 from backend.runtime import DemoExecutor, LibraryRuntime
 from backend.tool_service import ToolService
@@ -270,7 +271,12 @@ class DemoAPI:
                 document_notes=[f"{d['art']} ({d['datei']}): "+' '.join(h['hinweis'] for h in d['hinweise'])
                                 for d in (documents or {}).get('dokumente',[]) if d['hinweise']]
                 beschwerden=complaint(prompt.frage)
-                medizin=medical_request(prompt.frage)
+                # An SV question with a medical one: the SV sentences are answered, the medical part is named.
+                teil=medical_part(prompt.frage)
+                frage=teil or prompt.frage
+                medizin=medical_request(frage)
+                # Assessing a value or risk, changing a medication amount: the fixed text, never a search.
+                grenze=medizin and boundary(frage)
                 if medizin and not (explicit or confident):
                     # "Should I stop taking metformin?" skips the planner: the medical words tell the language.
                     language,confident=medical_language(prompt.frage) or language,True
@@ -303,6 +309,8 @@ class DemoAPI:
                     answer=appointment.answer
                     if answer.rueckfrage is not None:
                         yield event('rueckfrage',answer.rueckfrage.model_dump())
+                elif grenze:
+                    answer=self.direct(MEDICAL_REPLY)
                 elif outside:
                     answer=self.direct(outside)
                     answer.vorschlaege=list(SUGGESTIONS)
@@ -310,12 +318,12 @@ class DemoAPI:
                     # One planner call: ask one clarification with quick replies, or a standalone question.
                     yield event('status',{'phase':'verstehen','text':'Ich ordne Ihr Anliegen ein.'})
                     # A medical decision is never rewritten or clarified: search its own wording for quotes.
-                    plan=Plan(question=prompt.frage,language=language)
+                    plan=Plan(question=frage,language=language)
                     if not medizin:
                         pending,settled=pending_for_planner(steps_plan)
                         try:
                             async with asyncio.timeout_at(deadline-self.PLANNER_LEFT*total):
-                                plan=await plan_turn(self.assistant,prompt.frage,history,meter,memories,documents,
+                                plan=await plan_turn(self.assistant,frage,history,meter,memories,documents,
                                     language=language if confident else None,previous=previous,
                                     leichte_sprache=prompt.leichte_sprache,pending=pending,settled=settled,
                                     exclusions=ctx['ausschluesse'])
@@ -428,6 +436,8 @@ class DemoAPI:
                 # Fixed texts in the person's language; the verified quotes stay German originals.
                 answer=localize_answer(answer,language)
                 answer.sprache=language
+                if teil and answer.status!='formular':
+                    answer.wegweiser=' '.join(filter(None,[translate(MEDICAL_PART,language),answer.wegweiser]))
                 if answer.status not in ('rueckfrage','formular'):
                     yield event('sources',{'antwort':answer.antwort,'quellen':[q.model_dump() for q in answer.quellen],
                         'aussagen':[a.model_dump() for a in answer.aussagen]})
@@ -440,7 +450,7 @@ class DemoAPI:
                     try:
                         async with asyncio.timeout_at(deadline-self.FINISH_SECONDS):
                             async with aclosing(stream_explanation(self.assistant,question,answer,meter=meter,
-                                    sprache=language,leichte_sprache=simple,nachricht=prompt.frage,
+                                    sprache=language,leichte_sprache=simple,nachricht=frage,
                                     ueber_person=[m['text'] for m in memories],aus_dokumenten=document_notes,
                                     detailtiefe=plan.detail if plan else 'normal',
                                     betroffene_person=plan.person if plan else '',
@@ -480,7 +490,7 @@ class DemoAPI:
                     yield event('status',{'phase':'plan','text':'Ich aktualisiere Ihren Plan.'})
                     try:
                         async with asyncio.timeout(min(left,15)):
-                            revision=await self.revise(principal,prompt.frage,answer,meter,
+                            revision=await self.revise(principal,frage,answer,meter,
                                 gathered.lookups if gathered is not None else (),plan=steps_plan,language=language,
                                 question=plan.question,intent=plan.intent,excluded=ctx['ausschluesse'])
                     except Exception:
