@@ -4,6 +4,7 @@ from collections import deque
 from contextlib import aclosing
 import json
 import logging
+import re
 import sqlite3
 import time
 
@@ -146,7 +147,7 @@ class DemoAPI:
         """Where the in-chat form preparation stands after this turn, for the step plan."""
         if answer.status=='formular' and answer.formular:
             info=answer.formular
-            stage='fertig' if info.get('vollstaendig') or after is None else 'entwurf'
+            stage='fertig' if info.get('vollstaendig') or after is None or after.get('schritt')=='senden' else 'entwurf'
             return stage,{'form_id':info.get('form_id') or '','title':info.get('titel') or '',
                           'filled':info.get('ausgefuellt') or 0,'missing':info.get('fehlend') or 0}
         if after is not None and after.get('schritt')=='waehlen':
@@ -372,6 +373,18 @@ class DemoAPI:
         async def chat_plan(request:Request):
             principal=self.principal(request,required=True)
             return JSONResponse(with_artifacts(self.current_plan(principal),self.artifacts(principal)),headers=HEADERS)
+
+        @app.get('/api/v1/documents/sent')
+        async def sent_documents(request:Request):
+            # Demo submissions ("Gesendete Dokumente"), newest first; metadata only, nothing was transmitted.
+            principal=self.principal(request,required=True)
+            documents=[]
+            for record in self.store.sent_documents(principal):
+                draft=record.get('draft_id')
+                if isinstance(draft,str) and re.fullmatch(r'd_[0-9a-f]{8,32}',draft):
+                    record={**record,'pdf_url':f'/api/v1/drafts/{draft}/pdf'}
+                documents.append(record)
+            return JSONResponse({'documents':documents},headers=HEADERS)
 
         @app.delete('/api/v1/demo/session')
         async def clear_demo(request:Request):

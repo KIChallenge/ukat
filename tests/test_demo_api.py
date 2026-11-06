@@ -326,3 +326,28 @@ def test_disconnect_before_response_headers_releases_session(monkeypatch,tmp_pat
         assert principal in demo.busy
         demo.busy.discard(principal)
         assert demo.store.history(principal)==[]
+
+
+def test_sent_documents_are_listed_newest_first_and_removed_with_the_session(monkeypatch,tmp_path):
+    enable(monkeypatch,tmp_path)
+    executor=FixtureExecutor()
+    with TestClient(create_app(executor),base_url='https://testserver') as client:
+        assert client.get('/api/v1/documents/sent').status_code==401
+        headers=start(client)
+        assert client.post('/api/v1/tools/prefill_form',json={'form_id':'pva_pflegegeld'},headers=headers).status_code==200
+        principal=executor.calls[-1][2]
+        demo=client.app.state.demo
+        stelle={'institution':'PVA','empfaenger':'Pensionsversicherungsanstalt, 1020 Wien','kanal':'post'}
+        first=demo.forms.send(principal,{'schritt':'senden','form_id':'pva_pflegegeld','titel':'Antrag auf Pflegegeld',
+                                         'draft_id':'d_0123456789abcdef','stelle':stelle})
+        assert 'nichts wirklich an die PVA' in first.antwort
+        demo.forms.send(principal,{'schritt':'senden','form_id':'sv_reha_kur_antrag','titel':'Reha-Antrag'})
+        r=client.get('/api/v1/documents/sent')
+        assert r.status_code==200 and r.headers['cache-control']=='no-store'
+        documents=r.json()['documents']
+        assert [d['titel'] for d in documents]==['Reha-Antrag','Antrag auf Pflegegeld']
+        assert 'pdf_url' not in documents[0] and documents[0]['institution']=='zuständige Stelle'
+        assert documents[1]['pdf_url']=='/api/v1/drafts/d_0123456789abcdef/pdf'
+        assert documents[1]['status']=='Demo-Übermittlung' and documents[1]['kanal']=='post'
+        assert client.delete('/api/v1/demo/session',headers=headers).status_code==200
+        assert demo.store.sent_documents(principal)==[]
