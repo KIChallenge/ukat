@@ -22,7 +22,7 @@ from backend.plan import (add_clarification, answer_clarifications, apply_progre
     describes_process, empty_plan, form_progress, load_templates, parse_stored, referenced, revise_plan,
     status_reply, with_artifacts)
 from backend.traeger import carrier_note, explanation_rule, person_carrier
-from backend.language import alarm, detect, initial, localize_answer
+from backend.language import alarm, detect, initial, localize_answer, medical as medical_language
 from backend.safety import MEDICAL_REPLY, MEDICAL_ROUTE, ROUTE, complaint
 from backend.scope import NOT_FOUND_REPLY, SUGGESTIONS, scope_reply
 from backend.runtime import DemoExecutor, LibraryRuntime
@@ -246,6 +246,9 @@ class DemoAPI:
                                 for d in (documents or {}).get('dokumente',[]) if d['hinweise']]
                 beschwerden=complaint(prompt.frage)
                 medizin=medical_request(prompt.frage)
+                if medizin and not (explicit or confident):
+                    # "Should I stop taking metformin?" skips the planner: the medical words tell the language.
+                    language,confident=medical_language(prompt.frage) or language,True
                 # Out-of-scope topics and pasted instructions get a fixed scope text instead of a search.
                 outside=None if urgent or progress or form_answer is not None else scope_reply(prompt.frage)
                 if urgent:
