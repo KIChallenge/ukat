@@ -16,9 +16,11 @@ from backend.amounts import base_amount_note, with_base_amount_note
 from backend.assistant import medical_request, unknown
 from backend.models import AnswerResponse, Clarification, QuestionRequest, Explanation
 from backend.planner import Plan, plan_turn
+from backend.appointment import AppointmentChat, Search
 from backend.style import session_style
-from backend.plan import (add_clarification, answer_clarifications, apply_progress, describes_process, empty_plan,
-    form_progress, load_templates, parse_stored, referenced, revise_plan, status_reply, with_artifacts)
+from backend.plan import (add_clarification, answer_clarifications, apply_progress, appointment_progress,
+    describes_process, empty_plan, form_progress, load_templates, parse_stored, referenced, revise_plan,
+    status_reply, with_artifacts)
 from backend.traeger import carrier_note, explanation_rule, person_carrier
 from backend.safety import MEDICAL_REPLY, MEDICAL_ROUTE, ROUTE, complaint, immediate_reply
 from backend.scope import NOT_FOUND_REPLY, SUGGESTIONS, scope_reply
@@ -65,6 +67,7 @@ class DemoAPI:
         self.documents=documents
         from backend.form_chat import FormChat
         self.forms=FormChat(assistant,lambda:self.store,self.scoped_service,documents)
+        self.appointments=AppointmentChat(assistant,lambda:self.store,self.scoped_service)
         self.assistant,self.telemetry=assistant,telemetry
         self._store=None
         self.creations=deque()
@@ -223,6 +226,12 @@ class DemoAPI:
                 form_answer=None if urgent or progress else await self.form_turn(principal,user,prompt.frage,meter)
                 if form_answer is not None:
                     form_stage=self.form_stage(flow_before,self.store.form_flow(principal),form_answer,prompt.frage)
+                    # A form request ends an appointment search that is still open.
+                    self.store.save_appointment_flow(principal,None)
+                # „Ich möchte einen Arzttermin“: kind, place and time, then a search on fixed sources.
+                appointment=None
+                if not (urgent or progress or form_answer is not None):
+                    appointment=await self.appointments.turn(principal,prompt.frage,memories,steps_plan)
                 document_notes=[f"{d['art']} ({d['datei']}): "+' '.join(h['hinweis'] for h in d['hinweise'])
                                 for d in (documents or {}).get('dokumente',[]) if d['hinweise']]
                 beschwerden=complaint(prompt.frage)
@@ -235,6 +244,25 @@ class DemoAPI:
                     answer=self.direct(progress)
                 elif form_answer is not None:
                     answer=form_answer
+                elif isinstance(appointment.answer,Search):
+                    search=appointment.answer
+                    question=search.question
+                    yield event('status',{'phase':'suche','text':'Ich suche passende Originalquellen.'})
+                    yield event('status',{'phase':'belege','text':'Ich prüfe die Zitate.'})
+                    answer=await self.assistant.answer(question,search.hits,usage_meter=meter)
+                    # Beschwerden in the first message keep the safety route (141, 1450, 144) in front.
+                    route=f'{ROUTE} {search.route}' if beschwerden else search.route
+                    beschwerden=False
+                    if answer.status=='belegt':
+                        answer.wegweiser=route
+                    else:
+                        # No booking, no directory: the honest task description instead of "weiß ich nicht".
+                        answer=self.direct(route)
+                    answer.vorschlaege=search.follow_ups
+                elif appointment.answer is not None:
+                    answer=appointment.answer
+                    if answer.rueckfrage is not None:
+                        yield event('rueckfrage',answer.rueckfrage.model_dump())
                 elif outside:
                     answer=self.direct(outside)
                     answer.vorschlaege=list(SUGGESTIONS)
@@ -386,6 +414,8 @@ class DemoAPI:
                     steps_plan=revision.plan
                 if form_stage is not None and form_stage[0] is not None:
                     steps_plan=form_progress(steps_plan,form_stage[0],**form_stage[1])
+                elif appointment is not None and appointment.stage is not None:
+                    steps_plan=appointment_progress(steps_plan,appointment.stage,appointment.flow)
                 elif answer.status=='rueckfrage' and answer.rueckfrage is not None:
                     steps_plan=add_clarification(steps_plan,answer.rueckfrage.frage)
                 if not urgent:

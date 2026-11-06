@@ -63,6 +63,10 @@ class DemoStore:
                     principal TEXT PRIMARY KEY REFERENCES demo_sessions(principal) ON DELETE CASCADE,
                     flow TEXT NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS demo_appointment_flows (
+                    principal TEXT PRIMARY KEY REFERENCES demo_sessions(principal) ON DELETE CASCADE,
+                    flow TEXT NOT NULL
+                );
             ''')
 
     def _purge(self) -> None:
@@ -177,29 +181,42 @@ class DemoStore:
                               (principal, serialized))
             return True
 
-    # In-chat form preparation: which form, which step, which draft (no field values).
-    def form_flow(self, principal: str) -> dict | None:
+    def _flow(self, table: str, principal: str) -> dict | None:
         if _digest(principal) is None:
             return None
         with self.lock, self.conn:
             self._purge()
-            row = self.conn.execute('SELECT flow FROM demo_form_flows WHERE principal=?', (principal,)).fetchone()
+            row = self.conn.execute(f'SELECT flow FROM {table} WHERE principal=?', (principal,)).fetchone()
         try:
             flow = json.loads(row['flow']) if row else None
         except ValueError:
             return None
         return flow if isinstance(flow, dict) else None
 
-    def save_form_flow(self, principal: str, flow: dict | None) -> None:
+    def _save_flow(self, table: str, principal: str, flow: dict | None) -> None:
         if _digest(principal) is None:
             return
         with self.lock, self.conn:
             self._purge()
             if flow is None:
-                self.conn.execute('DELETE FROM demo_form_flows WHERE principal=?', (principal,))
+                self.conn.execute(f'DELETE FROM {table} WHERE principal=?', (principal,))
             elif self.conn.execute('SELECT 1 FROM demo_sessions WHERE principal=?', (principal,)).fetchone():
-                self.conn.execute('INSERT INTO demo_form_flows VALUES (?,?) ON CONFLICT(principal) DO UPDATE SET flow=excluded.flow',
+                self.conn.execute(f'INSERT INTO {table} VALUES (?,?) ON CONFLICT(principal) DO UPDATE SET flow=excluded.flow',
                                   (principal, json.dumps(flow, ensure_ascii=False)))
+
+    # In-chat form preparation: which form, which step, which draft (no field values).
+    def form_flow(self, principal: str) -> dict | None:
+        return self._flow('demo_form_flows', principal)
+
+    def save_form_flow(self, principal: str, flow: dict | None) -> None:
+        self._save_flow('demo_form_flows', principal, flow)
+
+    # Appointment flow: kind of doctor, place name and time of day (no address, no symptoms).
+    def appointment_flow(self, principal: str) -> dict | None:
+        return self._flow('demo_appointment_flows', principal)
+
+    def save_appointment_flow(self, principal: str, flow: dict | None) -> None:
+        self._save_flow('demo_appointment_flows', principal, flow)
 
     def revoke(self, token: str) -> str | None:
         token_hash = _digest(token)
