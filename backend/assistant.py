@@ -80,9 +80,9 @@ def with_announced_list(quote: str, excerpt: str, limit: int = 1200) -> str:
 
 
 def medical_request(question: str) -> bool:
-    """Diagnosis, findings, risk, medication, dosage or therapy decisions (see backend.safety)."""
-    from backend.safety import medical_decision
-    return medical_decision(question)
+    """Diagnosis, findings, risk, medication, dosage or therapy decisions in any supported language."""
+    from backend.language import medical
+    return medical(question) is not None
 
 
 class AzureAssistant:

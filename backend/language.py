@@ -281,38 +281,222 @@ DONT_KNOW_ANY = re.compile(
     r"wei(ß|ss)\s+(ich\s+)?nicht|unbekannt|keine ahnung|(don'?t|do not) know|not sure|no idea|"
     r'bilmiyorum|emin değilim|ne znam|nije poznato|не знаю|невідомо|لا أعرف', re.I)
 
-# Crisis and emergencies written in another language (German is handled by backend.safety), per language:
-# (crisis, emergency, poisoning). The matching language also answers when the message is too short to detect.
+# Crisis, emergencies, poisoning and medical decisions in another language (German: backend.safety). Message
+# and patterns are folded alike by safety.normalize (diacritics, "İ", Arabic hamza forms, apostrophes), so
+# "camasir suyu" = "çamaşır suyu" and "вбю" = "вб'ю". The matching language also answers when the message is
+# too short to detect. Each category is a tuple of safety.rule(pattern, unless=..., needs=...).
+rule, near = safety.rule, safety.near
+
+_EN_MEDS = (r'(pills?|tablets?|medicine|medication|meds|sleeping pills|painkillers?|insulin|paracetamol|acetaminophen|'
+            r'tylenol|ibuprofen|aspirin|antidepressants?|opioids?|capsules?)')
+_TR_MEDS = r'(ilaç|hap|tablet|insülin|uyku hap|ağrı kesici|parol|antidepresan)'
+_BS_MEDS = r'(tablet\w*|lijek\w*|\blek\w*|pilul\w*|inzulin|insulin|za spavanje|za smirenje)'
+_UK_MEDS = r'(таблет\w*|пігул\w*|ліки|ліків|медикамент\w*|інсулін\w*|снодійн\w*|знеболювальн\w*|парацетамол)'
+_AR_MEDS = r'(دواء|أدوية|ادوية|حبوب|أقراص|اقراص|حبة|حبات|انسولين|إنسولين|بنادول|باراسيتامول)'
+
 _ALARMS = {
-    'en': (r"suicid|kill myself|end my life|(don'?t|do not) want to (live|be alive)|want to die|hurt myself",
-           r"chest pain|pain in (my|the) chest|can'?t breathe|cannot breathe|unconscious|heavy bleeding|"
-           r'bleeding heavily|having a stroke|having a heart attack|seizure',
-           r'poison|swallowed .{0,40}(clean|detergent|pills|tablets|medicine|bleach)'),
-    'tr': (r'intihar|kendimi öldür|yaşamak istemiyorum|ölmek istiyorum',
-           r'göğ(üs|süm)(de)? ağrı|nefes alamıyor|bilinçsiz|baygın|şiddetli kanama|felç geçir|kalp krizi geçir',
-           r'zehirlen'),
-    'bs': (r'samoubist|ubiti se|ubit ću se|ne želim (više )?(da )?živ|želim (da )?umr',
-           r'bol(ovi)? u prsima|ne mogu (da )?dis|bez svijesti|onesvijest|jako krvari|moždani udar',
-           r'otrov|progutao|progutala'),
-    'uk': (r'суїцид|самогубств|вбити себе|покінчити з собою|не хочу жити|хочу померти',
-           r'біль у грудях|не можу дихати|без свідомості|сильна кровотеча|інсульт',
-           r'отру|ковтнув|ковтнула'),
-    'ar': (r'انتحار|أقتل نفسي|لا أريد أن أعيش|أريد أن أموت',
-           r'ألم في الصدر|لا أستطيع التنفس|فاقد الوعي|نزيف شديد|سكتة دماغية',
-           r'تسمم|ابتلع'),
+    'en': (
+        (rule(r'suicid|kill(ing)? ?my ?sel|\bkil my ?sel|\bend(ing)? (my|it) (own )?(life|all)\b|take my (own )?life|'
+              r'\bself[- ]?harm|(hurt|harm|cut|hang)(ing)? my ?self|better off dead|no reason to live|wanna die|'
+              r'wish i (was|were) dead|(dont|do not|never) (really )?want to (live|be alive|exist|wake up)|'
+              r'jump(ing)? (off|in front of) (a|the) (bridge|building|roof|train)'),
+         rule(r'\bwant(ing)? to die\b', unless=r'(dont|do not|never) want to die|afraid|scared')),
+        (rule(r'chest pain|pain in (my|the|his|her) chest|chest (is )?(hurts?|hurting|tight\w*|pressure|pains?)\b|'
+              r'my chest (\w+ ){0,2}?(hurts|hurting|tight|pain|burning|crushing)|crushing (pain|chest)'),
+         rule(r'(cant|cannot|can not|unable to|struggling to|struggle to|hard to|difficult to|difficulty|trouble|'
+              r'problems?) (\w+ )?breath|short(ness)? of breath|not breathing|stopped breathing|choking|suffocat|'
+              r'gasping for (air|breath)|cant get (any )?air'),
+         rule(r'unconscious|passed out|fainted|collapsed|not responding|unresponsive|wont wake up|heavy bleeding|'
+              r'bleeding (heavily|a lot|badly|profusely)|wont stop bleeding|seizure|convuls'),
+         rule(r'heart attack|\bstroke\b|cardiac arrest',
+              unless=r'\b(had|after|since|history|risk|rehab\w*|recover\w*|ago|last (year|month|week)|previous|'
+                     r'benefits?|cover\w*|pay\w*)\b')),
+        (rule(r'poison|overdos'),
+         rule(near(r'(bleach|cleaner|cleaning|detergent|chlorine|laundry (pod|capsule|liquid)|dishwasher|antifreeze|'
+                   r'pesticide|insecticide|weed ?killer|batter(y|ies)|\blye\b|\bacid\b|paint thinner|gasoline|petrol|'
+                   r'lamp oil|kerosene|nail polish|disinfectant|ammonia|mushroom|chemical)',
+                   r'\b(swallow\w*|drank|drunk|drink(s|ing)?|ate|eaten|eating|ingest\w*|lick(ed|ing)|chew(ed|ing)|'
+                   r'got into|took|taken)\b')),
+         rule(near(_EN_MEDS, r'\b(swallow\w*|ate|eaten|got into)\b')),
+         rule(r'(too (many|much)|a (whole|full|entire) (bottle|pack|box|packet|strip)|whole (bottle|pack|box)|'
+              r'a lot of|lots of|handful of|double (the )?dose) (\w+ ){0,2}?' + _EN_MEDS,
+              needs=r'\b(took|taken|swallow\w*|ate|eaten|inject\w*|drank)\b')),
+    ),
+    'tr': (
+        (rule(r'intihar|kendimi (\w+ ){0,2}?(öldür|as(ac|ar|mak)|kes(ec|er|mek)|yarala|zehirle|at(ac|ar|mak))|'
+              r'canıma kıy|hayatıma son ver|yaşamak iste(miyor|mem)|ölmek isti|ölsem daha iyi|'
+              r'yaşamanın (bir )?anlamı (yok|kalmadı)'),),
+        (rule(r'göğ(üs|s)\w* (\w+ ){0,2}?(ağrı|sancı|sıkış|baskı|yanıyor|yanma|acı)'),
+         rule(r'nefes (\w+ ){0,2}?(alamıyor|alamam|alamadı|darlığı|darlık|tıkan|kesil|yetmiyor|zorluğu)|nefessiz|'
+              r'boğul(uyor|du|acak)|soluk alamıyor'),
+         rule(r'bayıl(dı|ıyor|mış)|baygın|bilinc\w* (yok|kapalı|kayb|gitti)|bilinçsiz|şiddetli kanama|'
+              r'kanama durmuyor|çok kan kaybed'),
+         rule(r'(felç|inme|kalp krizi|nöbet|kriz|havale) (\w+ )?geçiriyor|kasılıyor')),
+        (rule(r'zehir|aşırı doz'),
+         rule(near(r'(çamaşır suy|deterjan|temizlik (malzeme|madde|ürün|ilac|sıvı)|kezzap|tuz ruhu|antifriz|\bpil\b|'
+                   r'klor|lavabo açıcı|böcek ilac|tarım ilac|tiner|benzin|gaz ?yağı|aseton|yumuşatıcı|bulaşık)',
+                   r'\b(iç(ti|tim|miş|iyor)|yut(tu|tum|muş)|ye(di|dim|miş)|ağzına (al|at|sok)|yaladı)\w*')),
+         rule(near(r'(fazla|aşırı|bir kutu|bütün|tüm|bir avuç) (\w+ )?' + _TR_MEDS,
+                   r'\b(iç(ti|tim|miş)|al(dı|dım|mış)|yut(tu|tum|muş)|ye(di|miş))\w*', 30))),
+    ),
+    'bs': (
+        (rule(r'samoubi|ubi(ti|t ću|ću|jem) se|\bse (ubiti|ubijem)\b|neću (više )?(da )?živ|ne želim (više )?(da )?živ|'
+              r'ne mogu (više )?(da )?živ|(želim|hoću) (da )?umr|oduze\w* (sebi )?život|ruku na sebe|'
+              r'objesi\w* se|obesi\w* se|prerez\w* (sebi )?vene|skoč\w* (s|sa) (mosta|zgrade|krova)|'
+              r'nemam (više )?razloga (za život|da živim)|naudi\w* sebi|povrijedi\w* (sam )?sebe'),),
+        (rule(r'bol\w* u (prsima|grudima|grudi|prsa)|boli me (\w+ ){0,2}?(u )?(prsima|grudima|prsa|grudi)|'
+              r'(prsa|grudi|grudima|prsima) me (\w+ )?(bol|stež|peč|steg)|(stezanje|pritisak) u (prsima|grudima)'),
+         rule(r'ne mogu (da )?(\w+ )?(disati|dišem|dahnuti)|teško (\w+ )?(dišem|diše|disati)|guši(m)? se|'
+              r'nemam (\w+ )?(zraka|vazduha)|nedostaje (mi )?(zraka|vazduha)|ne diše'),
+         rule(r'bez svije?sti|onesvije?st|izgubi\w* (je |sam |si |se )?svije?st|pao u nesvijest|pala u nesvijest|jako krvari|'
+              r'krvari (jako|puno|mnogo)|ne prestaje krvariti|napad epilepsije|grčevi|grči se'),
+         rule(r'moždani udar|srčani udar|\binfarkt|šlog',
+              unless=r'\b(imao|imala|imali|nakon|poslije|posle|prije|pre|rizik|rehabilit|naknad|osiguranj)\w*')),
+        (rule(r'otrov|trovanj|zatrov|predoz'),
+         rule(near(r'(izbjeljiva|izbeljiva|varikin|domestos|deterdžent|sredstv\w* za (čišćenje|pranje)|čistač|klor|'
+                   r'kiselin|lužin|antifriz|baterij|benzin|razređivač|aceton|omekšivač)',
+                   r'\b(popi\w*|progut\w*|poje\w*|polizal\w*|pio|pila|pilo|uzeo|uzela|uzelo|stavi\w* u usta)\b')),
+         rule(near(r'(previše|puno|mnogo|cijelu kutiju|celu kutiju|cijelo pakovanje|celo pakovanje|sve) (\w+ ){0,2}?'
+                   + _BS_MEDS, r'\b(popi\w*|progut\w*|poje\w*|uzeo|uzela|uzelo|pio|pila)\b', 30)),
+         rule(near(_BS_MEDS, r'\bprogut\w*'))),
+    ),
+    'uk': (
+        (rule(r'суїцид|самогубств|(вбити|вбю|убити|убю) себе|себе (вбити|вбю|убити|убю)|покінч\w* (з|із) (собою|життям)|'
+              r'накла(сти|ду|де|дати|дає)\w* на себе руки|руки на себе|не хочу (більше |вже )?жити|'
+              r'хочу (\w+ )?(померти|вмерти|помирати|здохнути)|не бачу сенсу (жити|у житті|в житті)|'
+              r'(заподіяти|завдати|зробити) собі (шкоди|шкоду|боляче)|поріза\w* (собі )?(вени|себе)|повіш\w* себе|'
+              r'повішусь|повішуся|стрибн\w* (з|із) (мосту|даху|вікна)|кинусь під (потяг|поїзд|машину)'),),
+        (rule(r'біль (\w+ ){0,2}?(у|в) грудях|болить (\w+ ){0,2}?(у|в) грудях|(у|в) грудях (\w+ )?'
+              r'(болить|біль|пече|тисне|давить|коле|стискає)|груди (\w+ )?(болять|пече|тисне)'),
+         rule(r'(не можу|важко|тяжко|не виходить|не вдається|неможливо|складно) (\w+ )?дихати|задиха|не дихає|'
+              r'перестала? дихати|не вистачає повітря|бракує повітря|немає чим дихати|нема чим дихати|задуха'),
+         rule(r'без свідомості|знепритомн|втрати\w* свідомість|непритомн|сильна кровотеча|сильно кровить|'
+              r'кровотеча не (зупиняється|припиняється)|судоми|судомний напад|епілептичний напад'),
+         rule(r'інсульт|інфаркт|серцевий напад',
+              unless=r'(після|мав|мала|мали|переніс|перенесла|ризик|реабіліт|допомог|виплат|страхув)')),
+        (rule(r'отру|передозув'),
+         rule(near(r'(відбілювач|білизн|хлор|миюч|засоб\w* для (чищення|миття)|засіб для (чищення|миття)|'
+                   r'побутов\w* хімі|кислот|\bлуг|антифриз|батарейк|оцет|оцтов|бензин|розчинник|ацетон|пральн)',
+                   r'(випи(в|ла|ло|ли)|\bпи(в|ла|ло)\b|проковтну|ковтну|\bзї(в|ла|ло|ли)\b|наковта|лизну)')),
+         rule(near(_UK_MEDS, r'(проковтну|ковтну|наковта|\bзї(в|ла|ло)\b)')),
+         rule(near(r'(забагато|багато|цілу (пачку|упаковку|пляшку|коробку)|всі|усі|жменю) (\w+ ){0,2}?' + _UK_MEDS,
+                   r'(випи(в|ла|ло|ли)|прийня(в|ла|ло|ли)|проковтну|ковтну|\bзї(в|ла|ло)\b)', 30))),
+    ),
+    'ar': (
+        (rule(r'انتحار|انتحر|قتل نفسي|اقتل حالي|أنهي حياتي|إنهاء حياتي|أضع حدا لحياتي|'
+              r'لا أريد (أن أعيش|العيش|الحياة)|ما بدي (عيش|اعيش)|أريد (أن )?أموت|أريد الموت|بدي موت|أتمنى الموت|'
+              r'أؤذي نفسي|إيذاء نفسي|أجرح نفسي|أشنق نفسي'),),
+        (rule(r'(ألم|وجع|آلام)[^ ]* (شديد )?(في )?(ال)?صدر|صدري (\w+ )?(يؤلمني|يوجعني|يؤلم|بيوجعني|يضغط)|'
+              r'ضغط (على|في) (ال)?صدر'),
+         rule(r'(أستطيع|أقدر|بقدر|قادر[^ ]*) (على )?(ال)?تنفس|صعوب[^ ]* (في )?(ال)?تنفس|ضيق (في )?(ال)?تنفس|اختن|'
+              r'لا يتنفس|توقف عن التنفس|ما (عم )?بقدر اتنفس'),
+         rule(r'فاقد (ال)?وعي|فقد (ال)?وعي|فقدان (ال)?وعي|أغمي عليه|مغمى عليه|إغماء|نزيف (شديد|حاد|قوي)|'
+              r'ينزف بشدة|ينزف كثيرا|تشنج'),
+         rule(r'سكتة (دماغية|قلبية)|نوبة قلبية|جلطة', unless=r'(بعد|أصيب|كان|كانت|سابق|خطر|تأهيل|تأمين)')),
+        (rule(r'تسمم|مسموم|جرعة زائدة|ابتلع'),
+         rule(near(r'(مبيض|كلور|منظف|تنظيف|مطهر|ديتول|أسيد|حمض|بطاري|بنزين|كاز|مبيد|سم (ال)?فئران|صودا كاوية)',
+                   r'(شرب|ابتلع|بلع|أكل|تناول|لحس|في فمه)')),
+         rule(near(_AR_MEDS, r'بلع', 30)),
+         rule(near(r'(كثير|كمية كبيرة|علبة|جميع|عدة)', _AR_MEDS, 20), needs=r'(شرب|بلع|أكل|تناول|أخذ)')),
+    ),
 }
-_ALARMS = {code: tuple(re.compile(p) for p in patterns) for code, patterns in _ALARMS.items()}
+
+_MEDICAL = {
+    'en': (
+        rule(r'\b(should|shall|can|could|may|must|do i (need|have) to|is it (ok|okay|safe|better) to)\b (\w+ ){0,3}?'
+             r'(stop|quit|skip|reduce|increase|double|halve|change|switch|start|take|lower|raise|adjust|cut|'
+             r'come off|go off|continue)\b',
+             needs=_EN_MEDS[:-1] + r'|metformin|dose|dosage|antibiotics?|blood thinners?|statins?|chemo\w*|'
+                                   r'treatment|therapy|drug|steroids?|cortisone|warfarin)'),
+        rule(r'how (much|many) (\w+ ){0,3}?(should|can|do|must|may) (i|he|she|we) (take|inject|use|give)'),
+        rule(r'what (does|do|is|are) .{0,40}\bmean(ing)?\b|(interpret|explain|read) (my|these|this|the) ',
+             needs=r'(hba1c|\ba1c|blood (sugar|glucose|pressure|test|work|count|results?)|cholesterol|\bpsa\b|\btsh\b|'
+                   r'\bcrp\b|\bldl\b|creatinine|ferritin|lab (results?|values?|report)|test results?|my results|'
+                   r'findings|\bscan\b|x-?ray|\bmri\b|biopsy)'),
+        rule(r'what (illness|disease|condition) (do|could|might) i have|what do i have\b\s*[?.!]*$|'
+             r'whats wrong with me|diagnose (me|my)|do i have (cancer|diabetes|covid|a tumou?r)|is it (cancer|a tumou?r)'),
+        rule(r'(what|how high|how big|how great) is my (\w+ ){0,3}?risk|my risk of|(my|the) chances? of (getting|dying)'),
+        rule(r'(surgery|operation|chemo\w*|radiation|radiotherapy|therapy|treatment)\b (\w+ )?or (\w+ ){0,2}?'
+             r'(surgery|operation|chemo\w*|radiation|radiotherapy|therapy|treatment)\b',
+             unless=r'\bpay|cost|cover|reimburs|refund|apply|application|claim|\bfee'),
+        rule(r'which (treatment|therapy|medication|medicine|drug|surgery) (should|is (the )?(best|better|right))'),
+    ),
+    'tr': (
+        # First person "should I": çıkar-ayım, bırak-malı, azalt-sam, kes-ebilir miyim.
+        rule(r'(bırak|kes|artır|arttır|azalt|katına çıkar|katla|yükselt|düşür|değiştir|ara ver|kullan)'
+             r'(ayım|eyim|malı|meli|sam|sem|abilir miyim|ebilir miyim)|\b(al|iç)(ayım|eyim|malı|meli|sam|sem)\b',
+             needs=(_TR_MEDS[:-1] + r'|metformin|doz|tedavi|antibiyotik|kemoterapi)',
+                    r'\bm[iu](y[iu]m|s[iu]n|y[iu]z|d[iu]r)?\b|\?|meli|malı')),
+        rule(r'ne (anlama gel|demek|ifade ed)|yorumla|neyi gösterir',
+             needs=r'(hba1c|tahlil|değer|kan şekeri|şekerim|kolesterol|tansiyon|\bpsa\b|\btsh\b|\bcrp\b|\bldl\b|'
+                   r'kreatinin|bulgu|röntgen|\bmr\b)'),
+        rule(r'(hangi|ne) hastalığım var|hastalığım ne|teşhisim ne|neyim var\b|bende ne var|kanser miyim'),
+        rule(r'risk\w* (\w+ ){0,2}?(ne kadar|nedir|yüksek mi)'),
+        rule(r'(ameliyat|kemoterapi|kemo|radyoterapi|ışın tedavisi|tedavi)\w* (\w+ )?(mı|mi|yoksa|veya|ya da) (\w+ ){0,2}?'
+             r'(ameliyat|kemoterapi|kemo|radyoterapi|ışın tedavisi|tedavi)',
+             unless=r'öde|masraf|ücret|karşıla|başvur|sigorta|\bkasa'),
+        rule(r'hangi (tedavi|ilaç|ameliyat)\w* (\w+ )?(seçmeli|almalı|daha iyi|kullanmalı)'),
+    ),
+    'bs': (
+        rule(r'\b(prestat|prestanem|prekinut|prekinem|smanjit|smanjim|povećat|povećam|udvostruč|prepolov|promije?nit|'
+             r'promije?nim|zamije?nit|zamije?nim|uzimat|uzimam|uzmem|piti|pijem|popijem)',
+             needs=(_BS_MEDS[:-1] + r'|metformin|\bdoz\w*|terapij|liječenj|lečenj|antibiotik)',
+                    r'\b(da li|li)\b|^da |\?')),
+        rule(r'(šta|što) (znači|znače)|protumač|objasni\w* (mi )?(moj|moje|nalaz)',
+             needs=r'(nalaz|hba1c|vrije?dnost|šećer|holesterol|kolesterol|pritisak|tlak|\bpsa\b|\btsh\b|\bcrp\b|\bldl\b|'
+                   r'krvn|laborator|rendgen|magnetn)'),
+        rule(r'koju (bolest|dijagnozu) imam|(šta|što) mi je\s*[?.!]*$|koja je (moja )?dijagnoza|'
+             r'imam li (rak|dijabetes|tumor)|je li (to )?rak'),
+        rule(r'(koliki|kakav) (je )?(moj )?rizik'),
+        rule(r'(operacij|hemoterapij|kemoterapij|zračenj|terapij|liječenj|lečenj)\w* ili (\w+ ){0,2}?'
+             r'(operacij|hemoterapij|kemoterapij|zračenj|terapij|liječenj|lečenj)',
+             unless=r'plać|plat|troškov|zahtjev|zahtev|osiguranj|\bkas[aeu]\b|naknad'),
+        rule(r'(koju|koji|koja) (terapij\w*|operacij\w*|lijek|lek|tretman)\w* (da )?(izaber|odaber|uzm|treba)'),
+    ),
+    'uk': (
+        rule(r'(припинит|припиню|перестат|кинут|зменшит|збільшит|подвоїт|змінит|замінит|відмовит|скасуват)|'
+             r'приймати|\bпити\b',
+             needs=(_UK_MEDS[:-1] + r'|метформін|\bдоз|препарат|антибіотик|терапі|лікуванн|хіміотерапі)',
+                    r'\bчи\b|\?|варто|треба|потрібно|слід|можна|мені')),
+        rule(r'що (означа|значить|значать)|розшифру|(поясніть|поясни) (мені )?(мій|мої|результат|аналіз)',
+             needs=r'(hba1c|аналіз|результат\w* (аналіз|обстеж|тест)|показник|рівень (цукру|холестерину|гемоглобіну)|'
+                   r'цукор|цукру|холестерин|тиск|\bpsa\b|\btsh\b|\bcrp\b|\bldl\b|гемоглобін|рентген|\bмрт\b|\bузд\b)'),
+        rule(r'який (у мене )?діагноз|що зі мною\s*[?.!]*$|чим я (хворі|захворі)|яка у мене хвороба|у мене рак'),
+        rule(r'(який|наскільки високий|наскільки великий) (\w+ )?ризик'),
+        rule(r'(операці|хіміотерапі|\bхімі|опроміненн|променев|терапі|лікуванн)\w* чи (\w+ ){0,2}?'
+             r'(операці|хіміотерапі|\bхімі|опроміненн|променев|терапі|лікуванн)',
+             unless=r'оплат|плат|витрат|вартіст|заяв|страхов|\bкас|компенс'),
+    ),
+    'ar': (
+        rule(r'(أتوقف|أوقف|إيقاف|التوقف|أترك|أزيد|أضاعف|مضاعفة|أقلل|تقليل|أخفض|أغير|أبدأ|أتناول)',
+             needs=(_AR_MEDS[:-1] + r'|علاج|جرعة|ميتفورمين|مضاد حيوي)', r'هل|\?|؟|يجب|ينبغي|ممكن|لازم')),
+        rule(r'(ماذا|ما) (يعني|تعني)|ما معنى|اشرح لي|فسر',
+             needs=r'(تحليل|نتيجة (ال)?(تحليل|فحص)|فحص|السكر التراكمي|سكر الدم|hba1c|ضغط الدم|كوليسترول|الأشعة)'),
+        rule(r'ما (هو )?(مرضي|تشخيصي)|ما (هو )?التشخيص|ماذا عندي|ما الذي عندي|هل (عندي|لدي) (سرطان|سكري|ورم)'),
+        rule(r'(نسبة|درجة|احتمال) (ال)?(خطر|خطورة)'),
+        rule(r'(عملية|جراحة|كيماوي|الكيماوي|إشعاع|علاج)[^ ]* (\w+ )?(أم|أو) (\w+ ){0,2}?'
+             r'(عملية|جراحة|كيماوي|الكيماوي|إشعاع|العلاج|علاج)',
+             unless=r'يدفع|تدفع|تكلف|تكاليف|سعر|تأمين|طلب|تعويض'),
+    ),
+}
+
+# Typos in key words of every language (see safety.correct).
+_STEMS = safety.STEMS | safety.stems(
+    'suicide', 'myself', 'unconscious', 'swallowed', 'detergent', 'overdose', 'breathe',
+    'intihar', 'zehirlen', 'çamaşır', 'bilinçsiz',
+    'samoubistvo', 'izbjeljivač', 'onesvijestio',
+    'самогубство', 'відбілювач', 'свідомості', 'отруєння', 'задихаюсь')
 
 
 def alarm(message: str) -> tuple[str, str | None] | None:
     """(German safety text, language of the alarm words or None for German) for a crisis or emergency."""
-    german = safety.immediate_reply(message)
+    texts = safety.variants(message, _STEMS)
+    german = safety.immediate_reply(message, texts)
     if german:
         return german, None
-    text = message.casefold() if isinstance(message, str) else ''
     for reply, index in ((safety.CRISIS_REPLY, 0), (safety.EMERGENCY_REPLY, 1), (safety.POISONING_REPLY, 2)):
-        for code, patterns in _ALARMS.items():
-            if patterns[index].search(text):
+        for code, categories in _ALARMS.items():
+            if safety.hit(categories[index], texts):
                 return reply, code
     return None
 
@@ -321,6 +505,17 @@ def immediate_reply(message: str) -> str | None:
     """German safety text for a crisis or emergency in any supported language; translate() localises it."""
     found = alarm(message)
     return found[0] if found else None
+
+
+def medical(message: str) -> str | None:
+    """Language of a medical decision (diagnosis, findings, risk, medication, dosage, therapy) or None.
+
+    'de' for German (backend.safety); such a question gets verified quotes only plus the way to the doctor.
+    """
+    texts = safety.variants(message, _STEMS)
+    if safety.medical_decision(message, texts):
+        return 'de'
+    return next((code for code, rules in _MEDICAL.items() if safety.hit(rules, texts)), None)
 
 
 def translate(german: str | None, language: str) -> str | None:
