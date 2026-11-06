@@ -862,6 +862,21 @@ _NEGATED = re.compile(r'\b(nicht|nie|kein\w*)\b')
 _HEDGED = re.compile(r'\b(will|wollte|werde|würde|wuerde|soll|sollte|muss|müsste|muesste|möchte|moechte|kann|'
                      r'könnte|koennte|bevor|wenn|falls|ob|glaube|vielleicht|eventuell|wohl|hätte|haette|morgen|'
                      r'bald|später|spaeter)\b')
+# "Habe ich den Antrag abgeschickt" is a question even without its question mark.
+_INVERTED = re.compile(r'^(hab|habe|haben|hat|bin|ist|sind|wurde|wurden)\s+(ich|wir|sie|er|es|du|der|die|den|das|'
+                       r'mein\w*|alle)\b')
+# A message can report progress and ask in the same turn ("Ich habe den Antrag abgegeben. Wie geht es
+# weiter?"): split into sentences, and a sentence before a following question clause (", wie ...").
+_SENTENCE_BREAK = re.compile(r'(?<=[.!?;])\s+|\s+[–—-]\s+')
+_QUESTION_CLAUSE = re.compile(r'(?:,|\s+(?:und|aber))\s+(?=(?:wie|wo|wann|warum|wieso|weshalb|was|welche\w*|wer|'
+                              r'woher|wohin|muss|kann|soll|darf)\b)', re.I)
+
+
+def _clauses(message: str) -> list[str]:
+    """The sentences and question-separated clauses of a message, each judged on its own."""
+    parts = (p.strip(' ,') for s in _SENTENCE_BREAK.split(message.strip()) for p in _QUESTION_CLAUSE.split(s))
+    return [p for p in parts if p]
+
 
 _PROGRESS = {
     'gesammelt': {'unterlagen': ('done', 'Sie haben die Unterlagen nach Ihren Angaben beisammen.')},
@@ -877,9 +892,16 @@ _PROGRESS = {
 
 
 def reported_progress(message: str) -> list[str]:
-    """Which administrative progress does this message report? Empty for anything unclear."""
+    """Which administrative progress does this message report? Empty for anything unclear.
+
+    Each sentence or clause counts on its own: a statement next to a question still reports progress,
+    while the question itself (also "Habe ich den Antrag abgeschickt?") changes nothing.
+    """
+    parts = _clauses(message) if isinstance(message, str) else []
+    if len(parts) > 1:
+        return list(dict.fromkeys(key for part in parts for key in reported_progress(part)))
     text = _fold(message).strip(' .!')
-    if not text or '?' in text or QUESTION_START.match(text) or _HEDGED.search(text):
+    if not text or '?' in text or QUESTION_START.match(text) or _INVERTED.match(text) or _HEDGED.search(text):
         return []
     docs, form = bool(_DOCS.search(text)), bool(_FORM.search(text))
     if _NOT_NEEDED.search(text):

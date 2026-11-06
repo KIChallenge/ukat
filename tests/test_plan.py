@@ -273,6 +273,21 @@ def test_reported_progress_is_recognized_conservatively():
         assert reported_progress(unclear) == [], unclear
 
 
+def test_progress_next_to_a_question_counts_but_the_question_does_not():
+    from backend.plan import reported_progress
+    assert reported_progress('Ich habe den Antrag abgegeben. Wie verfolge ich den Stand weiter?') == ['eingereicht']
+    assert reported_progress('Ich habe den Antrag abgegeben, wie verfolge ich den Stand?') == ['eingereicht']
+    assert reported_progress('Die Unterlagen habe ich gesammelt. Was ist jetzt noch offen?') == ['gesammelt']
+    assert reported_progress('Die Unterlagen habe ich gesammelt und was fehlt noch?') == ['gesammelt']
+    assert reported_progress('Was fehlt noch? Den Antrag habe ich abgeschickt.') == ['eingereicht']
+    assert reported_progress('Den Antrag habe ich abgeschickt – was ist offen?') == ['eingereicht']
+    for unclear in ('Habe ich den Antrag schon abgeschickt?', 'Habe ich den Antrag schon abgeschickt, oder?',
+                    'Muss ich die Unterlagen abgeben?', 'Sind alle Unterlagen beisammen, was fehlt noch?',
+                    'Ich habe den Antrag nicht abgegeben. Was fehlt?', 'Ich werde den Antrag morgen abgeben. Wo stehe ich?',
+                    'Wenn ich den Antrag abgegeben habe, wie geht es weiter?'):
+        assert reported_progress(unclear) == [], unclear
+
+
 def test_apply_progress_updates_only_the_matching_steps_of_one_case():
     from backend.plan import apply_progress
     plan = {'version': 3, 'steps': templates()}
@@ -352,6 +367,34 @@ def test_progress_survives_clarification_turns_and_failed_revisions(monkeypatch,
         assert steps['unterlagen:medizinische_rehabilitation']['status'] == 'done'
         # the progress report did not answer the carrier question
         assert steps['rueckfrage-1']['status'] == 'in_progress'
+
+
+def test_status_question_with_reported_progress_answers_from_the_updated_plan(monkeypatch, tmp_path):
+    enable(monkeypatch, tmp_path); configure(monkeypatch)
+    with TestClient(create_app(BenefitExecutor(), azure_transport=httpx.MockTransport(handler(None))),
+                    base_url='https://testserver') as client:
+        headers = start(client)
+
+        def turn(text):
+            events = parse_events(client.post('/api/v1/chat/stream', headers=headers, json={'frage': text}).text)
+            assert events[-1]['data'] == {'ok': True}
+            return next(e['data'] for e in events if e['event'] == 'result')
+
+        turn('Ich möchte eine Reha beantragen.')
+        before = client.get('/api/v1/chat/plan').json()
+        # a question that only looks like progress changes nothing
+        turn('Habe ich den Antrag schon abgeschickt?')
+        assert [s['status'] for s in client.get('/api/v1/chat/plan').json()['steps']] == \
+            [s['status'] for s in before['steps']]
+        answer = turn('Ich habe den Antrag abgegeben. Wie verfolge ich den Stand weiter?')
+        steps = {s['id']: s for s in client.get('/api/v1/chat/plan').json()['steps']}
+        assert steps['antrag:sv_reha_kur_antrag']['status'] == 'done'
+        assert steps['erledigen:medizinische_rehabilitation']['status'] == 'done'
+        # the status reply is rendered from the plan after the progress, not from the old one
+        assert answer['status'] == 'direkt' and answer['usage']['model_calls'] == 0
+        title = steps['antrag:sv_reha_kur_antrag']['title']
+        assert f'**{title}** – erledigt' in answer['antwort']
+        assert f'**{title}** – offen' not in answer['antwort']
 
 def test_only_procedural_questions_may_start_a_plan_without_catalogue():
     from backend.plan import describes_process
