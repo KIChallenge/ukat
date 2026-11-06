@@ -13,6 +13,15 @@ def raw(**kwargs):
     return json.dumps(data)
 
 
+def test_model_option_ich_weiss_es_nicht_is_not_offered_next_to_the_fixed_dont_know():
+    # QA run 6 Nov: „Ich weiß es nicht“ and „Das weiß ich nicht“ stood side by side.
+    plan = parse_plan(raw(aktion='rueckfrage', suchfrage='Pflegegeld', rueckfrage='Meinen Sie Pflegegeld?',
+                          warum='Davon hängt ab, welche Stelle zuständig ist.',
+                          optionen=['Ja, Pflegegeld', 'Nein, etwas anderes', 'Ich weiß es nicht']),
+                      'Mama hat Alzheimer', True)
+    assert plan.options.count(DONT_KNOW) == 1 and 'Ich weiß es nicht' not in plan.options
+
+
 def test_clarification_gets_dont_know_and_at_most_three_model_options():
     plan = parse_plan(raw(aktion='rueckfrage', suchfrage='Pflegegeld beantragen', rueckfrage='Wer braucht Hilfe?',
                           warum='Damit ich die richtige Leistung finde.',

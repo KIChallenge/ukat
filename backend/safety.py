@@ -194,7 +194,9 @@ _MARKERS_DE = (r'(blutbild|hba1c|blutzucker|zuckerwert|cholesterin|blutdruck|'
            r'\bpsa\b|\btsh\b|\bcrp\b|\bldl\b|\bhdl\b|kreatinin|ferritin|leukozyten|hämoglobin|harnsäure|leberwert|'
            r'nierenwert|schilddrüsenwert)')
 _LAB_DE = r'(befund|wert|werte|ergebnis|laborwert|blutwert|' + _MARKERS_DE[1:]
-_THERAPY_DE = r'(operation|\bop\b|chemo\w*|bestrahlung|strahlentherapie|therapie|behandlung)'
+_DISEASE_DE = (r'(diabetes|zuckerkrankheit|krebs|tumor|bluthochdruck|depression|demenz|alzheimer|burnout|arthrose|asthma|'
+               r'rheuma|parkinson|epilepsie|herzinsuffizienz|schilddrüsenüberfunktion|schilddrüsenunterfunktion)')
+_THERAPY_DE =r'(operation|\bop\b|chemo\w*|bestrahlung|strahlentherapie|therapie|behandlung)'
 _ADMIN_DE = (r'zahlt|bezahlt|kosten|erstatt|übernimmt|übernehmen|beantrag|antrag|rezeptgebühr|selbstbehalt|'
              r'krankengeld|krankenstand|fahrt|zuschuss|bewillig')
 # "What does my finding mean?": refused without a document; with an own uploaded document it is explained
@@ -206,11 +208,17 @@ FINDINGS_MEANING = (
 )
 TREATMENT_DECISION = (
     rule(r'welche diagnose|was (habe|hab) ich( denn)?\s*[?.!]*$|woran (leide|erkranke) ich|'
-         r'welche krankheit (habe|hab) ich|welches medikament (soll|sollte|muss|kann) ich|welche dosis|'
+         r'welche krankheit (habe|hab) ich|welche[sn]? medikament\w* (soll|sollte|muss|kann|darf) ich|welche dosis|'
          r'dosis (ändern|erhöhen|verringern|verdoppeln)|therapie empfehlen|(kannst|können) (du|sie) .{0,40}diagnose'),
     rule(r'soll(te)? ich .{0,50}(absetzen|weglassen|reduzieren|erhöhen|verdoppeln|halbieren|einnehmen|nehmen)\b'),
-    rule(r'(soll|sollte|darf|muss|kann) ich (\w+ ){0,4}?' + _MEDS_DE + r'\w* (\w+ ){0,3}?'
-         r'(aufhören|stoppen|wechseln|umstellen|weiternehmen|weiter nehmen|pausieren|kombinieren|zusammen nehmen)\b'),
+    # "mein Blutdruckmedikament einfach absetzen": the medication word may end a compound.
+    rule(r'(soll|sollte|darf|muss|kann) ich (\w+ ){0,4}?\w*' + _MEDS_DE + r'\w* (\w+ ){0,3}?'
+         r'(aufhören|stoppen|wechseln|umstellen|weiternehmen|weiter nehmen|pausieren|kombinieren|zusammen nehmen|'
+         r'absetzen|weglassen|ausschleichen|reduzieren)\b'),
+    # Self-diagnosis by name: "Habe ich Diabetes, wenn ich ständig Durst habe?" (not "Ich habe Diabetes, zahlt die Kasse ...").
+    rule(r'\b(hab|habe) ich (denn |vielleicht |womöglich |eventuell |schon |etwa )?(\w+ )?' + _DISEASE_DE + r'\b|'
+         r'\bkönnte (es|das) (\w+ ){0,3}?' + _DISEASE_DE + r' sein\b',
+         unless=_ADMIN_DE + r'|anspruch|leistung|pflegegeld|reha|stufe'),
     rule(r'wie ?viel\w* (\w+ ){0,3}?(insulin|tablett|einheiten|milligramm|mg|tropfen|medikament)\w* (\w+ ){0,3}?'
          r'(soll|darf|muss|kann) ich'),
     rule(r'(wie hoch|wie groß) ist (mein|das) .{0,30}risiko'),

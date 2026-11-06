@@ -321,7 +321,7 @@ _TEXTS = {
 
 # "I don't know" in every supported language: never offered twice, and it skips an open clarification step.
 DONT_KNOW_ANY = re.compile(
-    r"wei(ß|ss)\s+(ich\s+)?nicht|unbekannt|keine ahnung|(don'?t|do not) know|not sure|no idea|"
+    r"wei(ß|ss)\s+(ich\s+)?(es\s+)?(ich\s+)?nicht|unbekannt|keine ahnung|(don'?t|do not) know|not sure|no idea|"
     r'bilmiyorum|emin değilim|ne znam|nije poznato|не знаю|невідомо|لا أعرف', re.I)
 
 # Crisis, emergencies, poisoning and medical decisions in another language (German: backend.safety). Message

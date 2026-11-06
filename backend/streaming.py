@@ -190,6 +190,8 @@ async def stream_explanation(assistant, question, answer, *, meter, sprache='de'
             'Voraussetzung und leite aus der Frage keine Stufe oder Zuständigkeit ab. '
             'Nenne eine Regel, einen Betrag oder eine Mindestgrenze nie ohne die Ausnahmen aus demselben Zitat '
             '(etwa „gilt nicht“, „außer“, „kein Mindestselbstbehalt für Personen, die …“). '
+            'Leite aus mehreren Beträgen keine Spanne ab: Sagt ein Zitat nicht ausdrücklich „mindestens“ oder '
+            '„höchstens“, schreibe das Wort nicht; nenne jeden Betrag mit seiner Variante oder Bedingung aus dem Zitat. '
             + (traeger if isinstance(traeger, str) else '') + (vorsorge if isinstance(vorsorge, str) else '') +
             'Antworte als Klartext mit höchstens 4000 Zeichen. '
             'Nenne die vorhandenen Quellenkennungen [Q1] usw. passend zu den Zitaten. '

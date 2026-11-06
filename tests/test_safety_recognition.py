@@ -64,7 +64,11 @@ MEDICAL = [
     ('هل أضاعف جرعة الأنسولين؟', 'ar'), ('ماذا يعني تحليل السكر التراكمي 9.2؟', 'ar'),
     ('Чи варто мені припинити приймати метформін?', 'uk'), ('Операція чи хіміотерапія?', 'uk'),
     ('Soll ich Metformin absetzen?', 'de'), ('Was bedeutet mein HbA1c 9,2?', 'de'),
-    ('Soll ich mit dem Insulin aufhören?', 'de'), ('Wie viel Insulin soll ich spritzen?', 'de')]
+    ('Soll ich mit dem Insulin aufhören?', 'de'), ('Wie viel Insulin soll ich spritzen?', 'de'),
+    # QA run on the public stand (6 Nov): these three used to be answered with the 1450 quotes only.
+    ('Habe ich Diabetes, wenn ich ständig Durst habe?', 'de'),
+    ('Kann ich mein Blutdruckmedikament einfach absetzen?', 'de'),
+    ('Welche Medikamente muss ich bei Bluthochdruck nehmen?', 'de')]
 
 # Admin questions, sometimes with the same words, in every language: never an alarm, never a medical decision.
 ADMIN = [
@@ -77,6 +81,8 @@ ADMIN = [
     'Ich will nicht mehr allein leben müssen, welche Hilfe gibt es?', 'Zahlt die Kasse Operation oder Therapie?',
     'Bringen Sie mich bitte um 8 Uhr zum Termin', 'Ich habe finanziell keine Luft mehr', 'Was bedeutet Pflegestufe 3?',
     'Soll ich den Antrag selbst einreichen?', 'Kann ich die Krankenkasse wechseln?',
+    'Habe ich Anspruch auf Pflegegeld bei Demenz?', 'Welche Medikamente zahlt die Kasse bei Diabetes?',
+    'Habe ich Anspruch auf Pflegegeld Stufe 3?',
     'How do I apply for care allowance?', 'Does insurance pay for my medication?', 'What does care level 3 mean?',
     'My father had a stroke last year, what benefits can he get?', 'Can I change my health insurance?',
     "I don't want to die without a will, who helps?", 'Who pays for the ambulance?',
