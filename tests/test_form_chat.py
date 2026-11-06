@@ -195,7 +195,8 @@ def test_finish_keeps_incomplete_draft():
     run(chat.start('principal', 'u:anna', 'Bitte füll mir den Pflegegeldantrag aus', None))
     store.flow['schritt'] = 'werte'
     done = run(chat.continue_flow('principal', 'u:anna', store.flow, FINISH, None))
-    assert done.status == 'formular' and done.vorschlaege == ['An PVA senden'] and store.flow['schritt'] == 'senden'
+    # An unfinished draft is not offered for sending.
+    assert done.status == 'formular' and done.vorschlaege == [] and store.flow is None
     assert CONFIRM not in done.antwort
 
 
@@ -220,3 +221,9 @@ def test_choice_fields_offer_their_options_and_take_the_option_value():
     assert answer.vorschlaege == ['Zuerkennung (erster Antrag)', 'Erhöhung']
     run(chat.continue_flow('principal', 'u:anna', store.flow, 'Zuerkennung (erster Antrag)', None))
     assert service.values['person.family_name'] == '01'
+
+
+def test_describing_needs_with_nicht_mehr_does_not_cancel():
+    from backend.form_chat import is_cancel
+    assert not is_cancel('Sie kann nicht mehr allein einkaufen, kochen und sich waschen')
+    assert is_cancel('Ich will das Formular nicht mehr ausfüllen') and is_cancel('abbrechen')

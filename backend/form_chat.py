@@ -55,7 +55,7 @@ def is_form_request(message: str) -> bool:
 
 
 def is_cancel(message: str) -> bool:
-    return bool(re.search(r'\b(abbrechen|abbruch|stopp?|vergiss (es|das)|lass (es|das)|kein formular|nicht mehr)\b',
+    return bool(re.search(r'\b(abbrechen|abbruch|stopp?|vergiss (es|das)|lass (es|das)|kein formular|nicht mehr (ausfuellen|weiter(machen)?|noetig|vorbereiten))\b',
                           fold(message)))
 
 
@@ -445,8 +445,10 @@ class FormChat:
         answer.formular = {'form_id': flow['form_id'], 'titel': flow['titel'], 'draft_id': draft.get('draft_id'),
                            'file_ref': (draft.get('file') or {}).get('file_ref'), 'vollstaendig': complete,
                            'ausgefuellt': len(set(filled)), 'fehlend': len(missing), 'zu_bestaetigen': len(confirm)}
-        if complete or done:
+        if complete:
             answer.vorschlaege = [send_label(flow)]
+        elif done:
+            answer.vorschlaege = []
         else:
             choice = next((flow.get('optionen', {}).get(m.get('field_id')) for m in missing[:1]
                            if flow.get('optionen', {}).get(m.get('field_id'))), None)
@@ -623,7 +625,10 @@ class FormChat:
                 note = 'In Ihrer Nachricht habe ich keine neue Angabe für das Formular erkannt.'
         if is_finish(message) and not values and not extra:
             draft = await self._prefill(principal, flow)
-            self.store.save_form_flow(principal, self.sending(flow))
+            complete = draft.get('status') == 'ready_for_review' and not draft.get('needs_confirmation') \
+                and not self.proposed(flow, draft)
+            # Only a complete draft can be sent; an unfinished one stays a draft.
+            self.store.save_form_flow(principal, self.sending(flow) if complete else None)
             return self.draft_answer(flow, draft, done=True)
         if (not values and not extra and flow.get('schritt') == 'werte' and message.strip().endswith('?')):
             # A new question: leave the form flow, the draft stays available.
