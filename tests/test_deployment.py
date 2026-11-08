@@ -9,6 +9,7 @@ import pytest
 SCRIPT=Path(__file__).resolve().parents[1]/'ops/svagent-update.sh'
 
 
+@pytest.mark.skipif(sys.platform=='win32',reason='Linux server updater (bash, symlinks, systemctl); runs on Linux CI and the server')
 @pytest.mark.parametrize('failure',['install','health','signal','none'])
 def test_release_activation_and_rollback(tmp_path,failure):
     root=tmp_path/'root';config=tmp_path/'config';bin_dir=tmp_path/'bin'
@@ -49,9 +50,9 @@ printf '%s' '{"status":"ok","runtime_ready":true,"knowledge_ready":true,"version
     assert 'Preparing release' in result.stdout, result.stderr
     if failure=='none':
         assert result.returncode==0,result.stderr
-        assert (root/'current/.revision').read_text().strip()=='new'
+        assert (root/'current/.revision').read_text(encoding='utf-8').strip()=='new'
     else:
         assert result.returncode!=0
-        assert (root/'current/.revision').read_text().strip()=='old'
+        assert (root/'current/.revision').read_text(encoding='utf-8').strip()=='old'
         if failure=='install':assert not (tmp_path/'services').exists()
-        else:assert (tmp_path/'services').read_text().count('restart svagent')==2
+        else:assert (tmp_path/'services').read_text(encoding='utf-8').count('restart svagent')==2

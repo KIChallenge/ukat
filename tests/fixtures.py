@@ -3,7 +3,7 @@ import copy
 import json
 from pathlib import Path
 
-EXAMPLES = json.loads(Path('knowledge/contracts/sv-lotse-tools.examples.json').read_text())
+EXAMPLES = json.loads(Path('knowledge/contracts/sv-lotse-tools.examples.json').read_text(encoding='utf-8'))
 
 
 def search_result(query='Rehabilitation', content='Zuständiger Sozialversicherungsträger: ÖGK. Rehabilitation.'):

@@ -5,7 +5,7 @@ import pytest
 
 from backend.contracts import ContractRegistry, ContractViolation
 
-CASES = json.loads(Path('knowledge/contracts/sv-lotse-tools.examples.json').read_text())
+CASES = json.loads(Path('knowledge/contracts/sv-lotse-tools.examples.json').read_text(encoding='utf-8'))
 
 @pytest.mark.parametrize('case', CASES['request_cases'], ids=lambda c: c['name'])
 def test_samuels_request_contract_cases(case):
