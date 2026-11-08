@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import './begleiter.css'
 import { schluesselAusAdresse } from './geheim.js'
+import Diagnose from './Diagnose.jsx'
 import { normalisiereCode, oeffneZuschauer, wegAusAdresse } from './kanal.js'
 import { beobachteZeiger, erzeugeLaser, pruefeMaus, pruefeZeiger } from './zeiger.js'
 
@@ -25,7 +26,12 @@ export const TEXTE = {
   ungueltig: 'Diese Adresse ist nicht gültig. Bitte halten Sie die Kamera noch einmal auf den Code.',
   unsicher: 'Aus Sicherheitsgründen wurde die Ansicht gestoppt. Bitte laden Sie die Seite neu.',
   keinHttps: 'Diese Adresse ist nicht sicher (ohne https). Bitte öffnen Sie den Link noch einmal über den QR-Code.',
+  keinBild:
+    'Verbunden, aber das Bild kommt nicht an. Bitte versuchen Sie es noch einmal; hilft das nicht, öffnen Sie unten „Technische Details“.',
 }
+
+// So lange warten wir nach „verbunden“ höchstens auf das erste Bild, dann gibt es eine lesbare Meldung statt endlosem Laden.
+export const ERSTES_BILD_ZEITLIMIT_MS = 20000
 
 // Nur „allow-same-origin“ ist erlaubt (rrweb braucht es zum Aufbau). Skripte, Formulare, Fenster: alles gesperrt.
 export function sandboxSicher(iframe) {
@@ -176,6 +182,15 @@ export default function Zuschauer({ code: codeVorgabe }) {
   useEffect(() => {
     if (status === 'verbunden' && mass) setGesehen(true)
   }, [status, mass])
+  useEffect(() => {
+    if (status !== 'verbunden' || gesehen) return undefined
+    const uhr = setTimeout(() => {
+      kanalRef.current?.schliessen()
+      kanalRef.current = null
+      setStatus('keinBild')
+    }, ERSTES_BILD_ZEITLIMIT_MS)
+    return () => clearTimeout(uhr)
+  }, [status, gesehen])
 
   const faktor = mass && flaeche.b && flaeche.h ? Math.min(flaeche.b / mass.b, flaeche.h / mass.h) : 1
   const kasten = mass ? { width: mass.b * faktor, height: mass.h * faktor } : { width: 0, height: 0 }
@@ -203,13 +218,14 @@ export default function Zuschauer({ code: codeVorgabe }) {
               Beenden
             </button>
           )}
-          {['besetzt', 'getrennt', 'keinHost', 'unsicher'].includes(status) && (
+          {['besetzt', 'getrennt', 'keinHost', 'unsicher', 'keinBild', 'keinHttps'].includes(status) && (
             <button type="button" className="begleiter-taste begleiter-taste--haupt" onClick={() => window.location.reload()}>
               Noch einmal versuchen
             </button>
           )}
         </div>
         {hinweis && <p className="zuschauer__hinweis">{hinweis}</p>}
+        {(fehler || !gesehen) && <Diagnose art={kanalRef.current?.art ?? (fehler ? 'auto' : 'internet')} status={text} />}
       </header>
 
       <div className="zuschauer__buehne" ref={buehneRef}>

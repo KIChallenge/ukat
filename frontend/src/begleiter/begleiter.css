@@ -427,3 +427,12 @@ html.begleiter-aktiv .seitenleiste {
   opacity: 0;
   pointer-events: none;
 }
+
+/* Technische Details (Diagnose) */
+.begleiter-diagnose { margin-top: .8rem; font-size: .9rem; text-align: left; }
+.begleiter-diagnose summary { cursor: pointer; min-height: 2.75rem; display: flex; align-items: center; font-weight: 600; }
+.begleiter-diagnose dl { display: grid; grid-template-columns: max-content 1fr; gap: .25rem .8rem; margin: .4rem 0 .6rem; }
+.begleiter-diagnose dt { font-weight: 600; }
+.begleiter-diagnose dd { margin: 0; overflow-wrap: anywhere; }
+.begleiter-diagnose__rat { margin: 0 0 .6rem; }
+@media (max-width: 480px) { .begleiter-diagnose dl { grid-template-columns: 1fr; } }

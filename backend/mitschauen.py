@@ -164,3 +164,10 @@ def einhaengen(app):
     @app.websocket('/api/v1/mitschauen/{code}/zuschauer')
     async def mitschauen_zuschauer(ws:WebSocket,code:str):
         await dienst.zuschauer(ws,code)
+
+    @app.websocket('/api/v1/mitschauen/diagnose')
+    async def mitschauen_diagnose(ws:WebSocket):
+        """Diagnostics: proves that the WebSocket path (proxy, nginx block, backend) is reachable. No data, no code."""
+        await ws.accept()
+        await ws.send_text(json.dumps({'diagnose':'ok','raeume':len(dienst.raeume)}))
+        await ws.close(1000)

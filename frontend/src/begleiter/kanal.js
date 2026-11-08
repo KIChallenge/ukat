@@ -583,3 +583,67 @@ export async function oeffneZuschauer({ code, art = 'auto', schluessel = null })
     return { kanal: null, fehler: 'keinHost' }
   }
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// Diagnose (Begleiter-Modus „Technische Details“). Jeder Schritt hat ein Zeitlimit und liefert ja/nein + Text,
+// damit niemand vor einer endlosen Ladeanzeige steht (Präsentation 6. Nov.). WebRTC/ICE gibt es nicht mehr: beide
+// Geräte verbinden sich per WebSocket mit unserem eigenen Server (im WLAN: dem Laptop), der nur Geheimtext weiterleitet.
+export const DIAGNOSE_ZEITLIMIT_MS = 5000
+
+export async function pruefeVerbindung({ zeitlimitMs = DIAGNOSE_ZEITLIMIT_MS } = {}) {
+  const start = Date.now()
+  const ergebnis = {
+    adresse: window.location.origin,
+    sichereAdresse: Boolean(globalThis.isSecureContext),
+    verschluesselung: verschluesselungMoeglich(),
+    server: null, // true | false
+    weiterleitung: null, // true | false (WebSocket /api/v1/mitschauen/diagnose)
+    dauerMs: 0,
+  }
+  try {
+    const antwort = await fetch('/health', { signal: AbortSignal.timeout(zeitlimitMs), cache: 'no-store' })
+    ergebnis.server = antwort.ok
+  } catch {
+    ergebnis.server = false
+  }
+  ergebnis.weiterleitung = await new Promise((resolve) => {
+    let ws
+    const fertig = (ok) => {
+      clearTimeout(uhr)
+      try {
+        ws?.close()
+      } catch {
+        /* schon zu */
+      }
+      resolve(ok)
+    }
+    const uhr = setTimeout(() => fertig(false), zeitlimitMs)
+    try {
+      const schema = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
+      ws = new WebSocket(`${schema}//${window.location.host}/api/v1/mitschauen/diagnose`)
+      ws.onmessage = (event) => {
+        try {
+          fertig(JSON.parse(event.data)?.diagnose === 'ok')
+        } catch {
+          fertig(false)
+        }
+      }
+      ws.onerror = () => fertig(false)
+    } catch {
+      fertig(false)
+    }
+  })
+  ergebnis.dauerMs = Date.now() - start
+  return ergebnis
+}
+
+// Lesbare Empfehlung zur Diagnose (für Menschen, nicht für Technikerinnen).
+export function diagnoseRat(e) {
+  if (!e) return null
+  if (!e.server) return 'Der Server ist nicht erreichbar. Läuft das Startskript auf dem Laptop, und ist das Handy im selben WLAN?'
+  if (!e.weiterleitung)
+    return 'Der Server antwortet, aber die Mitschau-Verbindung (WebSocket) kommt nicht durch. Ein Proxy oder das WLAN blockiert sie.'
+  if (!e.sichereAdresse || !e.verschluesselung)
+    return 'Die Adresse ist nicht sicher (https). Bitte die https-Adresse aus dem Startskript öffnen und die Zertifikatswarnung einmal bestätigen.'
+  return 'Alles erreichbar. Klappt es trotzdem nicht, blockiert das WLAN vielleicht Verbindungen zwischen Geräten (Client-Isolation): dann einen Handy-Hotspot nutzen.'
+}

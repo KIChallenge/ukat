@@ -101,3 +101,12 @@ def test_viewer_limit(client):
             with client.websocket_connect(pfad('zuschauer')):
                 pass
         assert fehler.value.code==4404
+
+
+def test_diagnose_socket_answers_without_a_code():
+    from fastapi.testclient import TestClient
+    from backend.main import create_app
+    from tests.fixtures import FixtureExecutor
+    with TestClient(create_app(FixtureExecutor())) as client:
+        with client.websocket_connect('/api/v1/mitschauen/diagnose') as ws:
+            assert ws.receive_json()['diagnose'] == 'ok'

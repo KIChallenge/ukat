@@ -27,3 +27,12 @@ test('malformed key text is refused', async () => {
   assert.equal(await ladeSchluessel('kurz'), null)
   assert.equal(await ladeSchluessel(null), null)
 })
+
+test('Diagnose: lesbarer Rat für jeden Fehlerfall, nie leer', async () => {
+  const { diagnoseRat } = await import('../src/begleiter/kanal.js')
+  assert.match(diagnoseRat({ server: false }), /Startskript/)
+  assert.match(diagnoseRat({ server: true, weiterleitung: false }), /WebSocket/)
+  assert.match(diagnoseRat({ server: true, weiterleitung: true, sichereAdresse: false, verschluesselung: false }), /https/)
+  assert.match(diagnoseRat({ server: true, weiterleitung: true, sichereAdresse: true, verschluesselung: true }), /Client-Isolation/)
+  assert.equal(diagnoseRat(null), null)
+})

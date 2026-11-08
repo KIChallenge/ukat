@@ -2,6 +2,7 @@ import { Eye } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import './begleiter.css'
+import Diagnose from './Diagnose.jsx'
 import { CODE_GUELTIG_MS, codeAnzeige, neuerCode, oeffneHost, wegAusAdresse } from './kanal.js'
 import { starteSpiegel } from './spiegel.js'
 import { beobachteZeiger, erzeugeLaser, pruefeZeiger } from './zeiger.js'
@@ -278,7 +279,8 @@ export default function BegleiterKnopf({ klein = false }) {
                       {NUR_LOKAL && (
                         <p className="begleiter-meldung" role="status">
                           Diese Seite läuft unter „{window.location.hostname}“. Ein Handy kann diese Adresse nicht öffnen.
-                          Zum Testen mit dem Handy bitte die Seite im Internet (https) nutzen.
+                          Bitte öffnen Sie auf dem Laptop die https-Adresse im WLAN, die das Startskript anzeigt
+                          (scripts/start-lokal.ps1), oder die Seite im Internet.
                         </p>
                       )}
                       {bild ? (
@@ -297,6 +299,7 @@ export default function BegleiterKnopf({ klein = false }) {
                     Wir warten auf die Person. Der Code gilt noch {minutenText(restMs)} Minuten.
                   </p>
                   {rueckfall && <p className="begleiter-meldung" role="status">{rueckfall}</p>}
+                  <Diagnose art={verbindungsart} />
                   {verbindungsart === 'geraet' && !rueckfall && (
                     <p className="begleiter-warten">Nur auf diesem Gerät: Die Person öffnet die Adresse in einem zweiten Fenster.</p>
                   )}
