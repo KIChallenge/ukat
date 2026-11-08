@@ -280,3 +280,35 @@ def test_quote_joined_from_separate_lines_is_split_into_exact_quotes():
     card = 'Leistung „Hauskrankenpflege“\nPflege zu Hause, z. B. Wundversorgung.\nVoraussetzung: Nur auf Anordnung.\nZum Antrag: Die Ärztin ordnet sie an.'
     assert stitched_parts('Leistung „Hauskrankenpflege“\nPflege zu Hause, z. B. Wundversorgung.\nZum Antrag: Die Ärztin ordnet sie an.',
                           card) == ['Pflege zu Hause, z. B. Wundversorgung.', 'Zum Antrag: Die Ärztin ordnet sie an.']
+
+
+def test_openai_compatible_endpoint_needs_explicit_style_and_uses_bearer(monkeypatch):
+    import pytest
+    from fastapi import HTTPException
+    from backend.assistant import AzureAssistant, AzureSettings
+    monkeypatch.delenv('AZURE_API_STYLE', raising=False)
+    plain = AzureAssistant(settings=AzureSettings(AZURE_API_KEY='k', openai_base_url='https://llm.example.org/v1'))
+    with pytest.raises(HTTPException):
+        plain.configuration()  # unknown hosts stay rejected by default
+    compat = AzureAssistant(settings=AzureSettings(AZURE_API_KEY='k', openai_base_url='https://llm.example.org/v1',
+                                                   api_style='openai'))
+    assert compat.configuration()[0] == 'https://llm.example.org/v1/chat/completions'
+    assert compat.auth_headers('k') == {'Authorization': 'Bearer k'}
+    local = AzureAssistant(settings=AzureSettings(AZURE_API_KEY='k', openai_base_url='http://127.0.0.1:11434/v1',
+                                                  api_style='openai'))
+    assert local.configuration()[0].startswith('http://127.0.0.1:11434/')
+    remote_http = AzureAssistant(settings=AzureSettings(AZURE_API_KEY='k', openai_base_url='http://llm.example.org/v1',
+                                                        api_style='openai'))
+    with pytest.raises(HTTPException):
+        remote_http.configuration()  # keys never travel over plain http to another computer
+    azure = AzureAssistant(settings=AzureSettings(AZURE_API_KEY='k', api_style='openai',
+                                                  openai_base_url='https://x.openai.azure.com/openai/v1'))
+    assert azure.auth_headers('k') == {'api-key': 'k'}
+
+
+def test_default_budget_lets_one_person_chat_without_waiting(monkeypatch):
+    from backend.assistant import AzureSettings
+    for name in ('AZURE_MAX_REQUESTS_PER_MINUTE', 'AZURE_MAX_CONCURRENT_REQUESTS'):
+        monkeypatch.delenv(name, raising=False)
+    settings = AzureSettings(_env_file=None)
+    assert settings.max_requests_per_minute >= 8 * 5  # several full turns per minute

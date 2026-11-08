@@ -2,6 +2,7 @@
 import asyncio
 import json
 import re
+from typing import Literal
 from contextlib import aclosing
 from urllib.parse import urlparse
 
@@ -24,9 +25,14 @@ class AzureSettings(BaseSettings):
     openai_base_url: str = ''
     openai_model: str = 'gpt-5-4-mini'
     timeout_seconds: float = Field(30, ge=1, le=120)
-    max_requests_per_minute: int = Field(10, ge=1, le=200)
+    # One chat turn needs about 8 model calls. 60/minute lets one person chat without waiting for the budget;
+    # raise it for several parallel users only if the deployment's own rate limit allows that.
+    max_requests_per_minute: int = Field(60, ge=1, le=600)
     # Model calls running at the same time in this process (all chat turns, documents, forms).
     max_concurrent_requests: int = Field(4, ge=1, le=16)
+    # auto: Azure hosts (api-key header) and api.openai.com (Bearer). openai: any OpenAI-compatible
+    # /chat/completions endpoint with Bearer auth (https, or http only on this computer, e.g. a local model).
+    api_style: Literal['auto', 'openai'] = 'auto'
 
 
 def unknown(reason: str = 'Dazu finde ich keine ausreichenden Belege in der Wissensbasis.') -> AnswerResponse:
@@ -170,14 +176,25 @@ class AzureAssistant:
         azure = (url.hostname or '').endswith(('.openai.azure.com', '.services.ai.azure.com'))
         # Testweise auch direkt OpenAI (https://api.openai.com/v1), Bearer-Authentifizierung.
         openai = url.hostname == 'api.openai.com' and url.path.rstrip('/') == '/v1'
+        if s.api_style == 'openai' and not azure:
+            local = url.hostname in ('localhost', '127.0.0.1', '::1')
+            if (not s.api_key.get_secret_value() or not url.hostname or url.username or url.password
+                    or url.query or url.fragment or not (url.scheme == 'https' or (url.scheme == 'http' and local))):
+                raise HTTPException(503, 'Der KI-Dienst ist serverseitig noch nicht gültig konfiguriert.')
+            return s.openai_base_url.rstrip('/')+'/chat/completions', s.api_key.get_secret_value()
         if (not s.api_key.get_secret_value() or url.scheme != 'https' or not (azure or openai)
                 or url.username or url.password or url.query or url.fragment
                 or (azure and not url.path.rstrip('/').endswith('/openai/v1'))):
             raise HTTPException(503, 'Azure ist serverseitig noch nicht gültig konfiguriert.')
         return s.openai_base_url.rstrip('/')+'/chat/completions', s.api_key.get_secret_value()
 
+    def bearer(self) -> bool:
+        host = urlparse(self.settings.openai_base_url).hostname or ''
+        azure = host.endswith(('.openai.azure.com', '.services.ai.azure.com'))
+        return host == 'api.openai.com' or (self.settings.api_style == 'openai' and not azure)
+
     def auth_headers(self, key: str) -> dict:
-        if urlparse(self.settings.openai_base_url).hostname == 'api.openai.com':
+        if self.bearer():
             return {'Authorization': f'Bearer {key}'}
         return {'api-key': key}
 
