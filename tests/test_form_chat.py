@@ -45,6 +45,8 @@ class Service:
     """prefill_form fake: family name and birth date are required."""
     def __init__(self):
         self.calls = []
+        self.drafts = {}   # values per form (one draft per form), like the library
+        self.profile = {}  # session profile, read by every new draft
         self.values = {}
 
     async def execute(self, name, arguments, *, account_id=None):
@@ -54,15 +56,23 @@ class Service:
         if name == 'get_form' and arguments.get('view', 'summary') == 'summary':
             return ToolOutcome({'form_id': arguments['form_id'], 'title': 'x', 'view': 'summary', 'authority': 'pva',
                                 'submission': {'channels': ['post'], 'address': PVA_ADDRESS}, 'sections': []})
+        if name == 'update_profile':
+            assert arguments['person_id'] == 'self' and account_id == 'principal'
+            for v in arguments['values']:
+                self.profile[v['key']] = v['value']
+            return ToolOutcome({'person_id': 'self', 'updated': [v['key'] for v in arguments['values']], 'rejected': []})
         assert name == 'prefill_form' and account_id == 'principal'
+        self.values = self.drafts.setdefault(arguments['form_id'], {})
         for v in arguments.get('values', []):
             self.values[v.get('key') or v['field_id']] = v['value']
+        known = {**{k: (v, 'profile') for k, v in self.profile.items()},
+                 **{k: (v, 'user_stated') for k, v in self.values.items()}}
         fields = [('person.family_name', 'Familienname', 'Wie lautet Ihr Familienname?'),
                   ('person.birth_date', 'Geburtsdatum', 'Wann sind Sie geboren?')]
-        filled = [{'field_id': k, 'label': label, 'value': self.values[k], 'origin': 'user_stated'}
-                  for k, label, _ in fields if k in self.values]
+        filled = [{'field_id': k, 'label': label, 'value': known[k][0], 'origin': known[k][1]}
+                  for k, label, _ in fields if k in known]
         missing = [{'field_id': k, 'label': label, 'canonical_key': k, 'ask': ask}
-                   for k, label, ask in fields if k not in self.values]
+                   for k, label, ask in fields if k not in known]
         return ToolOutcome({'draft_id': 'd_abcdef12', 'form_id': arguments['form_id'], 'revision': 1,
                             'status': 'incomplete' if missing else 'ready_for_review', 'filled': filled,
                             'missing_required': missing, 'needs_confirmation': [], 'conflicts': [], 'rejected': [],
@@ -253,3 +263,38 @@ def test_pva_form_goes_to_the_pension_carrier_the_person_named(history, memories
     assert store.sent[0]['institution'] == short and f'nichts wirklich an die {short}' in sent.antwort
     if short != 'PVA':
         assert store.sent[0]['empfaenger'] == '' and 'Friedrich-Hillegeist' not in sent.antwort
+
+
+def test_values_stated_once_are_reused_in_the_next_form_of_the_session():
+    """Regression (presentation 6 Nov): the insurance number etc. was asked again for every form.
+
+    Values went only into one draft; the next draft reads the session profile, which nobody wrote.
+    """
+    chat, store, service = make([{'form_id': 'pva_pflegegeld'}, {'werte': [{'id': 'person.family_name', 'wert': 'Muster'},
+                                            {'id': 'person.birth_date', 'wert': '1950-03-01'}]},
+                                 {'form_id': 'sv_reha_kur_antrag'}])
+    run(chat.start('principal', 'u:anna', 'Bitte füll mir den Antrag auf Pflegegeld aus', None))
+    run(chat.continue_flow('principal', 'u:anna', store.flow, FROM_CHAT, None))
+    done = run(chat.continue_flow('principal', 'u:anna', store.flow, 'Anna Muster, geboren 1.3.1950', None))
+    assert service.profile == {'person.family_name': 'Muster', 'person.birth_date': '1950-03-01'}
+    assert 'auch für weitere Formulare' in done.antwort
+
+    # A second form in the same session (same or another chat): nothing is asked again.
+    store.flow = None
+    second = run(chat.start('principal', 'u:anna', 'Ich möchte den Antrag auf Reha ausfüllen', None))
+    assert second.status == 'rueckfrage' and 'Familienname' not in second.rueckfrage.warum
+    prefill = [c for c in service.calls if c[0] == 'prefill_form' and c[1]['form_id'] == 'sv_reha_kur_antrag']
+    assert prefill and 'values' not in prefill[0][1]  # the profile, not a copied value, fills the draft
+
+
+def test_only_identity_values_go_into_the_profile():
+    chat, _, service = make([])
+    draft = {'rejected': [{'key': 'person.svnr', 'code': 'invalid_value'}]}
+    values = [{'key': 'person.svnr', 'value': '1234', 'origin': 'user_stated'},
+              {'key': 'address.city', 'value': 'Graz', 'origin': 'user_stated'},
+              {'key': 'care.pflegegeld_level', 'value': '3', 'origin': 'user_stated'},
+              {'key': 'bank.iban', 'value': 'AT00', 'origin': 'user_stated'},
+              {'key': 'person.given_name', 'value': 'Anna', 'origin': 'document'},
+              {'field_id': 'Freitext', 'value': 'x', 'origin': 'user_stated'}]
+    assert run(chat.remember_in_profile('principal', values, draft)) == ['address.city']
+    assert service.profile == {'address.city': 'Graz'}

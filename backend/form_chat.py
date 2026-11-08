@@ -32,6 +32,10 @@ FROM_CHAT = 'Ich schreibe die Angaben hier'
 FINISH = 'Fertig – Entwurf so lassen'
 CONFIRM = 'Ja, die Angaben stimmen'
 MAX_ASK = 6
+# Values the person states for these canonical keys are reused in further forms of the session.
+PROFILE_PREFIXES = ('person.', 'address.', 'insurance.')
+REUSE_NOTE = ('Ihre Angaben zur Person verwende ich in dieser Sitzung auch für weitere Formulare, damit Sie sie '
+              'nicht noch einmal eingeben müssen. Mit „Alle Chats löschen“ werden sie entfernt.')
 
 _FOLD = str.maketrans({'ä': 'ae', 'ö': 'oe', 'ü': 'ue', 'ß': 'ss'})
 
@@ -177,6 +181,28 @@ class FormChat:
         if outcome.status != 200:
             raise RuntimeError(f'{name} failed: {outcome.payload.get("error", {}).get("code")}')
         return outcome.payload
+
+    async def remember_in_profile(self, principal, values, draft) -> list[str]:
+        """Keep the person's own identity statements for further forms of this demo session.
+
+        Before, a value such as the insurance number went only into one draft: the next form (or the
+        next chat of the same session) asked for it again, because prefill_form reads the session
+        profile, which nobody wrote. Only canonical identity, address and insurance keys the person
+        stated themselves are stored (no health, care or bank data). The profile shares the private
+        records' 24-hour lifetime and is deleted with the session ("Alle Chats löschen", log-out).
+        """
+        rejected = {r.get('key') for r in draft.get('rejected', []) if isinstance(r, dict)}
+        items = list({v['key']: {'key': v['key'], 'value': v['value'], 'origin': 'user_stated'}
+                      for v in values if v.get('origin') == 'user_stated' and isinstance(v.get('key'), str)
+                      and v['key'].startswith(PROFILE_PREFIXES) and v['key'] not in rejected}.values())
+        if not items:
+            return []
+        try:
+            result = await self._tool('update_profile', {'person_id': 'self', 'values': items[:50]}, principal)
+        except Exception as exc:  # the draft is still fine; reuse only gets lost
+            log.warning('Profile update after form values failed (%d keys): %s', len(items), type(exc).__name__)
+            return []
+        return list(result.get('updated') or [])
 
     async def forms(self, principal):
         payload = await self._tool('list_forms', {}, principal)
@@ -674,6 +700,9 @@ class FormChat:
         before = self._shown(await self._prefill(principal, flow)) \
             if any(f['id'] in targets for f in editable) else None
         draft = await self._prefill(principal, flow, **extra, **({'values': values} if values else {}))
+        if values and await self.remember_in_profile(principal, values, draft) and not flow.get('profil_hinweis'):
+            flow['profil_hinweis'] = True
+            note = f'{note} {REUSE_NOTE}'.strip()
         changes = []
         if before is not None:
             for fid, (label, new) in self._shown(draft).items():
