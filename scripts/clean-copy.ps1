@@ -45,7 +45,7 @@ $entfernen = @(
   'frontend/WOW-AND-MERGE.md', 'frontend/src/begleiter/DEMO-30S.md',
   'docs/aufgaben.md', 'docs/betrieb.md', 'docs/superpowers', 'docs/backend-plan.md',
   'docs/backend-prioritaeten-plan.md', 'docs/chatgpt-connector-readiness.md', 'docs/team-readme.de.md',
-  'docs/publish', 'ops', 'tests/test_deployment.py', '.claude', '.local', 'scripts/clean-copy.ps1'
+  'docs/publish', 'docs/REVIEW.md', 'docs/LINKEDIN.md', 'ops', 'tests/test_deployment.py', '.claude', '.local', 'scripts/clean-copy.ps1'
 )
 foreach ($pfad in $entfernen) {
   $voll = Join-Path $Ziel $pfad
