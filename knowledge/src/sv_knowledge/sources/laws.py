@@ -17,9 +17,10 @@ from ..model import Reference, Unit
 
 CONTAINERS = {
     "abschnitt", "liste", "ziffernliste", "literaliste", "strichliste", "aufzaehlung",
-    "subliteraliste", "betragliste", "erlliste", "table", "inhaltsvz", "schlussteil", "wechsel",
+    "subliteraliste", "betragliste", "erlliste", "table", "inhaltsvz", "wechsel",
 }
-BLOCKS = {"ueberschrift", "absatz", "listelem", "schluss", "fntext", "unterschrift", "tr"}
+# A list's closing clause has its own legal text, including inline links/tails.
+BLOCKS = {"ueberschrift", "absatz", "listelem", "schluss", "schlussteil", "fntext", "unterschrift", "tr"}
 SKIP = {"layoutdaten", "binary", "src"}
 CHAR_ELEMENTS = {"nbsp": " ", "gdash": "–", "bdash": "—", "amp": "&", "lt": "<", "gt": ">", "tab": " ", "br": " "}
 

@@ -1,5 +1,38 @@
 # Gemeinsame Aufgabenliste — Team ukat
 
+## Verbindlicher Auftrag vom 6. November: Katalog und Index
+
+Aktive Codebasis ist wieder **KIChallenge/ukat, main**. Codex arbeitet ausschließlich
+auf `codex/catalog-index-20261106` und liefert einen PR; **Claude merged**. Keine
+direkten Pushs auf main. **srv676018 wird nur von der Claude-Session bespielt**;
+Codex verändert den Server nicht. Der Mac-Relay übernimmt ukat/main automatisch.
+Diese aktuelle Vorgabe ersetzt die historischen Betriebsfreigaben weiter unten.
+
+- [x] Quellenbelegte Katalogergänzungen für Kinderimpfprogramm, Pflegeberatung,
+  Angehörigenbonus, Ersatzpflege, Pflegekarenz, 24-h-Betreuung und Bewegung/Kurse.
+- [x] Vollständigen UC1-Bestand lokal bauen und neu indexieren; SQLite, Qdrant und
+  Formularvorlagen als zusammengehöriges Artefakt mit Prüfsummen vorbereiten.
+- [x] Quellen-/Retrievalprüfung, vollständige Tests und PR-Unterlagen mit genauer
+  Übergabe an Claude vorbereitet. Fehlende Belege als Wissensgrenze dokumentiert.
+- [ ] Claude: PR prüfen/mergen, Index übernehmen und tatsächlichen Live-Chat prüfen.
+
+Lokal abgenommen: 20 Katalogeinträge, Parser5 (Aufzählungsnachsätze korrigiert),
+Pflegegeldbeträge2026 mit Quellenbeleg. Die beiden Zusätze wurden von Markus
+gesondert freigegeben. Build `857e341955282ed7`:27698Chunks/14979Dense-Vektoren,
+Voyage voyage-4-large/1024.18/18 gezielte Fälle hybrid und18/18 keyword;
+1023Tests bestanden/1 übersprungen. Offline-Übernahme mit vollständigem neuen
+öffentlichen Index und synthetischem privatem Altbestand geprüft: private
+Vektoren/Aliasse/DB bleiben erhalten. Archiv-Prüfsumme und alle Manifestdateien
+nach Entpacken verifiziert. Kein Serverzugriff und kein Deployment durch Codex.
+
+Übergabe: `knowledge/docs/catalog-index-handoff-20261106.md`. Das dort genannte
+lokale98MB-Archiv enthält SQLite, Qdrant, sieben leere Formularvorlagen,
+Indexzustand, Prüfsummen und öffentliche Prüfberichte; keine privaten Daten
+oder Schlüssel. Der Code-Merge allein ist noch keine Index-Aktivierung.
+
+
+## Historischer Stand vom 5. November (durch obigen Auftrag übersteuert)
+
 ## Repository und Betrieb — Abstimmung vom 5. November
 
 Aktive Arbeit ausschließlich im **privaten** Repository

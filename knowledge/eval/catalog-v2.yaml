@@ -1,0 +1,136 @@
+# Regressionen aus den Befunden v2 vom 6. November. Nur UC1-Belege.
+# Retrieval/Trägerfilter, keine Messung generierter Antworten oder individueller Ansprüche.
+- id: kind-impfen-svs
+  type: search
+  scenario: katalog-v2
+  query: Welche Impfungen sind für mein Kind kostenlos und wo bekomme ich sie? Ich bin bei der SVS versichert.
+  expect:
+  - 'SV-Lotse Leistungskatalog: Kostenloses Kinderimpfangebot (österreichweite Impfprogramme)'
+  insurer: svs
+- id: kind-impfen-bvaeb
+  type: search
+  scenario: katalog-v2
+  query: Kostenloses Kinderimpfprogramm bei der BVAEB
+  expect:
+  - 'SV-Lotse Leistungskatalog: Kostenloses Kinderimpfangebot (österreichweite Impfprogramme)'
+  insurer: bvaeb
+- id: kind-impfen-oegk
+  type: search
+  scenario: katalog-v2
+  query: Gibt es ein kostenloses Impfprogramm für Kinder?
+  expect:
+  - 'SV-Lotse Leistungskatalog: Kostenloses Kinderimpfangebot (österreichweite Impfprogramme)'
+  insurer: oegk
+- id: pflegeberatung-angehoerige
+  type: search
+  scenario: katalog-v2
+  query: Wo gibt es kostenlose Pflegeberatung zu Hause für uns als Angehörige?
+  expect:
+  - 'SV-Lotse Leistungskatalog: Kostenlose Pflegeberatung zu Hause (PVA-Pflegegeldformular)'
+- id: angehoerigenbonus
+  type: search
+  scenario: katalog-v2
+  query: Wie kann ich den Angehörigenbonus für die Pflege meiner Mutter beantragen?
+  expect:
+  - 'SV-Lotse Leistungskatalog: Angehörigenbonus'
+- id: ersatzpflege-urlaub
+  type: search
+  scenario: katalog-v2
+  query: 'Ersatzpflege: Ich pflege meinen Vater und brauche eine Vertretung wegen Urlaub.'
+  expect:
+  - 'SV-Lotse Leistungskatalog: Unterstützung bei Verhinderung pflegender Angehöriger (Ersatzpflege)'
+- id: pflegekarenz
+  type: search
+  scenario: katalog-v2
+  query: Wie beantrage ich Pflegekarenzgeld für eine Pflegekarenz oder Pflegeteilzeit?
+  expect:
+  - 'SV-Lotse Leistungskatalog: Pflegekarenz und Pflegekarenzgeld'
+- id: betreuung-24h
+  type: search
+  scenario: katalog-v2
+  query: Welche Förderung gibt es für eine 24-Stunden-Betreuung zu Hause?
+  expect:
+  - 'SV-Lotse Leistungskatalog: Förderung der 24-Stunden-Betreuung'
+- id: bewegung-erwachsene
+  type: search
+  scenario: katalog-v2
+  query: Ich möchte etwas für meine Gesundheit tun. Welche kostenlosen Bewegungskurse für Erwachsene gibt es?
+  expect:
+  - 'SV-Lotse Leistungskatalog: Gesundheitsförderung und Bewegung für Erwachsene'
+- id: bewegt-im-park-grenze
+  type: search
+  scenario: katalog-v2
+  query: Ich wohne in Wien. Gibt es Bewegt im Park oder Gesundheitskurse in meiner Nähe?
+  expect:
+  - citation: 'SV-Lotse Leistungskatalog: Gesundheitsförderung und Bewegung für Erwachsene'
+    quote: keine belegten Angaben
+  region: wien
+- id: pflegegeld-betraege-2026
+  type: search
+  scenario: katalog-v2
+  query: Wie viel Pflegegeld gibt es in Stufe 7 im Jahr 2026?
+  expect:
+  - 'SV-Lotse Leistungskatalog: Pflegegeld'
+- id: kind-buendel-oegk
+  type: benefits
+  scenario: katalog-v2
+  life_situation: kind_familie
+  insurer: oegk
+  expect:
+  - kinderimpfprogramm
+- id: pflege-buendel-oegk
+  type: benefits
+  scenario: katalog-v2
+  life_situation: angehoerige_unterstuetzen
+  insurer: oegk
+  expect:
+  - pflegegeld
+  - pflegeberatung
+  - angehoerigenbonus
+  - ersatzpflege
+  - pflegekarenz
+  - betreuung_24_stunden
+- id: kind-buendel-svs
+  type: benefits
+  scenario: katalog-v2
+  life_situation: kind_familie
+  insurer: svs
+  expect:
+  - kinderimpfprogramm
+- id: pflege-buendel-svs
+  type: benefits
+  scenario: katalog-v2
+  life_situation: angehoerige_unterstuetzen
+  insurer: svs
+  expect:
+  - pflegegeld
+  - pflegeberatung
+  - angehoerigenbonus
+  - ersatzpflege
+  - pflegekarenz
+  - betreuung_24_stunden
+- id: kind-buendel-bvaeb
+  type: benefits
+  scenario: katalog-v2
+  life_situation: kind_familie
+  insurer: bvaeb
+  expect:
+  - kinderimpfprogramm
+- id: pflege-buendel-bvaeb
+  type: benefits
+  scenario: katalog-v2
+  life_situation: angehoerige_unterstuetzen
+  insurer: bvaeb
+  expect:
+  - pflegegeld
+  - pflegeberatung
+  - angehoerigenbonus
+  - ersatzpflege
+  - pflegekarenz
+  - betreuung_24_stunden
+- id: bewegung-vorsorge-buendel
+  type: benefits
+  scenario: katalog-v2
+  life_situation: gesundheit_vorsorge
+  expect:
+  - gesundheitsfoerderung_bewegung

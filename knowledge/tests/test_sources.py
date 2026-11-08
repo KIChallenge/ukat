@@ -39,6 +39,32 @@ def test_law_parsing(tmp_path: Path):
     assert meta["tier"] == "context"  # unknown BG law → context by document type
 
 
+def test_law_list_closing_text_keeps_order_inline_tails_and_excludes_layout(tmp_path: Path):
+    path = tmp_path / "TESTG=PARA=1=1=2020-01-01=2021-01-01.xml"
+    path.write_text('''<sozdok><rvo><metadaten abkrvo="TESTG" dokart="BG"/>
+<nutzdaten><abschnitt><absatz><gldsym>§ 1.</gldsym>Einleitung:</absatz>
+<liste><aufzaehlung><listelem><symbol>1.</symbol>erste Voraussetzung</listelem></aufzaehlung>
+<aufzaehlung><listelem><symbol>a)</symbol>Unterpunkt</listelem></aufzaehlung>
+<schlussteil>Nachsatz gemäß <rvolink gldart="PARA" gldnr="3" abkrvo="TESTG">§ 3</rvolink> gilt<nbsp/>weiter <gdash/> und <layoutdaten>LAYOUT NICHT ÜBERNEHMEN</layoutdaten>bleibt erhalten, oder</schlussteil>
+<aufzaehlung><listelem><symbol>2.</symbol>zweite Voraussetzung</listelem></aufzaehlung>
+<schlussteil>abschließende Rechtsfolge.</schlussteil></liste>
+<absatz>Danach folgt der nächste Absatz.</absatz></abschnitt></nutzdaten>
+<layoutdaten>WEITERES LAYOUT</layoutdaten></rvo></sozdok>''', encoding="utf-8")
+    unit, refs, _ = laws.parse_file(path)
+    expected = [
+        "§ 1. Einleitung:",
+        "1. erste Voraussetzung",
+        "a) Unterpunkt",
+        "Nachsatz gemäß § 3 gilt weiter – und bleibt erhalten, oder",
+        "2. zweite Voraussetzung",
+        "abschließende Rechtsfolge.",
+        "Danach folgt der nächste Absatz.",
+    ]
+    assert unit.text == "\n".join(expected)
+    assert [unit.text[start:end] for start, end in unit.blocks] == expected
+    assert [(reference.target_law_id, reference.target_number) for reference in refs] == [("TESTG", "3")]
+
+
 def test_natural_sort_and_citations():
     assert laws.natural_key("2") < laws.natural_key("2a") < laws.natural_key("10")
     assert laws.citation_for("ART", "II", "Nov") == "Art. II Nov"
