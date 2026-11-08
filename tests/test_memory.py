@@ -149,3 +149,49 @@ def test_overview_summary_edit_with_tools_and_delete(monkeypatch, tmp_path):
         assert client.request('DELETE', '/api/v1/memory', headers={**ORIGIN, **USER}).json() == {'geloescht': 2}
         assert client.get('/api/v1/memory', headers=USER).json() == {'eintraege': [], 'zusammenfassung': None}
         assert client.get('/api/v1/memory').status_code == 400  # no account header
+
+
+def test_one_entry_is_deleted_with_its_cross_and_survives_a_restart(monkeypatch, tmp_path):
+    """Regression (presentation 6 Nov): memory looked empty. Entries must persist across a server restart on the
+    same database path, be listed, and be removable one by one without a model call."""
+    enable(monkeypatch, tmp_path); configure(monkeypatch)
+    failing = httpx.MockTransport(lambda request: httpx.Response(429, json={'error': {'message': 'quota'}}))
+    with TestClient(create_app(FixtureExecutor(), azure_transport=failing), base_url='https://testserver') as client:
+        assert client.get('/health').json()['memory_ready'] is True
+        store = client.app.state.demo.memory.store
+        graz = store.add('u:jürgen@example.at', 'Wohnt in Graz')
+        store.add('u:jürgen@example.at', 'Hat zwei Kinder')
+    # New process, same path: nothing is lost.
+    with TestClient(create_app(FixtureExecutor(), azure_transport=failing), base_url='https://testserver') as client:
+        overview = client.get('/api/v1/memory', headers=USER).json()
+        # The summary model fails (quota): the entries stay visible instead of an empty memory.
+        assert [e['text'] for e in overview['eintraege']] == ['Wohnt in Graz', 'Hat zwei Kinder']
+        assert overview['zusammenfassung'] is None
+        assert client.delete(f"/api/v1/memory/{graz['id']}", headers=USER).status_code == 403  # needs origin
+        gone = client.delete(f"/api/v1/memory/{graz['id']}", headers={**USER, **ORIGIN})
+        assert gone.status_code == 200 and [e['text'] for e in gone.json()['eintraege']] == ['Hat zwei Kinder']
+        assert client.delete(f"/api/v1/memory/{graz['id']}", headers={**USER, **ORIGIN}).status_code == 404
+        other = {'X-SV-Nutzer': quote('u:someone-else')}
+        assert client.delete('/api/v1/memory/1', headers={**other, **ORIGIN}).status_code == 404  # never another user's
+
+
+def test_memory_never_keeps_identifiers_or_illnesses_from_chat(tmp_path):
+    store = MemoryStore(tmp_path / 'm.sqlite')
+    changes = store.apply('u:a', remember=['Wohnt in Graz', 'Versicherungsnummer 1234 010150', 'Hat Diabetes',
+                                           'E-Mail anna@example.at', 'IBAN AT61 1904 3002 3457 3201',
+                                           'Mutter bezieht Pflegegeld Stufe 3'])
+    assert changes['gemerkt'] == ['Wohnt in Graz', 'Mutter bezieht Pflegegeld Stufe 3']
+    assert store.add('u:a', 'Telefon 0664 1234567') is None
+    assert store.add('u:a', 'Hat Diabetes', 'manuell')['text'] == 'Hat Diabetes'  # only when the person asks
+
+
+def test_health_reports_an_unavailable_memory(monkeypatch, tmp_path):
+    enable(monkeypatch, tmp_path)
+    blocker = tmp_path / 'file'
+    blocker.write_text('x')
+    monkeypatch.setenv('SV_DEMO_DB', str(blocker / 'demo.sqlite'))  # parent is a file: cannot be created
+    with TestClient(create_app(FixtureExecutor()), base_url='https://testserver') as client:
+        health = client.get('/health').json()
+        assert health['memory_ready'] is False and health['memory_path_absolute'] is True
+        r = client.get('/api/v1/memory', headers=USER)
+        assert r.status_code == 503 and 'nicht erreichbar' in r.json()['detail']

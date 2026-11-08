@@ -136,6 +136,12 @@ def create_app(executor=None,*,azure_transport:httpx.AsyncBaseTransport|None=Non
         if isinstance(executor,LibraryRuntime):
             from starlette.concurrency import run_in_threadpool
             await run_in_threadpool(executor.initialize)
+        db=Path(settings.demo_db)
+        logging.getLogger(__name__).info('Demo/memory database: %s',db.resolve())
+        if not db.is_absolute() and settings.demo_enabled:
+            # A release-per-directory deploy starts every version with an empty memory (presentation, 6 Nov).
+            logging.getLogger(__name__).warning('SV_DEMO_DB is relative; set an absolute path outside the '
+                'release directory on a server, or memory and sessions are lost on every deploy.')
         async with mcp.session_manager.run():
             try:
                 yield
@@ -158,7 +164,8 @@ def create_app(executor=None,*,azure_transport:httpx.AsyncBaseTransport|None=Non
         ready=getattr(executor,'ready',True)
         return {'status':'ok','runtime_ready':ready,'knowledge_ready':getattr(executor,'knowledge_ready',None),
                 'available_tools':getattr(executor,'available_tools',list(registry.tools)),
-                'tool_count':len(registry.tools),'version':'0.2.0','demo_enabled':settings.demo_enabled}
+                'tool_count':len(registry.tools),'version':'0.2.0','demo_enabled':settings.demo_enabled,
+                **memory.status()}
 
     def endpoint_for(name):
         async def endpoint(request:Request):

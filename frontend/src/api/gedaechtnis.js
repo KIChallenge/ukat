@@ -42,3 +42,8 @@ export async function bearbeiteGedaechtnis(kontoId, anweisung) {
 export async function loescheGedaechtnis(kontoId) {
   await anfrage(kontoId, '/api/v1/memory', { method: 'DELETE' })
 }
+
+// Kreuz neben einem Eintrag: genau diese Angabe löschen (Datenschutz), ohne KI-Aufruf.
+export async function vergissEintrag(kontoId, id) {
+  return normalisiereGedaechtnis(await anfrage(kontoId, `/api/v1/memory/${encodeURIComponent(id)}`, { method: 'DELETE' }))
+}

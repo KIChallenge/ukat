@@ -6,6 +6,7 @@ planner proposes facts to remember or forget; the user can also view, add and
 delete entries directly.
 """
 from pathlib import Path
+import re
 import sqlite3
 import threading
 import time
@@ -13,6 +14,22 @@ import time
 MAX_MEMORIES = 60
 MAX_TEXT = 300
 MAX_USER_KEY = 200
+
+
+# Data minimisation: memory keeps short life-situation facts, never identifiers. Insurance numbers,
+# IBANs, e-mail addresses and phone numbers belong to a form draft or the session profile only.
+IDENTIFIER = re.compile(r'\b\d{4}\s?\d{6}\b|\b[A-Z]{2}\d{2}(?:\s?[0-9A-Z]{4}){3,7}\b|[\w.+-]+@[\w-]+\.[\w.]+|'
+                        r'\b0\d{2,4}[ /-]?\d{5,8}\b|(?:\+|\b00)\d[\d /-]{7,}\d', re.I)
+
+
+def sensitive(text: str, source: str) -> bool:
+    """True if the entry must not be stored: identifiers always, illnesses unless the person asked."""
+    if IDENTIFIER.search(text):
+        return True
+    if source == 'chat':
+        from backend.vorsorge import ILLNESS
+        return bool(ILLNESS.search(text))
+    return False
 
 
 def clean_text(value) -> str:
@@ -62,7 +79,7 @@ class MemoryStore:
 
     def _add(self, user: str, text: str, source: str) -> dict | None:
         text = clean_text(text)
-        if not text:
+        if not text or sensitive(text, source):
             return None
         existing = self.conn.execute('SELECT * FROM user_memories WHERE user_key=? AND lower(text)=lower(?)',
                                      (user, text)).fetchone()
@@ -104,7 +121,7 @@ class MemoryStore:
 
     def update(self, user: str, memory_id: int, text: str) -> dict | None:
         text = clean_text(text)
-        if not valid_user(user) or not text:
+        if not valid_user(user) or not text or sensitive(text, 'manuell'):
             return None
         with self.lock, self.conn:
             if not self.conn.execute('UPDATE user_memories SET text=? WHERE user_key=? AND id=?',

@@ -5,6 +5,8 @@ The user is identified by the frontend account id in the `X-SV-Nutzer` header
 """
 import json
 import logging
+from pathlib import Path
+import sqlite3
 from urllib.parse import unquote
 
 from fastapi import HTTPException, Request
@@ -140,8 +142,23 @@ class MemoryAPI:
     @property
     def store(self) -> MemoryStore:
         if self._store is None:
-            self._store = MemoryStore(self.settings.demo_db)
+            try:
+                self._store = MemoryStore(self.settings.demo_db)
+            except (OSError, sqlite3.Error) as exc:
+                # Visible state instead of a silently empty memory (presentation, 6 Nov).
+                logging.getLogger(__name__).error('Memory database unavailable: %s', type(exc).__name__)
+                raise HTTPException(503, 'Das Gedächtnis ist gerade nicht erreichbar.') from None
         return self._store
+
+    def status(self) -> dict:
+        """For /health: is the store usable, and does it live on a path that survives a redeploy?"""
+        path = Path(self.settings.demo_db)
+        try:
+            self.store
+            ready = True
+        except HTTPException:
+            ready = False
+        return {'memory_ready': ready, 'memory_path_absolute': path.is_absolute()}
 
     def close(self):
         if self._store is not None:
@@ -160,7 +177,8 @@ class MemoryAPI:
             meter = UsageMeter()
             try:
                 summary = await summarize(self.assistant, entries, meter)
-            except HTTPException:
+            except Exception as exc:  # quota, timeout, missing key: entries stay visible
+                logging.getLogger(__name__).warning('Memory summary failed: %s', type(exc).__name__)
                 summary = None
             finally:
                 self._record(meter)
@@ -197,6 +215,15 @@ class MemoryAPI:
             finally:
                 self._record(meter)
             return JSONResponse({**result, **await self.overview(user)}, headers=HEADERS)
+
+        @app.delete('/api/v1/memory/{memory_id}')
+        async def memory_forget_one(memory_id: int, request: Request):
+            """The cross next to one entry: delete exactly this fact (data protection), no model call."""
+            self.origin(request, required=True)
+            user = user_from(request)
+            if not self.store.delete(user, memory_id):
+                raise HTTPException(404, 'Diesen Eintrag gibt es nicht (mehr).')
+            return JSONResponse(await self.overview(user), headers=HEADERS)
 
         @app.delete('/api/v1/memory')
         async def memory_clear(request: Request):

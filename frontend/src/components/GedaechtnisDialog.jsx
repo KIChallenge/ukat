@@ -1,11 +1,12 @@
-import { Brain, LoaderCircle, Send, Trash2, X } from 'lucide-react'
+import { Brain, LoaderCircle, RotateCcw, Send, Trash2, X } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
-import { bearbeiteGedaechtnis, ladeGedaechtnis, loescheGedaechtnis } from '../api/gedaechtnis.js'
+import { bearbeiteGedaechtnis, ladeGedaechtnis, loescheGedaechtnis, vergissEintrag } from '../api/gedaechtnis.js'
 import { beschreibeFehler } from '../api.js'
 import './gedaechtnis.css'
 
 // Gedächtnis des Lotsen für dieses Konto: KI-Zusammenfassung, die gemerkten Angaben, Ändern in eigenen Worten
-// (ein KI-Modell setzt die Änderung mit Werkzeugen um) und ein Knopf zum Löschen von allem.
+// (ein KI-Modell setzt die Änderung mit Werkzeugen um), ein Kreuz je Eintrag und ein Knopf zum Löschen von allem.
+// Ist das Gedächtnis nicht erreichbar, steht das sichtbar da (mit „Erneut versuchen“) statt einer leeren Liste.
 export default function GedaechtnisDialog({ konto, onClose }) {
   const id = useId()
   const dialogRef = useRef(null)
@@ -15,10 +16,12 @@ export default function GedaechtnisDialog({ konto, onClose }) {
   const [anweisung, setAnweisung] = useState('')
   const [arbeitet, setArbeitet] = useState(false)
   const [loeschenFragen, setLoeschenFragen] = useState(false)
+  const [versuch, setVersuch] = useState(0)
 
   useEffect(() => {
-    dialogRef.current?.showModal()
+    if (!dialogRef.current?.open) dialogRef.current?.showModal()
     let aktuell = true
+    setPhase('laden')
     ladeGedaechtnis(konto.id)
       .then((daten) => {
         if (!aktuell) return
@@ -33,7 +36,21 @@ export default function GedaechtnisDialog({ konto, onClose }) {
     return () => {
       aktuell = false
     }
-  }, [konto.id])
+  }, [konto.id, versuch])
+
+  async function vergessen(eintrag) {
+    if (arbeitet) return
+    setArbeitet(true)
+    setFehler('')
+    try {
+      const daten = await vergissEintrag(konto.id, eintrag.id)
+      setStand(daten)
+    } catch (error) {
+      setFehler(beschreibeFehler(error, 'ki'))
+    } finally {
+      setArbeitet(false)
+    }
+  }
 
   async function aendern(event) {
     event.preventDefault()
@@ -100,7 +117,17 @@ export default function GedaechtnisDialog({ konto, onClose }) {
             <LoaderCircle aria-hidden="true" className="dreht" /> Zusammenfassung wird erstellt …
           </p>
         )}
-        {phase === 'fehler' && !stand && <p className="gedaechtnis-fehler" role="alert">{fehler}</p>}
+        {phase === 'fehler' && !stand && (
+          <div className="gedaechtnis-fehler" role="alert">
+            <p>
+              <strong>Das Gedächtnis ist gerade nicht erreichbar.</strong> Ihre gespeicherten Angaben sind dadurch nicht
+              gelöscht. {fehler}
+            </p>
+            <button type="button" className="knopf" onClick={() => setVersuch((n) => n + 1)}>
+              <RotateCcw aria-hidden="true" /> Erneut versuchen
+            </button>
+          </div>
+        )}
 
         {stand && (
           <>
@@ -108,9 +135,27 @@ export default function GedaechtnisDialog({ konto, onClose }) {
               {leer ? (
                 <p>Noch nichts gemerkt.</p>
               ) : (
-                <p>{stand.zusammenfassung ?? 'Die Zusammenfassung ist gerade nicht verfügbar.'}</p>
+                <p>{stand.zusammenfassung ?? 'Die Zusammenfassung ist gerade nicht verfügbar. Ihre Angaben stehen unten.'}</p>
               )}
             </section>
+
+            {!leer && (
+              <section aria-label="Gemerkte Angaben">
+                <h3 className="gedaechtnis-liste-titel">Gemerkte Angaben</h3>
+                <ul className="gedaechtnis-liste">
+                  {stand.eintraege.map((eintrag) => (
+                    <li key={eintrag.id}>
+                      <span>{eintrag.text}</span>
+                      <button type="button" className="icon-knopf" disabled={arbeitet}
+                        aria-label={`„${eintrag.text}“ vergessen`} title="Diese Angabe vergessen"
+                        onClick={() => vergessen(eintrag)}>
+                        <X aria-hidden="true" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
 
             <form className="gedaechtnis-aendern" onSubmit={aendern}>
               <div className="gedaechtnis-eingabe">
